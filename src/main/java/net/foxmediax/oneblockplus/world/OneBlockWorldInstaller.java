@@ -518,14 +518,19 @@ public final class OneBlockWorldInstaller {
         Path stagedDataPack = temporaryDataPackDirectory
                 .resolve("ija-one-block.zip");
 
+        // Передаём ZIP во временный репозиторий Minecraft.
         Files.copy(
                 sourceDataPack,
                 stagedDataPack,
                 StandardCopyOption.REPLACE_EXISTING
         );
 
+        // Удаляем исходную копию, чтобы Minecraft
+        // мог самостоятельно скопировать ZIP в новое сохранение.
+        Files.delete(sourceDataPack);
+
         OneBlockPlus.LOGGER.info(
-                "Original OneBlock datapack staged: {}",
+                "Original OneBlock datapack staged successfully: {}",
                 stagedDataPack
         );
     }
