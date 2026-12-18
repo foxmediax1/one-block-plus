@@ -17,7 +17,7 @@ import java.io.IOException;
 public abstract class CreateWorldScreenMixin {
 
     @Inject(
-            method = "createLevel",
+            method = "onCreate",
             at = @At("HEAD"),
             cancellable = true
     )
