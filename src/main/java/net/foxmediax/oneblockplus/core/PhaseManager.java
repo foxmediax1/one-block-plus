@@ -1,4 +1,4 @@
-package net.foxmediax1.oneblockplus.core;
+package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
@@ -13,7 +13,7 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Scoreboard;
 
-import net.foxmediax1.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.OneBlockPlus;
 
 public final class PhaseManager {
 
