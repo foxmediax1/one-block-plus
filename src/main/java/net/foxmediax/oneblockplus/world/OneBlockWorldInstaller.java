@@ -2,31 +2,26 @@ package net.foxmediax.oneblockplus.world;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.foxmediax.oneblockplus.OneBlockPlus;
-
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.StringTag;
-
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-
 import java.util.Comparator;
 import java.util.stream.Stream;
-
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-
 import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipOutputStream;
+import java.util.zip.ZipFile;
 
 public final class OneBlockWorldInstaller {
 
@@ -74,6 +69,8 @@ public final class OneBlockWorldInstaller {
                     && Files.isRegularFile(datapack)) {
 
                 try {
+                    validateWorld(worldDirectory);
+
                     patchOriginalDataPack(datapack);
 
                     boolean changed =
@@ -271,25 +268,129 @@ public final class OneBlockWorldInstaller {
     }
 
     /**
-     * Проверяет структуру оригинального мира.
+     * Проверяет структуру оригинального мира,
+     * datapack и resource pack.
      */
     private static void validateWorld(
             Path worldDirectory
     ) throws IOException {
 
-        String[] requiredFiles = {
-                "level.dat",
-                "datapacks/ija-one-block.zip",
+        Path levelDat = worldDirectory.resolve("level.dat");
+
+        Path dataPack = worldDirectory.resolve(
+                "datapacks/ija-one-block.zip"
+        );
+
+        Path resourcePack = worldDirectory.resolve(
                 "resourcepacks/resources.zip"
+        );
+
+        // Проверяем основные файлы сохранения.
+        Path[] requiredFiles = {
+                levelDat,
+                dataPack,
+                resourcePack
         };
 
-        for (String file : requiredFiles) {
+        for (Path file : requiredFiles) {
 
-            Path path = worldDirectory.resolve(file);
-
-            if (!Files.isRegularFile(path)) {
+            if (!Files.isRegularFile(file)) {
                 throw new IOException(
                         "Required world file is missing: " + file
+                );
+            }
+        }
+
+        // Проверяем оригинальный datapack.
+        try (ZipFile zip = new ZipFile(dataPack.toFile())) {
+
+            String[] requiredEntries = {
+                    "pack.mcmeta",
+                    "data/minecraft/tags/function/load.json",
+                    "data/minecraft/tags/function/tick.json",
+                    "data/ija-one-block/function/main.mcfunction",
+                    "data/ija-one-block/function/loop.mcfunction"
+            };
+
+            for (String entry : requiredEntries) {
+                requireZipEntry(zip, entry);
+            }
+
+            // Проверяем точки входа.
+            requireZipEntryContains(
+                    zip,
+                    "data/minecraft/tags/function/load.json",
+                    "ija-one-block:main"
+            );
+
+            requireZipEntryContains(
+                    zip,
+                    "data/minecraft/tags/function/tick.json",
+                    "ija-one-block:loop"
+            );
+        }
+
+        // Проверяем оригинальный resource pack.
+        try (ZipFile zip = new ZipFile(resourcePack.toFile())) {
+
+            String[] requiredEntries = {
+                    "pack.mcmeta",
+                    "assets/minecraft/lang/ru_ru.json",
+                    "assets/minecraft/lang/en_us.json"
+            };
+
+            for (String entry : requiredEntries) {
+                requireZipEntry(zip, entry);
+            }
+        }
+
+        OneBlockPlus.LOGGER.info(
+                "Original OneBlock world integrity verified."
+        );
+    }
+
+    /**
+     * Проверяет существование файла внутри ZIP.
+     */
+    private static void requireZipEntry(
+            ZipFile zip,
+            String entryName
+    ) throws IOException {
+
+        if (zip.getEntry(entryName) == null) {
+            throw new IOException(
+                    "Missing ZIP entry: " + entryName
+            );
+        }
+    }
+
+    /**
+     * Проверяет содержимое файла внутри ZIP.
+     */
+    private static void requireZipEntryContains(
+            ZipFile zip,
+            String entryName,
+            String expectedText
+    ) throws IOException {
+
+        ZipEntry entry = zip.getEntry(entryName);
+
+        if (entry == null) {
+            throw new IOException(
+                    "Missing ZIP entry: " + entryName
+            );
+        }
+
+        try (InputStream input = zip.getInputStream(entry)) {
+
+            String content = new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+
+            if (!content.contains(expectedText)) {
+                throw new IOException(
+                        "Invalid ZIP entry content: " + entryName
                 );
             }
         }
