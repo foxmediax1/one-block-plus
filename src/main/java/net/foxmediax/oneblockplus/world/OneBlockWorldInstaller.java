@@ -1,31 +1,35 @@
 package net.foxmediax.oneblockplus.world;
 
 import net.fabricmc.loader.api.FabricLoader;
+
 import net.foxmediax.oneblockplus.OneBlockPlus;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.StringTag;
+
+import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
+import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+
+import net.minecraft.world.level.DataPackConfig;
+import net.minecraft.world.level.WorldDataConfiguration;
+
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+
+import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Comparator;
-import java.util.stream.Stream;
+import java.nio.file.StandardOpenOption;
+
+import java.util.ArrayList;
+import java.util.List;
+
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.zip.ZipOutputStream;
 import java.util.zip.ZipFile;
 
 public final class OneBlockWorldInstaller {
-
-    public static final String WORLD_NAME = "OneBlock";
 
     private static final String ARCHIVE_RESOURCE =
             "/oneblock-world.zip";
@@ -40,168 +44,93 @@ public final class OneBlockWorldInstaller {
     }
 
     /**
-     * Устанавливает оригинальный мир OneBlock,
-     * если он ещё не существует.
+     * Подготавливает оригинальную карту
+     * внутри нового сохранения Minecraft.
      */
-    public static void installIfMissing() {
+    public static void prepareNewWorld(
+            String worldFolderName
+    ) throws IOException {
 
-        Path gameDirectory =
-                FabricLoader.getInstance().getGameDir();
+        Path savesDirectory = FabricLoader.getInstance()
+                .getGameDir()
+                .resolve("saves")
+                .toAbsolutePath()
+                .normalize();
 
-        Path savesDirectory =
-                gameDirectory.resolve("saves");
+        if (worldFolderName == null
+                || worldFolderName.isBlank()
+                || worldFolderName.contains("/")
+                || worldFolderName.contains("\\")) {
 
-        Path worldDirectory =
-                savesDirectory.resolve(WORLD_NAME);
-
-        // Если мир уже существует, не трогаем его прогресс.
-        if (Files.exists(worldDirectory)) {
-
-            Path levelDat = worldDirectory.resolve("level.dat");
-
-            Path datapack = worldDirectory.resolve(
-                    "datapacks/ija-one-block.zip"
+            throw new IOException(
+                    "Invalid OneBlock world folder name."
             );
-
-            // Поддерживаем также ранее установленный мир:
-            // если datapack ещё не активирован, активируем его.
-            if (Files.isRegularFile(levelDat)
-                    && Files.isRegularFile(datapack)) {
-
-                try {
-                    validateWorld(worldDirectory);
-
-                    patchOriginalDataPack(datapack);
-
-                    boolean changed =
-                            enableOriginalDataPack(levelDat);
-
-                    if (changed) {
-                        OneBlockPlus.LOGGER.info(
-                                "Original OneBlock datapack activated."
-                        );
-                    }
-
-                } catch (IOException exception) {
-                    OneBlockPlus.LOGGER.error(
-                            "Failed to activate OneBlock datapack.",
-                            exception
-                    );
-                }
-
-            } else {
-                OneBlockPlus.LOGGER.warn(
-                        "The OneBlock folder already exists. "
-                                + "It will not be overwritten: {}",
-                        worldDirectory
-                );
-            }
-
-            return;
         }
 
-        Path temporaryDirectory = null;
+        Path worldDirectory = savesDirectory
+                .resolve(worldFolderName)
+                .normalize();
 
-        try {
-
-            Files.createDirectories(savesDirectory);
-
-            // Создаём временную папку, чтобы не оставить
-            // частично установленный мир.
-            temporaryDirectory = Files.createTempDirectory(
-                    savesDirectory,
-                    ".oneblock-install-"
+        if (!worldDirectory.startsWith(savesDirectory)) {
+            throw new IOException(
+                    "World directory is outside saves directory."
             );
+        }
 
-            // Извлекаем оригинальный архив.
-            try (InputStream archive =
-                         OneBlockWorldInstaller.class
-                                 .getResourceAsStream(
-                                         ARCHIVE_RESOURCE
-                                 )) {
+        // Не допускаем перезапись существующего сохранения.
+        if (Files.exists(worldDirectory.resolve("level.dat"))) {
+            throw new IOException(
+                    "Target world already exists: " + worldDirectory
+            );
+        }
 
-                if (archive == null) {
-                    throw new IOException(
-                            "Missing resource: " + ARCHIVE_RESOURCE
-                    );
-                }
+        Files.createDirectories(worldDirectory);
 
-                extractWorldArchive(
-                        archive,
-                        temporaryDirectory
+        try (InputStream archive =
+                     OneBlockWorldInstaller.class
+                             .getResourceAsStream(ARCHIVE_RESOURCE)) {
+
+            if (archive == null) {
+                throw new IOException(
+                        "Missing original OneBlock archive: "
+                                + ARCHIVE_RESOURCE
                 );
             }
 
-            // Проверяем наличие обязательных файлов.
-            validateWorld(temporaryDirectory);
-
-// Исправляем обратную связь команд в оригинальном datapack.
-            patchOriginalDataPack(
-                    temporaryDirectory.resolve(
-                            "datapacks/ija-one-block.zip"
-                    )
-            );
-
-// Активируем оригинальный datapack.
-            enableOriginalDataPack(
-                    temporaryDirectory.resolve("level.dat")
-            );
-
-            // Перемещаем готовое сохранение в saves.
-            try {
-                Files.move(
-                        temporaryDirectory,
-                        worldDirectory,
-                        StandardCopyOption.ATOMIC_MOVE
-                );
-
-            } catch (AtomicMoveNotSupportedException exception) {
-
-                Files.move(
-                        temporaryDirectory,
-                        worldDirectory
-                );
-            }
-
-            temporaryDirectory = null;
-
-            OneBlockPlus.LOGGER.info(
-                    "Original OneBlock world installed successfully: {}",
+            extractWorldArchive(
+                    archive,
                     worldDirectory
             );
-
-        } catch (FileAlreadyExistsException exception) {
-
-            OneBlockPlus.LOGGER.info(
-                    "OneBlock save already exists. Installation skipped."
-            );
-
-        } catch (IOException exception) {
-
-            OneBlockPlus.LOGGER.error(
-                    "Failed to install original OneBlock world.",
-                    exception
-            );
-
-        } finally {
-
-            // Удаляем временную папку после ошибки.
-            if (temporaryDirectory != null) {
-                try {
-                    deleteRecursively(temporaryDirectory);
-                } catch (IOException exception) {
-                    OneBlockPlus.LOGGER.warn(
-                            "Failed to clean temporary directory.",
-                            exception
-                    );
-                }
-            }
         }
+
+        Path datapack = worldDirectory.resolve(
+                "datapacks/ija-one-block.zip"
+        );
+
+        Path resourcepack = worldDirectory.resolve(
+                "resourcepacks/resources.zip"
+        );
+
+        validateWorldFiles(
+                datapack,
+                resourcepack
+        );
+
+        // Исправляем обратную связь команд.
+        patchOriginalDataPack(datapack);
+
+        OneBlockPlus.LOGGER.info(
+                "OneBlock template prepared for new world: {}",
+                worldDirectory
+        );
     }
 
     /**
-     * Извлекает оригинальное сохранение из ZIP.
-     * Убирает внешний каталог карты из пути.
+     * Извлекает данные оригинального мира,
+     * не перенося старый level.dat и старый seed.
+     *
+     * World generation будет создан Minecraft
+     * самостоятельно из выбранного World Preset.
      */
     private static void extractWorldArchive(
             InputStream archive,
@@ -222,7 +151,6 @@ public final class OneBlockWorldInstaller {
                 String entryName = entry.getName()
                         .replace('\\', '/');
 
-                // Берём только содержимое папки оригинального мира.
                 if (!entryName.startsWith(ARCHIVE_ROOT)) {
                     zip.closeEntry();
                     continue;
@@ -231,10 +159,14 @@ public final class OneBlockWorldInstaller {
                 String relativePath =
                         entryName.substring(ARCHIVE_ROOT.length());
 
-                // Не переносим пустую корневую папку
-                // и старую блокировку сохранения.
                 if (relativePath.isEmpty()
-                        || relativePath.equals("session.lock")) {
+                        || relativePath.equals("level.dat")
+                        || relativePath.equals("level.dat_old")
+                        || relativePath.equals("session.lock")
+                        || relativePath.equals("README.txt")
+                        || relativePath.equals(
+                        "data/minecraft/world_gen_settings.dat"
+                )) {
 
                     zip.closeEntry();
                     continue;
@@ -244,7 +176,6 @@ public final class OneBlockWorldInstaller {
                         .resolve(relativePath)
                         .normalize();
 
-                // Защита от выхода за пределы папки сохранения.
                 if (!output.startsWith(safeRoot)) {
                     throw new IOException(
                             "Invalid archive entry: " + entryName
@@ -259,7 +190,11 @@ public final class OneBlockWorldInstaller {
 
                     Files.createDirectories(output.getParent());
 
-                    Files.copy(zip, output);
+                    Files.copy(
+                            zip,
+                            output,
+                            StandardCopyOption.REPLACE_EXISTING
+                    );
                 }
 
                 zip.closeEntry();
@@ -268,41 +203,73 @@ public final class OneBlockWorldInstaller {
     }
 
     /**
-     * Проверяет структуру оригинального мира,
-     * datapack и resource pack.
+     * Добавляет оригинальный datapack
+     * в список активных datapack нового мира.
      */
-    private static void validateWorld(
-            Path worldDirectory
-    ) throws IOException {
+    public static void enableOriginalDataPack(
+            WorldCreationUiState uiState
+    ) {
 
-        Path levelDat = worldDirectory.resolve("level.dat");
+        WorldCreationContext context =
+                uiState.getSettings();
 
-        Path dataPack = worldDirectory.resolve(
-                "datapacks/ija-one-block.zip"
-        );
+        WorldDataConfiguration configuration =
+                context.dataConfiguration();
 
-        Path resourcePack = worldDirectory.resolve(
-                "resourcepacks/resources.zip"
-        );
+        DataPackConfig oldPacks =
+                configuration.dataPacks();
 
-        // Проверяем основные файлы сохранения.
-        Path[] requiredFiles = {
-                levelDat,
-                dataPack,
-                resourcePack
-        };
+        List<String> enabled =
+                new ArrayList<>(oldPacks.getEnabled());
 
-        for (Path file : requiredFiles) {
+        List<String> disabled =
+                new ArrayList<>(oldPacks.getDisabled());
 
-            if (!Files.isRegularFile(file)) {
-                throw new IOException(
-                        "Required world file is missing: " + file
-                );
-            }
+        if (!enabled.contains(DATAPACK_ID)) {
+            enabled.add(DATAPACK_ID);
         }
 
-        // Проверяем оригинальный datapack.
-        try (ZipFile zip = new ZipFile(dataPack.toFile())) {
+        disabled.remove(DATAPACK_ID);
+
+        DataPackConfig newPacks =
+                new DataPackConfig(enabled, disabled);
+
+        WorldDataConfiguration newConfiguration =
+                new WorldDataConfiguration(
+                        newPacks,
+                        configuration.enabledFeatures()
+                );
+
+        uiState.setSettings(
+                context.withDataConfiguration(newConfiguration)
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "Original OneBlock datapack enabled for new world."
+        );
+    }
+
+    /**
+     * Проверяет оригинальные datapack и resource pack.
+     */
+    private static void validateWorldFiles(
+            Path datapack,
+            Path resourcepack
+    ) throws IOException {
+
+        if (!Files.isRegularFile(datapack)) {
+            throw new IOException(
+                    "Original OneBlock datapack is missing."
+            );
+        }
+
+        if (!Files.isRegularFile(resourcepack)) {
+            throw new IOException(
+                    "Original OneBlock resourcepack is missing."
+            );
+        }
+
+        try (ZipFile zip = new ZipFile(datapack.toFile())) {
 
             String[] requiredEntries = {
                     "pack.mcmeta",
@@ -316,7 +283,6 @@ public final class OneBlockWorldInstaller {
                 requireZipEntry(zip, entry);
             }
 
-            // Проверяем точки входа.
             requireZipEntryContains(
                     zip,
                     "data/minecraft/tags/function/load.json",
@@ -330,28 +296,25 @@ public final class OneBlockWorldInstaller {
             );
         }
 
-        // Проверяем оригинальный resource pack.
-        try (ZipFile zip = new ZipFile(resourcePack.toFile())) {
+        try (ZipFile zip = new ZipFile(resourcepack.toFile())) {
 
-            String[] requiredEntries = {
-                    "pack.mcmeta",
-                    "assets/minecraft/lang/ru_ru.json",
+            requireZipEntry(
+                    zip,
+                    "pack.mcmeta"
+            );
+
+            requireZipEntry(
+                    zip,
+                    "assets/minecraft/lang/ru_ru.json"
+            );
+
+            requireZipEntry(
+                    zip,
                     "assets/minecraft/lang/en_us.json"
-            };
-
-            for (String entry : requiredEntries) {
-                requireZipEntry(zip, entry);
-            }
+            );
         }
-
-        OneBlockPlus.LOGGER.info(
-                "Original OneBlock world integrity verified."
-        );
     }
 
-    /**
-     * Проверяет существование файла внутри ZIP.
-     */
     private static void requireZipEntry(
             ZipFile zip,
             String entryName
@@ -364,9 +327,6 @@ public final class OneBlockWorldInstaller {
         }
     }
 
-    /**
-     * Проверяет содержимое файла внутри ZIP.
-     */
     private static void requireZipEntryContains(
             ZipFile zip,
             String entryName,
@@ -397,8 +357,7 @@ public final class OneBlockWorldInstaller {
     }
 
     /**
-     * Включает отображение результатов выполнения команд игрока
-     * в оригинальном datapack OneBlock.
+     * Включает отображение обратной связи команд игрока.
      */
     private static void patchOriginalDataPack(
             Path dataPackPath
@@ -486,7 +445,7 @@ public final class OneBlockWorldInstaller {
 
             if (!functionFound) {
                 throw new IOException(
-                        "Original OneBlock main.mcfunction not found!"
+                        "Original OneBlock main.mcfunction not found."
                 );
             }
 
@@ -514,111 +473,11 @@ public final class OneBlockWorldInstaller {
                         "OneBlock command feedback successfully enabled."
                 );
 
-            } else {
-
-                Files.deleteIfExists(temporaryFile);
-
-                OneBlockPlus.LOGGER.info(
-                        "OneBlock command feedback is already enabled."
-                );
             }
-
-        } catch (IOException exception) {
-
-            Files.deleteIfExists(temporaryFile);
-
-            throw exception;
-        }
-    }
-
-    /**
-     * Включает оригинальный datapack в level.dat.
-     *
-     * @return true, если настройки действительно изменились.
-     */
-    private static boolean enableOriginalDataPack(
-            Path levelDat
-    ) throws IOException {
-
-        CompoundTag root = NbtIo.readCompressed(
-                levelDat,
-                NbtAccounter.unlimitedHeap()
-        );
-
-        // В Minecraft 26.1 getCompound() возвращает Optional.
-        CompoundTag data = root.getCompoundOrEmpty("Data");
-
-        CompoundTag dataPacks =
-                data.getCompoundOrEmpty("DataPacks");
-
-        // В Minecraft 26.1 используется getListOrEmpty().
-        ListTag enabled = dataPacks.getListOrEmpty("Enabled");
-        ListTag disabled = dataPacks.getListOrEmpty("Disabled");
-
-        StringTag packId = StringTag.valueOf(DATAPACK_ID);
-
-        boolean changed = false;
-
-        // Активируем оригинальный datapack.
-        if (!enabled.contains(packId)) {
-            enabled.add(packId);
-            changed = true;
-        }
-
-        // Удаляем его из списка отключённых.
-        if (disabled.remove(packId)) {
-            changed = true;
-        }
-
-        if (!changed) {
-            return false;
-        }
-
-        dataPacks.put("Enabled", enabled);
-        dataPacks.put("Disabled", disabled);
-
-        data.put("DataPacks", dataPacks);
-        root.put("Data", data);
-
-        Path temporaryFile = levelDat.resolveSibling(
-                levelDat.getFileName() + ".oneblock.tmp"
-        );
-
-        try {
-            NbtIo.writeCompressed(root, temporaryFile);
-
-            Files.move(
-                    temporaryFile,
-                    levelDat,
-                    StandardCopyOption.REPLACE_EXISTING
-            );
 
         } finally {
+
             Files.deleteIfExists(temporaryFile);
-        }
-
-        return true;
-    }
-
-    /**
-     * Рекурсивное удаление временной директории.
-     */
-    private static void deleteRecursively(
-            Path directory
-    ) throws IOException {
-
-        if (!Files.exists(directory)) {
-            return;
-        }
-
-        try (Stream<Path> paths = Files.walk(directory)) {
-
-            for (Path path : paths
-                    .sorted(Comparator.reverseOrder())
-                    .toList()) {
-
-                Files.deleteIfExists(path);
-            }
         }
     }
 }
