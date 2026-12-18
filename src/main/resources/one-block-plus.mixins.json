@@ -5,6 +5,10 @@
 	"mixins": [
 		"ExampleMixin"
 	],
+	"client": [
+		"CreateWorldScreenMixin",
+		"WorldCreationUiStateMixin"
+	],
 	"injectors": {
 		"defaultRequire": 1
 	},
