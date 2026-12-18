@@ -1,10 +1,12 @@
 package net.foxmediax.oneblockplus;
 
 import net.fabricmc.api.ModInitializer;
+
 import net.minecraft.resources.Identifier;
 
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
 import net.foxmediax.oneblockplus.core.OneBlockTickManager;
+import net.foxmediax.oneblockplus.core.PhaseManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,10 +27,13 @@ public class OneBlockPlus implements ModInitializer {
 
 		OneBlockTickManager.register();
 
+		PhaseManager.register();
+
 		LOGGER.info("One Block+ initialized.");
 	}
 
 	public static Identifier id(String path) {
+
 		return Identifier.fromNamespaceAndPath(
 				MOD_ID,
 				path
