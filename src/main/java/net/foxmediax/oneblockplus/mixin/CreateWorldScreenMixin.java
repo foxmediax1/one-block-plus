@@ -18,21 +18,26 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import org.spongepowered.asm.mixin.Shadow;
 
 @Mixin(CreateWorldScreen.class)
 public abstract class CreateWorldScreenMixin {
 
     @Shadow
-    private abstract Pair<Path, PackRepository> getDataPackSelectionSettings(
+    private Pair<Path, PackRepository> getDataPackSelectionSettings(
             WorldDataConfiguration dataConfiguration
-    );
+    ) {
+        throw new AssertionError("Shadow method was not transformed.");
+    }
 
     @Shadow
-    private abstract void tryApplyNewDataPacks(
+    private void tryApplyNewDataPacks(
             PackRepository packRepository,
             boolean isDataPackScreen,
             Consumer<WorldDataConfiguration> onAbort
-    );
+    ) {
+        throw new AssertionError("Shadow method was not transformed.");
+    }
 
     @Inject(
             method = "onCreate",
