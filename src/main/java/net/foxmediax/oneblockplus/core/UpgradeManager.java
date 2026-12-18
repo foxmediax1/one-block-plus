@@ -12,6 +12,8 @@ import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Scoreboard;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
 
 public final class UpgradeManager {
 
@@ -57,10 +59,7 @@ public final class UpgradeManager {
         );
 
         // Локализованная надпись.
-        runCommand(
-                source,
-                "execute as @e[tag=ija-a4-upgrade-message] run function ija-one-block:generated/phase/set-phase-upgrader-name"
-        );
+        setUpgradeMessage(source);
 
         // Крупный счётчик оставшегося времени.
         runCommand(
@@ -318,5 +317,71 @@ public final class UpgradeManager {
                 source,
                 "execute as @e[tag=ija-a4-upgrade-counter] unless entity @e[tag=ija-a4-block,scores={ija-a4-upgrade-seconds-left=4..}] run data modify entity @s text set value {score:{name:\"@e[tag=ija-a4-block,limit=1]\",objective:\"ija-a4-upgrade-seconds-left\"},color:\"green\",bold:true}"
         );
+    }
+
+    /**
+     * Устанавливает локализованную надпись над блоком улучшения.
+     */
+    private static void setUpgradeMessage(CommandSourceStack source) {
+        CompoundTag languageData = source.getServer()
+                .getCommandStorage()
+                .get(Identifier.fromNamespaceAndPath("ija-one-block", "lang"));
+
+        String textNbt;
+
+        if (languageData.contains("auto")) {
+            textNbt = "{translate:\"ija.oneblock.tl.8\",fallback:\"Upgrade in\"}";
+        } else if (languageData.contains("cs")) {
+            textNbt = "\"Vylepšení za\"";
+        } else if (languageData.contains("da")) {
+            textNbt = "\"Opgraderer om\"";
+        } else if (languageData.contains("de")) {
+            textNbt = "\"Aufwertung in\"";
+        } else if (languageData.contains("en")) {
+            textNbt = "\"Upgrade in\"";
+        } else if (languageData.contains("es")) {
+            textNbt = "\"Mejora en\"";
+        } else if (languageData.contains("fa")) {
+            textNbt = "\"Upgrade Shodan Dar\"";
+        } else if (languageData.contains("fr")) {
+            textNbt = "\"Amélioration dans\"";
+        } else if (languageData.contains("he")) {
+            textNbt = "\"שדרוג בעוד\"";
+        } else if (languageData.contains("hu")) {
+            textNbt = "\"Következő fázis:\"";
+        } else if (languageData.contains("it")) {
+            textNbt = "\"Miglioramento in\"";
+        } else if (languageData.contains("ja")) {
+            textNbt = "\"次のフェーズ まで\"";
+        } else if (languageData.contains("ko")) {
+            textNbt = "\"다음 단계까지\"";
+        } else if (languageData.contains("nl")) {
+            textNbt = "\"Volgende fase in\"";
+        } else if (languageData.contains("pl")) {
+            textNbt = "\"Ulepszenie za\"";
+        } else if (languageData.contains("pt")) {
+            textNbt = "\"Melhorando em\"";
+        } else if (languageData.contains("ru")) {
+            textNbt = "\"Смена через:\"";
+        } else if (languageData.contains("sk")) {
+            textNbt = "\"Vylepšenie za\"";
+        } else if (languageData.contains("tr")) {
+            textNbt = "\"Yükseltme\"";
+        } else if (languageData.contains("uk")) {
+            textNbt = "\"Оновлення через\"";
+        } else if (languageData.contains("zhs")) {
+            textNbt = "\"将在以下秒数后升级：\"";
+        } else {
+            // Исходный вариант по умолчанию — традиционный китайский.
+            textNbt = "\"將於以下秒數後升級：\"";
+        }
+
+        runCommand(
+                source,
+                "execute as @e[tag=ija-a4-upgrade-message] run data modify entity @s text set value "
+                        + textNbt
+        );
+
+        OneBlockPlus.LOGGER.info("Java upgrade message initialized.");
     }
 }
