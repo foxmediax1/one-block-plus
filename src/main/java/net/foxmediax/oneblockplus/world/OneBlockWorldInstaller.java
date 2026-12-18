@@ -1,33 +1,18 @@
+
 package net.foxmediax.oneblockplus.world;
 
 import net.fabricmc.loader.api.FabricLoader;
-
 import net.foxmediax.oneblockplus.OneBlockPlus;
-
-import net.minecraft.client.gui.screens.worldselection.WorldCreationContext;
-import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
-
-import net.minecraft.world.level.DataPackConfig;
-import net.minecraft.world.level.WorldDataConfiguration;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-
-import java.util.ArrayList;
-import java.util.List;
-
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
-import java.util.zip.ZipOutputStream;
-import java.util.zip.ZipFile;
 
 public final class OneBlockWorldInstaller {
 
@@ -37,15 +22,24 @@ public final class OneBlockWorldInstaller {
     private static final String ARCHIVE_ROOT =
             "OneBlock by IJAMinecraft (26.1)/";
 
-    public static final String DATAPACK_ID =
-            "file/ija-one-block.zip";
+    private static final String[] REQUIRED_RESOURCES = {
+            "/data/ija-one-block/function/main.mcfunction",
+            "/data/ija-one-block/function/loop.mcfunction",
+            "/data/ija-one-block/function/events/on-load.mcfunction",
+            "/data/ija-one-block/function/infinite-block/create.mcfunction",
+            "/data/minecraft/tags/function/load.json",
+            "/data/minecraft/tags/function/tick.json"
+    };
 
     private OneBlockWorldInstaller() {
     }
 
     /**
-     * Подготавливает оригинальную карту
+     * Подготавливает оригинальные данные карты
      * внутри нового сохранения Minecraft.
+     *
+     * Игровые функции и переводы берутся из ресурсов мода.
+     * В сохранение переносятся только данные оригинального мира.
      */
     public static void prepareNewWorld(
             String worldFolderName
@@ -71,18 +65,23 @@ public final class OneBlockWorldInstaller {
                 .resolve(worldFolderName)
                 .normalize();
 
-        if (!worldDirectory.startsWith(savesDirectory)) {
+        if (!worldDirectory.startsWith(savesDirectory)
+                || worldDirectory.equals(savesDirectory)) {
+
             throw new IOException(
                     "World directory is outside saves directory."
             );
         }
 
-        // Не допускаем перезапись существующего сохранения.
         if (Files.exists(worldDirectory.resolve("level.dat"))) {
             throw new IOException(
                     "Target world already exists: " + worldDirectory
             );
         }
+
+        // Проверяем, что основные ресурсы OneBlock
+        // действительно встроены в мод.
+        validateBundledResources();
 
         Files.createDirectories(worldDirectory);
 
@@ -103,34 +102,85 @@ public final class OneBlockWorldInstaller {
             );
         }
 
-        Path datapack = worldDirectory.resolve(
-                "datapacks/ija-one-block.zip"
-        );
-
-        Path resourcepack = worldDirectory.resolve(
-                "resourcepacks/resources.zip"
-        );
-
-        validateWorldFiles(
-                datapack,
-                resourcepack
-        );
-
-        // Исправляем обратную связь команд.
-        patchOriginalDataPack(datapack);
-
         OneBlockPlus.LOGGER.info(
-                "OneBlock template prepared for new world: {}",
+                "Original OneBlock world data prepared: {}",
                 worldDirectory
         );
     }
 
     /**
-     * Извлекает данные оригинального мира,
-     * не перенося старый level.dat и старый seed.
+     * Проверяет наличие оригинальных игровых ресурсов,
+     * встроенных в мод.
+     */
+    private static void validateBundledResources()
+            throws IOException {
+
+        for (String resource : REQUIRED_RESOURCES) {
+            requireResource(resource);
+        }
+
+        requireResourceContains(
+                "/data/minecraft/tags/function/load.json",
+                "ija-one-block:main"
+        );
+
+        requireResourceContains(
+                "/data/minecraft/tags/function/tick.json",
+                "ija-one-block:loop"
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "Original OneBlock resources verified."
+        );
+    }
+
+    private static void requireResource(
+            String resource
+    ) throws IOException {
+
+        if (OneBlockWorldInstaller.class.getResource(resource) == null) {
+            throw new IOException(
+                    "Missing bundled OneBlock resource: " + resource
+            );
+        }
+    }
+
+    private static void requireResourceContains(
+            String resource,
+            String expectedText
+    ) throws IOException {
+
+        try (InputStream input =
+                     OneBlockWorldInstaller.class
+                             .getResourceAsStream(resource)) {
+
+            if (input == null) {
+                throw new IOException(
+                        "Missing bundled OneBlock resource: " + resource
+                );
+            }
+
+            String content = new String(
+                    input.readAllBytes(),
+                    StandardCharsets.UTF_8
+            );
+
+            if (!content.contains(expectedText)) {
+                throw new IOException(
+                        "Invalid bundled resource: " + resource
+                );
+            }
+        }
+    }
+
+    /**
+     * Извлекает данные оригинального мира.
      *
-     * World generation будет создан Minecraft
-     * самостоятельно из выбранного World Preset.
+     * Старые level.dat, настройки генерации,
+     * session.lock, внешний datapack и resourcepack
+     * не переносятся.
+     *
+     * Генерация измерений определяется выбранным пресетом.
      */
     private static void extractWorldArchive(
             InputStream archive,
@@ -162,9 +212,13 @@ public final class OneBlockWorldInstaller {
                 if (relativePath.isEmpty()
                         || relativePath.equals("level.dat")
                         || relativePath.equals("level.dat_old")
+                        || relativePath.equals("session.lock")
+                        || relativePath.equals("README.txt")
                         || relativePath.equals(
                         "data/minecraft/world_gen_settings.dat"
-                )) {
+                )
+                        || relativePath.startsWith("datapacks/")
+                        || relativePath.startsWith("resourcepacks/")) {
 
                     zip.closeEntry();
                     continue;
@@ -198,340 +252,5 @@ public final class OneBlockWorldInstaller {
                 zip.closeEntry();
             }
         }
-    }
-
-    /**
-     * Добавляет оригинальный datapack
-     * в список активных datapack нового мира.
-     */
-    public static void enableOriginalDataPack(
-            WorldCreationUiState uiState
-    ) {
-
-        WorldCreationContext context =
-                uiState.getSettings();
-
-        WorldDataConfiguration configuration =
-                context.dataConfiguration();
-
-        DataPackConfig oldPacks =
-                configuration.dataPacks();
-
-        List<String> enabled =
-                new ArrayList<>(oldPacks.getEnabled());
-
-        List<String> disabled =
-                new ArrayList<>(oldPacks.getDisabled());
-
-        if (!enabled.contains(DATAPACK_ID)) {
-            enabled.add(DATAPACK_ID);
-        }
-
-        disabled.remove(DATAPACK_ID);
-
-        DataPackConfig newPacks =
-                new DataPackConfig(enabled, disabled);
-
-        WorldDataConfiguration newConfiguration =
-                new WorldDataConfiguration(
-                        newPacks,
-                        configuration.enabledFeatures()
-                );
-
-        WorldCreationContext updatedContext =
-                new WorldCreationContext(
-                        context.options(),
-                        context.datapackDimensions(),
-                        context.selectedDimensions(),
-                        context.worldgenRegistries(),
-                        context.dataPackResources(),
-                        newConfiguration,
-                        context.initialWorldCreationOptions()
-                );
-
-        uiState.setSettings(updatedContext);
-
-        OneBlockPlus.LOGGER.info(
-                "Original OneBlock datapack enabled for new world."
-        );
-    }
-
-    /**
-     * Проверяет оригинальные datapack и resource pack.
-     */
-    private static void validateWorldFiles(
-            Path datapack,
-            Path resourcepack
-    ) throws IOException {
-
-        if (!Files.isRegularFile(datapack)) {
-            throw new IOException(
-                    "Original OneBlock datapack is missing."
-            );
-        }
-
-        if (!Files.isRegularFile(resourcepack)) {
-            throw new IOException(
-                    "Original OneBlock resourcepack is missing."
-            );
-        }
-
-        try (ZipFile zip = new ZipFile(datapack.toFile())) {
-
-            String[] requiredEntries = {
-                    "pack.mcmeta",
-                    "data/minecraft/tags/function/load.json",
-                    "data/minecraft/tags/function/tick.json",
-                    "data/ija-one-block/function/main.mcfunction",
-                    "data/ija-one-block/function/loop.mcfunction"
-            };
-
-            for (String entry : requiredEntries) {
-                requireZipEntry(zip, entry);
-            }
-
-            requireZipEntryContains(
-                    zip,
-                    "data/minecraft/tags/function/load.json",
-                    "ija-one-block:main"
-            );
-
-            requireZipEntryContains(
-                    zip,
-                    "data/minecraft/tags/function/tick.json",
-                    "ija-one-block:loop"
-            );
-        }
-
-        try (ZipFile zip = new ZipFile(resourcepack.toFile())) {
-
-            requireZipEntry(
-                    zip,
-                    "pack.mcmeta"
-            );
-
-            requireZipEntry(
-                    zip,
-                    "assets/minecraft/lang/ru_ru.json"
-            );
-
-            requireZipEntry(
-                    zip,
-                    "assets/minecraft/lang/en_us.json"
-            );
-        }
-    }
-
-    private static void requireZipEntry(
-            ZipFile zip,
-            String entryName
-    ) throws IOException {
-
-        if (zip.getEntry(entryName) == null) {
-            throw new IOException(
-                    "Missing ZIP entry: " + entryName
-            );
-        }
-    }
-
-    private static void requireZipEntryContains(
-            ZipFile zip,
-            String entryName,
-            String expectedText
-    ) throws IOException {
-
-        ZipEntry entry = zip.getEntry(entryName);
-
-        if (entry == null) {
-            throw new IOException(
-                    "Missing ZIP entry: " + entryName
-            );
-        }
-
-        try (InputStream input = zip.getInputStream(entry)) {
-
-            String content = new String(
-                    input.readAllBytes(),
-                    StandardCharsets.UTF_8
-            );
-
-            if (!content.contains(expectedText)) {
-                throw new IOException(
-                        "Invalid ZIP entry content: " + entryName
-                );
-            }
-        }
-    }
-
-    /**
-     * Включает отображение обратной связи команд игрока.
-     */
-    private static void patchOriginalDataPack(
-            Path dataPackPath
-    ) throws IOException {
-
-        final String targetFunction =
-                "data/ija-one-block/function/main.mcfunction";
-
-        final String disabledCommand =
-                "gamerule minecraft:send_command_feedback false";
-
-        final String enabledCommand =
-                "gamerule minecraft:send_command_feedback true";
-
-        Path temporaryFile = Files.createTempFile(
-                dataPackPath.getParent(),
-                "ija-one-block-patched-",
-                ".zip"
-        );
-
-        boolean functionFound = false;
-        boolean changed = false;
-
-        try {
-
-            try (
-                    ZipInputStream input = new ZipInputStream(
-                            new BufferedInputStream(
-                                    Files.newInputStream(dataPackPath)
-                            )
-                    );
-
-                    ZipOutputStream output = new ZipOutputStream(
-                            Files.newOutputStream(temporaryFile)
-                    )
-            ) {
-
-                ZipEntry entry;
-
-                while ((entry = input.getNextEntry()) != null) {
-
-                    ZipEntry outputEntry =
-                            new ZipEntry(entry.getName());
-
-                    if (entry.getTime() >= 0) {
-                        outputEntry.setTime(entry.getTime());
-                    }
-
-                    output.putNextEntry(outputEntry);
-
-                    if (!entry.isDirectory()
-                            && entry.getName().equals(targetFunction)) {
-
-                        functionFound = true;
-
-                        String content = new String(
-                                input.readAllBytes(),
-                                StandardCharsets.UTF_8
-                        );
-
-                        String patchedContent = content.replace(
-                                disabledCommand,
-                                enabledCommand
-                        );
-
-                        if (!patchedContent.equals(content)) {
-                            changed = true;
-                        }
-
-                        output.write(
-                                patchedContent.getBytes(
-                                        StandardCharsets.UTF_8
-                                )
-                        );
-
-                    } else {
-
-                        input.transferTo(output);
-                    }
-
-                    output.closeEntry();
-                    input.closeEntry();
-                }
-            }
-
-            if (!functionFound) {
-                throw new IOException(
-                        "Original OneBlock main.mcfunction not found."
-                );
-            }
-
-            if (changed) {
-
-                try {
-
-                    Files.move(
-                            temporaryFile,
-                            dataPackPath,
-                            StandardCopyOption.REPLACE_EXISTING,
-                            StandardCopyOption.ATOMIC_MOVE
-                    );
-
-                } catch (AtomicMoveNotSupportedException exception) {
-
-                    Files.move(
-                            temporaryFile,
-                            dataPackPath,
-                            StandardCopyOption.REPLACE_EXISTING
-                    );
-                }
-
-                OneBlockPlus.LOGGER.info(
-                        "OneBlock command feedback successfully enabled."
-                );
-
-            }
-
-        } finally {
-
-            Files.deleteIfExists(temporaryFile);
-        }
-    }
-
-    /**
-     * Копирует оригинальный датапак во временную папку,
-     * которую использует экран создания мира Minecraft.
-     */
-    public static void stageOriginalDataPack(
-            String worldFolderName,
-            Path temporaryDataPackDirectory
-    ) throws IOException {
-
-        Path worldDirectory = FabricLoader.getInstance()
-                .getGameDir()
-                .resolve("saves")
-                .resolve(worldFolderName);
-
-        Path sourceDataPack = worldDirectory
-                .resolve("datapacks")
-                .resolve("ija-one-block.zip");
-
-        if (!Files.isRegularFile(sourceDataPack)) {
-            throw new IOException(
-                    "Original OneBlock datapack is missing: "
-                            + sourceDataPack
-            );
-        }
-
-        Files.createDirectories(temporaryDataPackDirectory);
-
-        Path stagedDataPack = temporaryDataPackDirectory
-                .resolve("ija-one-block.zip");
-
-        // Передаём ZIP во временный репозиторий Minecraft.
-        Files.copy(
-                sourceDataPack,
-                stagedDataPack,
-                StandardCopyOption.REPLACE_EXISTING
-        );
-
-        // Удаляем исходную копию, чтобы Minecraft
-        // мог самостоятельно скопировать ZIP в новое сохранение.
-        Files.delete(sourceDataPack);
-
-        OneBlockPlus.LOGGER.info(
-                "Original OneBlock datapack staged successfully: {}",
-                stagedDataPack
-        );
     }
 }
