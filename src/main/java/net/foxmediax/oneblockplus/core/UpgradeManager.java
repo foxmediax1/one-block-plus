@@ -301,4 +301,22 @@ public final class UpgradeManager {
                         command
                 );
     }
+
+    /**
+     * Обновляет цифры таймера и цвет обратного отсчёта.
+     */
+    private static void updateUpgradeDisplay(CommandSourceStack source) {
+
+        // Четыре и более секунд — золотой цвет.
+        runCommand(
+                source,
+                "execute as @e[tag=ija-a4-upgrade-counter] if entity @e[tag=ija-a4-block,scores={ija-a4-upgrade-seconds-left=4..}] run data modify entity @s text set value {score:{name:\"@e[tag=ija-a4-block,limit=1]\",objective:\"ija-a4-upgrade-seconds-left\"},color:\"gold\",bold:true}"
+        );
+
+        // Последние три секунды — зелёный цвет.
+        runCommand(
+                source,
+                "execute as @e[tag=ija-a4-upgrade-counter] unless entity @e[tag=ija-a4-block,scores={ija-a4-upgrade-seconds-left=4..}] run data modify entity @s text set value {score:{name:\"@e[tag=ija-a4-block,limit=1]\",objective:\"ija-a4-upgrade-seconds-left\"},color:\"green\",bold:true}"
+        );
+    }
 }
