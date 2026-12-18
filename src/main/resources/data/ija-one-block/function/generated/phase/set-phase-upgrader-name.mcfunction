@@ -1,0 +1,25 @@
+# Copyright: OneBlock by IJAMinecraft
+# https://ijaminecraft.com/map/oneblock/
+
+execute if data storage ija-one-block:lang auto run return run data modify entity @s text set value {translate:"ija.oneblock.tl.8",fallback:"Upgrade in"}
+execute if data storage ija-one-block:lang cs run return run data modify entity @s text set value "Vylepšení za"
+execute if data storage ija-one-block:lang da run return run data modify entity @s text set value "Opgraderer om"
+execute if data storage ija-one-block:lang de run return run data modify entity @s text set value "Aufwertung in"
+execute if data storage ija-one-block:lang en run return run data modify entity @s text set value "Upgrade in"
+execute if data storage ija-one-block:lang es run return run data modify entity @s text set value "Mejora en"
+execute if data storage ija-one-block:lang fa run return run data modify entity @s text set value "Upgrade Shodan Dar"
+execute if data storage ija-one-block:lang fr run return run data modify entity @s text set value "Amélioration dans"
+execute if data storage ija-one-block:lang he run return run data modify entity @s text set value "שדרוג בעוד"
+execute if data storage ija-one-block:lang hu run return run data modify entity @s text set value "Következő fázis:"
+execute if data storage ija-one-block:lang it run return run data modify entity @s text set value "Miglioramento in"
+execute if data storage ija-one-block:lang ja run return run data modify entity @s text set value "次のフェーズ まで"
+execute if data storage ija-one-block:lang ko run return run data modify entity @s text set value "다음 단계까지"
+execute if data storage ija-one-block:lang nl run return run data modify entity @s text set value "Volgende fase in"
+execute if data storage ija-one-block:lang pl run return run data modify entity @s text set value "Ulepszenie za"
+execute if data storage ija-one-block:lang pt run return run data modify entity @s text set value "Melhorando em"
+execute if data storage ija-one-block:lang ru run return run data modify entity @s text set value "Смена через:"
+execute if data storage ija-one-block:lang sk run return run data modify entity @s text set value "Vylepšenie za"
+execute if data storage ija-one-block:lang tr run return run data modify entity @s text set value "Yükseltme"
+execute if data storage ija-one-block:lang uk run return run data modify entity @s text set value "Оновлення через"
+execute if data storage ija-one-block:lang zhs run return run data modify entity @s text set value "将在以下秒数后升级："
+data modify entity @s text set value "將於以下秒數後升級："

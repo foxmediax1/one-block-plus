@@ -1,0 +1,25 @@
+# Copyright: OneBlock by IJAMinecraft
+# https://ijaminecraft.com/map/oneblock/
+
+execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["10",{translate:"ija.oneblock.tl.1n",fallback:"The End"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.1o",fallback:"Ancient powers rise as the dark void collides with your world."}}
+execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 10: End!",d:"Starověké síly povstávájí, když se temná prázdnota setkává s tvým světem."}
+execute if data storage ija-one-block:lang da run return run data modify storage ija-one-block:intro t set value {t:"Du er nået til fase 10: Slutningen!",d:"Ældgamle kræfter vågner i det mørke tomrum, der støder sammen med din verden."}
+execute if data storage ija-one-block:lang de run return run data modify storage ija-one-block:intro t set value {t:"Du hast Phase 10 erreicht: Das Ende!",d:"Alte Mächte begehren auf, als die Leere mit deiner Welt kollidiert."}
+execute if data storage ija-one-block:lang en run return run data modify storage ija-one-block:intro t set value {t:"You reached phase 10: The End!",d:"Ancient powers rise as the dark void collides with your world."}
+execute if data storage ija-one-block:lang es run return run data modify storage ija-one-block:intro t set value {t:"¡Llegaste a la fase 10: El End!",d:"Los poderes antiguos se elevan mientras el vacío colisiona con tu mundo."}
+execute if data storage ija-one-block:lang fa run return run data modify storage ija-one-block:intro t set value {t:"Shoma Be Faze 10: End Residid!",d:"Ghodrat Haye Bastani Hengami Ke Voide Siah Bar To Barkhord Mi Konad Barjaste Mi Shavand."}
+execute if data storage ija-one-block:lang fr run return run data modify storage ija-one-block:intro t set value {t:"Vous avez atteint la phase 10: L'End!",d:"Des pouvoirs anciens émergent alors que le vide obscur entre en collision avec votre monde."}
+execute if data storage ija-one-block:lang he run return run data modify storage ija-one-block:intro t set value {t:"הגעת לשלב 10: הסוף!",d:"כוחות עתיקים קמים כאשר הריק האפל מתנגש בעולמך."}
+execute if data storage ija-one-block:lang hu run return run data modify storage ija-one-block:intro t set value {t:"Elérted a(z) 10.: Az End fázist!",d:"Ősi erők gyülekeznek ahogy az üresség megérinti a világodat."}
+execute if data storage ija-one-block:lang it run return run data modify storage ija-one-block:intro t set value {t:"Hai raggiunto fase 10: L'End!",d:"Poteri antichi arrivano come il vuoto nero collide con il tuo mondo."}
+execute if data storage ija-one-block:lang ja run return run data modify storage ija-one-block:intro t set value {t:"フェーズ 10 到達：エンド！",d:"古代の力、暗黒の虚無があなたの世界と衝突し覚醒する。"}
+execute if data storage ija-one-block:lang ko run return run data modify storage ija-one-block:intro t set value {t:"10단계: 엔드에 도달했습니다!",d:"어둠의 공허와 충돌하며 고대의 힘이 깨어납니다."}
+execute if data storage ija-one-block:lang nl run return run data modify storage ija-one-block:intro t set value {t:"Je hebt fase 10 bereikt: De End!",d:"Oude krachten staan op als de duistere leegte botst met jouw wereld."}
+execute if data storage ija-one-block:lang pl run return run data modify storage ija-one-block:intro t set value {t:"Osiągnąłes fazę 10: End!",d:"Starożytne siły budzą się, gdy mroczna pustka zderza się z twoim światem."}
+execute if data storage ija-one-block:lang pt run return run data modify storage ija-one-block:intro t set value {t:"Você chegou na fase 10: O Fim!",d:"Poderes antigos se erguem quando o vazio negro colide com o seu mundo."}
+execute if data storage ija-one-block:lang ru run return run data modify storage ija-one-block:intro t set value {t:"Вы достигли фазы 10: Энд!",d:"Древние силы восстают, когда тёмная пустота врезается в ваш мир."}
+execute if data storage ija-one-block:lang sk run return run data modify storage ija-one-block:intro t set value {t:"Dosiahol si fázu 10: The End!",d:"Staroveké energie rastú ako temný void naráža s tvojim svetom."}
+execute if data storage ija-one-block:lang tr run return run data modify storage ija-one-block:intro t set value {t:"10 aşamasına ulaştınız: Son!",d:"Karanlık boşluk dünyanızla çarpışırken kadim güçler yükseliyor!"}
+execute if data storage ija-one-block:lang uk run return run data modify storage ija-one-block:intro t set value {t:"Ви досягли фази 10: Енд!",d:"Стародавні сили піднімаються, коли темна порожнеча стикається з вашим світом."}
+execute if data storage ija-one-block:lang zhs run return run data modify storage ija-one-block:intro t set value {t:"你到达了阶段 10：终幕！",d:"随着古老的力量雄起，黑暗的虚空与你的世界发生了碰撞。"}
+data modify storage ija-one-block:intro t set value {t:"你到達了階段 10：終界！",d:"當黑暗的虛空與你的世界碰撞時，古老的力量崛起。"}
