@@ -468,10 +468,7 @@ public final class PhaseManager {
 
         upgradeSecondsScore.set(seconds);
 
-        runOriginalFunction(
-                source,
-                "ija-one-block:generated/phase/start-upgrade"
-        );
+        UpgradeManager.startUpgradeDisplay(source);
     }
 
     /**
