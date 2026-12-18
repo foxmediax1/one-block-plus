@@ -25,7 +25,6 @@ execute if entity @s[scores={ija-a4-cooldown=1..}] at @s unless entity @s[tag=ij
 
 execute if entity @s[tag=ija-a4-mined] run function ija-one-block:generated/phase/show-floating-text
 execute if entity @s[scores={ija-a4-cooldown=1}] at @s run function ija-one-block:effects/block-spawn
-execute as @e[type=minecraft:item,distance=..2] at @s run function ija-one-block:infinite-block/catch-item
 execute if entity @s[tag=ija-a4-mined] as @a[x=0,dx=0,y=60,dy=1,z=0,dz=0] at @s run tp @s ~ ~.3 ~
 execute as @a[x=-2,dx=4,y=60,dy=2,z=-2,dz=4] at @s if block ~ ~ ~ minecraft:barrier run tp @s ~ ~.3 ~
 
