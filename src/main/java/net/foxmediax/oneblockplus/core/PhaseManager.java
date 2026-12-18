@@ -132,6 +132,11 @@ public final class PhaseManager {
                     );
 
             if (cooldownScore.get() != 1) {
+                marker.removeTag(PHASE_PROCESSED_TAG);
+                continue;
+            }
+
+            if (marker.entityTags().contains(PHASE_PROCESSED_TAG)) {
                 continue;
             }
 
@@ -164,15 +169,7 @@ public final class PhaseManager {
                             .withEntity(marker)
                             .withPermission(PermissionSet.ALL_PERMISSIONS);
 
-            dispatchPhase(
-                    server,
-                    level,
-                    marker,
-                    source,
-                    counter,
-                    counterScore,
-                    upgradeSecondsScore
-            );
+            marker.addTag(PHASE_PROCESSED_TAG);
         }
     }
 
