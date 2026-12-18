@@ -25,6 +25,9 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import java.nio.charset.StandardCharsets;
+import java.util.zip.ZipOutputStream;
+
 public final class OneBlockWorldInstaller {
 
     public static final String WORLD_NAME = "OneBlock";
@@ -71,6 +74,8 @@ public final class OneBlockWorldInstaller {
                     && Files.isRegularFile(datapack)) {
 
                 try {
+                    patchOriginalDataPack(datapack);
+
                     boolean changed =
                             enableOriginalDataPack(levelDat);
 
@@ -133,8 +138,14 @@ public final class OneBlockWorldInstaller {
             // Проверяем наличие обязательных файлов.
             validateWorld(temporaryDirectory);
 
-            // Активируем оригинальный datapack
-            // непосредственно в level.dat.
+// Исправляем обратную связь команд в оригинальном datapack.
+            patchOriginalDataPack(
+                    temporaryDirectory.resolve(
+                            "datapacks/ija-one-block.zip"
+                    )
+            );
+
+// Активируем оригинальный datapack.
             enableOriginalDataPack(
                     temporaryDirectory.resolve("level.dat")
             );
@@ -281,6 +292,141 @@ public final class OneBlockWorldInstaller {
                         "Required world file is missing: " + file
                 );
             }
+        }
+    }
+
+    /**
+     * Включает отображение результатов выполнения команд игрока
+     * в оригинальном datapack OneBlock.
+     */
+    private static void patchOriginalDataPack(
+            Path dataPackPath
+    ) throws IOException {
+
+        final String targetFunction =
+                "data/ija-one-block/function/main.mcfunction";
+
+        final String disabledCommand =
+                "gamerule minecraft:send_command_feedback false";
+
+        final String enabledCommand =
+                "gamerule minecraft:send_command_feedback true";
+
+        Path temporaryFile = Files.createTempFile(
+                dataPackPath.getParent(),
+                "ija-one-block-patched-",
+                ".zip"
+        );
+
+        boolean functionFound = false;
+        boolean changed = false;
+
+        try {
+
+            try (
+                    ZipInputStream input = new ZipInputStream(
+                            new BufferedInputStream(
+                                    Files.newInputStream(dataPackPath)
+                            )
+                    );
+
+                    ZipOutputStream output = new ZipOutputStream(
+                            Files.newOutputStream(temporaryFile)
+                    )
+            ) {
+
+                ZipEntry entry;
+
+                while ((entry = input.getNextEntry()) != null) {
+
+                    ZipEntry outputEntry =
+                            new ZipEntry(entry.getName());
+
+                    if (entry.getTime() >= 0) {
+                        outputEntry.setTime(entry.getTime());
+                    }
+
+                    output.putNextEntry(outputEntry);
+
+                    if (!entry.isDirectory()
+                            && entry.getName().equals(targetFunction)) {
+
+                        functionFound = true;
+
+                        String content = new String(
+                                input.readAllBytes(),
+                                StandardCharsets.UTF_8
+                        );
+
+                        String patchedContent = content.replace(
+                                disabledCommand,
+                                enabledCommand
+                        );
+
+                        if (!patchedContent.equals(content)) {
+                            changed = true;
+                        }
+
+                        output.write(
+                                patchedContent.getBytes(
+                                        StandardCharsets.UTF_8
+                                )
+                        );
+
+                    } else {
+
+                        input.transferTo(output);
+                    }
+
+                    output.closeEntry();
+                    input.closeEntry();
+                }
+            }
+
+            if (!functionFound) {
+                throw new IOException(
+                        "Original OneBlock main.mcfunction not found!"
+                );
+            }
+
+            if (changed) {
+
+                try {
+
+                    Files.move(
+                            temporaryFile,
+                            dataPackPath,
+                            StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE
+                    );
+
+                } catch (AtomicMoveNotSupportedException exception) {
+
+                    Files.move(
+                            temporaryFile,
+                            dataPackPath,
+                            StandardCopyOption.REPLACE_EXISTING
+                    );
+                }
+
+                OneBlockPlus.LOGGER.info(
+                        "OneBlock command feedback successfully enabled."
+                );
+
+            } else {
+
+                Files.deleteIfExists(temporaryFile);
+
+                OneBlockPlus.LOGGER.info(
+                        "OneBlock command feedback is already enabled."
+                );
+            }
+
+        } catch (IOException exception) {
+
+            Files.deleteIfExists(temporaryFile);
+
+            throw exception;
         }
     }
 
