@@ -5,12 +5,12 @@ execute if entity @s[scores={ija-a4-end-portal-effects=1..}] at @s run function 
 execute if block ~ ~ ~ minecraft:farmland run setblock ~ ~ ~ minecraft:dirt{}
 execute unless block ~ ~ ~ minecraft:chest run kill @e[type=minecraft:marker,tag=ija-a4-chest]
 function ija-one-block:infinite-block/show-particles
-execute if block ~ ~ ~ #ija-one-block:illegal-block run tag @s add ija-a4-mined
+execute unless entity @s[tag=ija-a4-java-managed] if block ~ ~ ~ #ija-one-block:illegal-block run tag @s add ija-a4-mined
 execute if entity @s[scores={ija-a4-upgrade-seconds-left=1..}] at @s run function ija-one-block:infinite-block/upgrade/manager
-execute if entity @s[tag=ija-a4-mined] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:barrier{} replace #ija-one-block:illegal-block
+execute unless entity @s[tag=ija-a4-java-managed] if entity @s[tag=ija-a4-mined] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:barrier{} replace #ija-one-block:illegal-block
 tag @s[scores={ija-a4-counter=0}] add ija-a4-mined
 scoreboard players add @s ija-a4-counter 0
-execute if entity @s[tag=ija-a4-mined] at @s run function ija-one-block:infinite-block/increase-counter
+execute unless entity @s[tag=ija-a4-java-managed] if entity @s[tag=ija-a4-mined] at @s run function ija-one-block:infinite-block/increase-counter
 execute if entity @s[scores={ija-a4-counter=..700}] at @s run weather clear 5000
 execute if entity @s[tag=ija-a4-mined] at @s unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
 execute if entity @s[scores={ija-a4-cooldown=1..}] at @s unless entity @s[tag=ija-a4-mined] unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
