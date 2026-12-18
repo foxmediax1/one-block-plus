@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.scores.Objective;
@@ -26,6 +27,8 @@ public final class InfiniteBlockManager
     private static final String BLOCK_TAG = "ija-a4-block";
     private static final String MINED_TAG = "ija-a4-mined";
     private static final String JAVA_MANAGED_TAG = "ija-a4-java-managed";
+
+    private static final String CAUGHT_ITEM_TAG = "ija-a4-caught-item";
 
     private static final String COUNTER_OBJECTIVE = "ija-a4-counter";
     private static final String ALL_MINED_OBJECTIVE = "ija-a4-allmined";
@@ -114,7 +117,6 @@ public final class InfiniteBlockManager
     ) {
 
         // Частицы специальных сундуков.
-        // Если такой маркер существует, обычный пепел не создаётся.
         boolean chestHasParticles = spawnChestParticles(level);
 
         // Обычные частицы бесконечного блока.
@@ -235,15 +237,92 @@ public final class InfiniteBlockManager
 
         // Отключаем повторную обработку этих операций datapack.
         marker.addTag(JAVA_MANAGED_TAG);
+
+        // Java обрабатывает выпавшие предметы.
+        processNearbyItems(level, marker);
+    }
+
+    /**
+     * Перенесённая логика infinite-block/catch-item.mcfunction.
+     */
+    private static void processNearbyItems(
+            ServerLevel level,
+            Entity blockMarker
+    ) {
+
+        // Аналог @e[type=marker,tag=ija-a4-mined].
+        // Проверяются маркеры текущего измерения.
+        boolean minedMarkerExists = false;
+
+        for (Entity entity : level.getAllEntities()) {
+
+            if (entity.getType() == EntityType.MARKER
+                    && entity.entityTags().contains(MINED_TAG)) {
+
+                minedMarkerExists = true;
+                break;
+            }
+        }
+
+        // Аналог @e[type=minecraft:item,distance=..2].
+        for (Entity entity : level.getAllEntities()) {
+
+            if (!(entity instanceof ItemEntity item)) {
+                continue;
+            }
+
+            double dx = item.getX() - blockMarker.getX();
+            double dy = item.getY() - blockMarker.getY();
+            double dz = item.getZ() - blockMarker.getZ();
+
+            double distanceSquared =
+                    dx * dx + dy * dy + dz * dz;
+
+            if (distanceSquared > 4.0D) {
+                continue;
+            }
+
+            boolean alreadyCaught =
+                    item.entityTags().contains(CAUGHT_ITEM_TAG);
+
+            // Уже захваченный предмет не обрабатывается повторно,
+            // пока отсутствует маркер добытого блока.
+            if (alreadyCaught && !minedMarkerExists) {
+                continue;
+            }
+
+            // Исходная команда: tp @s .5 61.3 .5
+            item.setPos(
+                    0.5D,
+                    61.3D,
+                    0.5D
+            );
+
+            // Motion:[.0,.0,.0]
+            item.setDeltaMovement(
+                    0.0D,
+                    0.0D,
+                    0.0D
+            );
+
+            // Invulnerable:true
+            item.setInvulnerable(true);
+
+            // Age:-32768
+            item.setUnlimitedLifetime();
+
+            // PickupDelay устанавливается только при первом захвате.
+            if (!alreadyCaught) {
+                item.setPickUpDelay(15);
+            }
+
+            // Помечаем предмет как захваченный.
+            item.addTag(CAUGHT_ITEM_TAG);
+        }
     }
 
     /**
      * Создаёт частицы специальных сундуков.
-     *
-     * Порядок проверок соответствует исходной функции:
-     * builder -> gift -> musical -> odd -> rare -> variety.
-     *
-     * @return true, если найден хотя бы один специальный маркер.
      */
     private static boolean spawnChestParticles(ServerLevel level) {
 
@@ -265,75 +344,54 @@ public final class InfiniteBlockManager
             double y = chest.getY();
             double z = chest.getZ();
 
-            // Строительный сундук: восковые частицы.
             if (chest.entityTags().contains("ija-a4-chest-builder")) {
 
                 level.sendParticles(
                         ParticleTypes.WAX_ON,
                         true,
                         false,
-                        x,
-                        y,
-                        z,
+                        x, y, z,
                         2,
-                        0.3,
-                        0.3,
-                        0.3,
+                        0.3, 0.3, 0.3,
                         0.7
                 );
 
-                // Подарочный сундук: сердечки.
             } else if (chest.entityTags().contains("ija-a4-chest-gift")) {
 
                 level.sendParticles(
                         ParticleTypes.HEART,
                         true,
                         false,
-                        x,
-                        y,
-                        z,
+                        x, y, z,
                         1,
-                        0.5,
-                        0.5,
-                        0.5,
+                        0.5, 0.5, 0.5,
                         0.01
                 );
 
-                // Музыкальный сундук: ноты.
             } else if (chest.entityTags().contains("ija-a4-chest-musical")) {
 
                 level.sendParticles(
                         ParticleTypes.NOTE,
                         true,
                         false,
-                        x,
-                        y + 0.1,
-                        z,
+                        x, y + 0.1, z,
                         1,
-                        0.4,
-                        0.3,
-                        0.4,
+                        0.4, 0.3, 0.4,
                         1.0
                 );
 
-                // Необычный сундук: чернила кальмара.
             } else if (chest.entityTags().contains("ija-a4-chest-odd")) {
 
                 level.sendParticles(
                         ParticleTypes.SQUID_INK,
                         true,
                         false,
-                        x,
-                        y,
-                        z,
+                        x, y, z,
                         1,
-                        0.4,
-                        0.4,
-                        0.4,
+                        0.4, 0.4, 0.4,
                         0.001
                 );
 
-                // Редкий сундук: дыхание дракона.
             } else if (chest.entityTags().contains("ija-a4-chest-rare")) {
 
                 level.sendParticles(
@@ -343,30 +401,21 @@ public final class InfiniteBlockManager
                         ),
                         true,
                         false,
-                        x,
-                        y,
-                        z,
+                        x, y, z,
                         8,
-                        0.0,
-                        0.0,
-                        0.0,
+                        0.0, 0.0, 0.0,
                         0.02
                 );
 
-                // Разнообразный сундук: частицы чихания.
             } else if (chest.entityTags().contains("ija-a4-chest-variety")) {
 
                 level.sendParticles(
                         ParticleTypes.SNEEZE,
                         true,
                         false,
-                        x,
-                        y,
-                        z,
+                        x, y, z,
                         2,
-                        0.4,
-                        0.4,
-                        0.4,
+                        0.4, 0.4, 0.4,
                         0.001
                 );
             }
