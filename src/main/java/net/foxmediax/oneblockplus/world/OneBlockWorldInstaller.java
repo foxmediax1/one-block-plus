@@ -37,7 +37,7 @@ public final class OneBlockWorldInstaller {
     private static final String ARCHIVE_ROOT =
             "OneBlock by IJAMinecraft (26.1)/";
 
-    private static final String DATAPACK_ID =
+    public static final String DATAPACK_ID =
             "file/ija-one-block.zip";
 
     private OneBlockWorldInstaller() {
@@ -162,8 +162,6 @@ public final class OneBlockWorldInstaller {
                 if (relativePath.isEmpty()
                         || relativePath.equals("level.dat")
                         || relativePath.equals("level.dat_old")
-                        || relativePath.equals("session.lock")
-                        || relativePath.equals("README.txt")
                         || relativePath.equals(
                         "data/minecraft/world_gen_settings.dat"
                 )) {
@@ -488,5 +486,47 @@ public final class OneBlockWorldInstaller {
 
             Files.deleteIfExists(temporaryFile);
         }
+    }
+
+    /**
+     * Копирует оригинальный датапак во временную папку,
+     * которую использует экран создания мира Minecraft.
+     */
+    public static void stageOriginalDataPack(
+            String worldFolderName,
+            Path temporaryDataPackDirectory
+    ) throws IOException {
+
+        Path worldDirectory = FabricLoader.getInstance()
+                .getGameDir()
+                .resolve("saves")
+                .resolve(worldFolderName);
+
+        Path sourceDataPack = worldDirectory
+                .resolve("datapacks")
+                .resolve("ija-one-block.zip");
+
+        if (!Files.isRegularFile(sourceDataPack)) {
+            throw new IOException(
+                    "Original OneBlock datapack is missing: "
+                            + sourceDataPack
+            );
+        }
+
+        Files.createDirectories(temporaryDataPackDirectory);
+
+        Path stagedDataPack = temporaryDataPackDirectory
+                .resolve("ija-one-block.zip");
+
+        Files.copy(
+                sourceDataPack,
+                stagedDataPack,
+                StandardCopyOption.REPLACE_EXISTING
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "Original OneBlock datapack staged: {}",
+                stagedDataPack
+        );
     }
 }
