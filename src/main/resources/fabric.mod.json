@@ -18,6 +18,9 @@
 		"main": [
 			"net.foxmediax.oneblockplus.OneBlockPlus"
 		],
+		"client": [
+			"net.foxmediax.oneblockplus.client.OneBlockPlusClient"
+		],
 		"fabric-datagen": [
 			"net.foxmediax.oneblockplus.OneBlockPlusDataGenerator"
 		]
