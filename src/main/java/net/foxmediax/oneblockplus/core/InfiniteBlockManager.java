@@ -8,41 +8,29 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.scoreboard.ReadableScoreboardScore;
-import net.minecraft.scoreboard.ScoreAccess;
-import net.minecraft.scoreboard.ScoreboardObjective;
-import net.minecraft.scoreboard.ServerScoreboard;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.ScoreAccess;
+import net.minecraft.world.scores.Scoreboard;
 
 public final class InfiniteBlockManager
         implements OneBlockTickManager.TickHandler {
 
-    private static final String BLOCK_TAG =
-            "ija-a4-block";
+    private static final String BLOCK_TAG = "ija-a4-block";
+    private static final String MINED_TAG = "ija-a4-mined";
+    private static final String JAVA_MANAGED_TAG = "ija-a4-java-managed";
 
-    private static final String MINED_TAG =
-            "ija-a4-mined";
-
-    private static final String JAVA_MANAGED_TAG =
-            "ija-a4-java-managed";
+    private static final String COUNTER_OBJECTIVE = "ija-a4-counter";
+    private static final String ALL_MINED_OBJECTIVE = "ija-a4-allmined";
+    private static final String USER_MINED_OBJECTIVE = "ija-a4-usermined";
+    private static final String COOLDOWN_OBJECTIVE = "ija-a4-cooldown";
 
     private static final int MAX_SCORE = 2_000_000_000;
-
-    private static final String COUNTER_OBJECTIVE =
-            "ija-a4-counter";
-
-    private static final String ALL_MINED_OBJECTIVE =
-            "ija-a4-allmined";
-
-    private static final String USER_MINED_OBJECTIVE =
-            "ija-a4-usermined";
-
-    private static final String COOLDOWN_OBJECTIVE =
-            "ija-a4-cooldown";
 
     private static final TagKey<Block> ILLEGAL_BLOCKS =
             TagKey.create(
@@ -55,21 +43,21 @@ public final class InfiniteBlockManager
 
     private static boolean missingObjectivesLogged;
 
+    private InfiniteBlockManager() {
+    }
+
     @Override
-    public void tick(
-            ServerLevel level,
-            OneBlockState state
-    ) {
+    public void tick(ServerLevel level, OneBlockState state) {
 
-        ServerScoreboard scoreboard = level.getScoreboard();
+        Scoreboard scoreboard = level.getScoreboard();
 
-        ScoreboardObjective counterObjective =
+        Objective counterObjective =
                 scoreboard.getObjective(COUNTER_OBJECTIVE);
 
-        ScoreboardObjective allMinedObjective =
+        Objective allMinedObjective =
                 scoreboard.getObjective(ALL_MINED_OBJECTIVE);
 
-        ScoreboardObjective userMinedObjective =
+        Objective userMinedObjective =
                 scoreboard.getObjective(USER_MINED_OBJECTIVE);
 
         if (counterObjective == null
@@ -78,11 +66,8 @@ public final class InfiniteBlockManager
 
             if (!missingObjectivesLogged) {
                 OneBlockPlus.LOGGER.error(
-                        "Infinite block objectives are missing. "
-                                + "Java block manager is waiting "
-                                + "for world initialization."
+                        "Infinite block scoreboard objectives are missing."
                 );
-
                 missingObjectivesLogged = true;
             }
 
@@ -97,7 +82,7 @@ public final class InfiniteBlockManager
                 continue;
             }
 
-            if (!entity.getTags().contains(BLOCK_TAG)) {
+            if (!entity.entityTags().contains(BLOCK_TAG)) {
                 continue;
             }
 
@@ -116,11 +101,11 @@ public final class InfiniteBlockManager
     private void processBlockMarker(
             ServerLevel level,
             OneBlockState state,
-            ServerScoreboard scoreboard,
+            Scoreboard scoreboard,
             Entity marker,
-            ScoreboardObjective counterObjective,
-            ScoreboardObjective allMinedObjective,
-            ScoreboardObjective userMinedObjective
+            Objective counterObjective,
+            Objective allMinedObjective,
+            Objective userMinedObjective
     ) {
 
         ScoreAccess counterScore =
@@ -137,29 +122,22 @@ public final class InfiniteBlockManager
 
         int previousCounter = counterScore.get();
 
-        // Первый запуск бесконечного блока.
+        // Исходная функция помечает блок при нулевом счётчике.
         if (previousCounter == 0) {
             marker.addTag(MINED_TAG);
         }
 
-        // Оригинальное условие обнаружения разрушенного блока:
-        // воздух, огонь или вода.
+        // Обнаружение разрушенного блока.
         if (illegalBlock) {
             marker.addTag(MINED_TAG);
         }
 
-        // Только после проверки необходимых scoreboard-целей
-        // передаём основную обработку Java.
-        if (!marker.getTags().contains(JAVA_MANAGED_TAG)) {
-            marker.addTag(JAVA_MANAGED_TAG);
-        }
-
-        boolean mined = marker.getTags().contains(MINED_TAG);
+        boolean mined =
+                marker.entityTags().contains(MINED_TAG);
 
         if (mined) {
 
-            // Восстанавливаем защитный барьер только тогда,
-            // когда исходный блок принадлежит illegal-block.
+            // Восстановление защитного барьера.
             if (illegalBlock) {
                 level.setBlock(
                         blockPosition,
@@ -168,9 +146,9 @@ public final class InfiniteBlockManager
                 );
             }
 
-            // Оригинальная логика increase-counter:
-            // общий и личный счётчики увеличиваются,
-            // только если предыдущий счётчик >= 1.
+            // Сохраняем исходное условие:
+            // общий и личный счётчики увеличиваются
+            // только при предыдущем значении >= 1.
             if (previousCounter >= 1) {
 
                 ScoreAccess allMinedScore =
@@ -185,6 +163,7 @@ public final class InfiniteBlockManager
                     allMinedScore.set(MAX_SCORE);
                 }
 
+                // Аналог ближайшего игрока @p.
                 ServerPlayer nearestPlayer =
                         findNearestPlayer(level, marker);
 
@@ -210,16 +189,14 @@ public final class InfiniteBlockManager
                 );
             }
 
-            // Увеличиваем основной счётчик.
+            // Увеличиваем счётчик бесконечного блока.
             counterScore.add(1);
         }
 
-        // Синхронизируем Java-состояние с оригинальными
-        // scoreboard-значениями, чтобы не создавать
-        // два независимых источника игрового прогресса.
+        // Синхронизация Java-состояния со scoreboard.
         state.setBlockCounter(counterScore.get());
 
-        ReadableScoreboardScore allMinedInfo =
+        ReadOnlyScoreInfo allMinedInfo =
                 scoreboard.getPlayerScoreInfo(
                         marker,
                         allMinedObjective
@@ -229,7 +206,7 @@ public final class InfiniteBlockManager
                 allMinedInfo == null ? 0 : allMinedInfo.value()
         );
 
-        ScoreboardObjective cooldownObjective =
+        Objective cooldownObjective =
                 scoreboard.getObjective(COOLDOWN_OBJECTIVE);
 
         if (cooldownObjective != null) {
@@ -242,6 +219,11 @@ public final class InfiniteBlockManager
 
             state.setCooldownTicks(cooldownScore.get());
         }
+
+        // Важно: тег добавляется после успешной обработки.
+        // Оригинальная функция manager.mcfunction
+        // больше не должна повторять эти операции.
+        marker.addTag(JAVA_MANAGED_TAG);
     }
 
     private static ServerPlayer findNearestPlayer(
@@ -271,13 +253,13 @@ public final class InfiniteBlockManager
 
     private static void clampOnlinePlayerScores(
             ServerLevel level,
-            ServerScoreboard scoreboard,
-            ScoreboardObjective objective
+            Scoreboard scoreboard,
+            Objective objective
     ) {
 
         for (ServerPlayer player : level.players()) {
 
-            ReadableScoreboardScore existingScore =
+            ReadOnlyScoreInfo existingScore =
                     scoreboard.getPlayerScoreInfo(
                             player,
                             objective
