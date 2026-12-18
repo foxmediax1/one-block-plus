@@ -4,6 +4,7 @@ package net.foxmediax.oneblockplus.core;
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -17,10 +18,6 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Scoreboard;
-import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 
 public final class InfiniteBlockManager
         implements OneBlockTickManager.TickHandler {
@@ -33,6 +30,9 @@ public final class InfiniteBlockManager
     private static final String ALL_MINED_OBJECTIVE = "ija-a4-allmined";
     private static final String USER_MINED_OBJECTIVE = "ija-a4-usermined";
     private static final String COOLDOWN_OBJECTIVE = "ija-a4-cooldown";
+
+    private static final String CHEST_PARTICLES_TAG =
+            "ija-a4-chest-has-particles";
 
     private static final int MAX_SCORE = 2_000_000_000;
 
@@ -112,6 +112,9 @@ public final class InfiniteBlockManager
             Objective userMinedObjective
     ) {
 
+        // Частицы бесконечного блока создаются Java каждый тик.
+        spawnInfiniteBlockParticles(level, marker);
+
         ScoreAccess counterScore =
                 scoreboard.getOrCreatePlayerScore(
                         marker,
@@ -150,8 +153,7 @@ public final class InfiniteBlockManager
                 );
             }
 
-            // Сохраняем исходное условие:
-            // общий и личный счётчики увеличиваются
+            // Общий и личный счётчики увеличиваются
             // только при предыдущем значении >= 1.
             if (previousCounter >= 1) {
 
@@ -224,10 +226,45 @@ public final class InfiniteBlockManager
             state.setCooldownTicks(cooldownScore.get());
         }
 
-        // Важно: тег добавляется после успешной обработки.
-        // Оригинальная функция manager.mcfunction
+        // Исходная функция manager.mcfunction
         // больше не должна повторять эти операции.
         marker.addTag(JAVA_MANAGED_TAG);
+    }
+
+    /**
+     * Создаёт частицы бесконечного блока.
+     *
+     * Если существует специальный маркер частиц сундука,
+     * обычные частицы пепла не создаются.
+     */
+    private static void spawnInfiniteBlockParticles(
+            ServerLevel level,
+            Entity block
+    ) {
+
+        for (Entity entity : level.getAllEntities()) {
+
+            if (entity.getType() == EntityType.MARKER
+                    && entity.entityTags().contains(CHEST_PARTICLES_TAG)) {
+                return;
+            }
+        }
+
+        // Эквивалент исходной команды:
+        // particle minecraft:ash ~ ~.8 ~ .2 .3 .2 .001 1 force
+        level.sendParticles(
+                ParticleTypes.ASH,
+                true,
+                false,
+                block.getX(),
+                block.getY() + 0.8,
+                block.getZ(),
+                1,
+                0.2,
+                0.3,
+                0.2,
+                0.001
+        );
     }
 
     private static ServerPlayer findNearestPlayer(
@@ -281,36 +318,5 @@ public final class InfiniteBlockManager
                 ).set(MAX_SCORE);
             }
         }
-    }
-
-    private static void spawnInfiniteBlockParticles(ServerLevel level, Entity block) {
-        // Проверяем, не должен ли вместо обычных частиц отображаться эффект сундука.
-        boolean chestHasParticles = false;
-
-        for (Entity entity : level.getAllEntities()) {
-            if (entity.getType() == EntityType.MARKER
-                    && entity.entityTags().contains("ija-a4-chest-has-particles")) {
-                chestHasParticles = true;
-                break;
-            }
-        }
-
-        if (chestHasParticles) {
-            return;
-        }
-
-        level.sendParticles(
-                ParticleTypes.ASH,
-                true,
-                false,
-                block.getX(),
-                block.getY() + 0.8,
-                block.getZ(),
-                1,
-                0.2,
-                0.3,
-                0.2,
-                0.001
-        );
     }
 }
