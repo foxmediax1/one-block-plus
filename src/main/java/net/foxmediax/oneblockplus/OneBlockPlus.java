@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
 import net.foxmediax.oneblockplus.core.OneBlockTickManager;
 import net.foxmediax.oneblockplus.core.PhaseManager;
+import net.foxmediax.oneblockplus.core.UpgradeManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +29,8 @@ public class OneBlockPlus implements ModInitializer {
 		OneBlockTickManager.register();
 
 		PhaseManager.register();
+
+		UpgradeManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
