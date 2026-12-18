@@ -21,18 +21,19 @@ public class OneBlockPlus implements ModInitializer {
 	@Override
 	public void onInitialize() {
 
-		PhaseManager.register();
-
 		OneBlockTickManager.registerHandler(
 				new InfiniteBlockManager()
 		);
 
 		OneBlockTickManager.register();
 
+		PhaseManager.register();
+
 		LOGGER.info("One Block+ initialized.");
 	}
 
 	public static Identifier id(String path) {
+
 		return Identifier.fromNamespaceAndPath(
 				MOD_ID,
 				path
