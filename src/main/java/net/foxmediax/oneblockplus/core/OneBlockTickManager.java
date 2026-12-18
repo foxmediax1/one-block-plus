@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,10 +24,6 @@ public final class OneBlockTickManager {
     private OneBlockTickManager() {
     }
 
-    /**
-     * Регистрирует основной серверный обработчик.
-     * Вызывать один раз при инициализации мода.
-     */
     public static void register() {
 
         if (registered) {
@@ -34,8 +32,8 @@ public final class OneBlockTickManager {
 
         registered = true;
 
-        ServerTickEvents.END_SERVER_TICK.register(
-                OneBlockTickManager::onEndServerTick
+        ServerTickEvents.START_SERVER_TICK.register(
+                OneBlockTickManager::onStartServerTick
         );
 
         OneBlockPlus.LOGGER.info(
@@ -43,10 +41,6 @@ public final class OneBlockTickManager {
         );
     }
 
-    /**
-     * Регистрирует отдельную игровую систему.
-     * Например, менеджер бесконечного блока или фаз.
-     */
     public static void registerHandler(TickHandler handler) {
 
         Objects.requireNonNull(handler, "handler");
@@ -63,22 +57,27 @@ public final class OneBlockTickManager {
         );
     }
 
-    /**
-     * Выполняется один раз в конце каждого серверного тика.
-     */
-    private static void onEndServerTick(
+    private static void onStartServerTick(
             MinecraftServer server
     ) {
 
         ServerLevel overworld = server.overworld();
 
-        // Загружаем состояние мира.
         OneBlockState state = OneBlockState.get(overworld);
 
-        // Пока Java-движок выключен, игровые механики
-        // продолжают выполняться оригинальными функциями.
+        // Автоматически определяем One Block-мир
+        // по наличию оригинального маркера.
         if (!state.isJavaEngineEnabled()) {
-            return;
+
+            if (!containsOneBlockMarker(overworld)) {
+                return;
+            }
+
+            state.setJavaEngineEnabled(true);
+
+            OneBlockPlus.LOGGER.info(
+                    "One Block+ Java engine enabled for this world."
+            );
         }
 
         if (HANDLERS.isEmpty()) {
@@ -102,6 +101,22 @@ public final class OneBlockTickManager {
                 );
             }
         }
+    }
+
+    private static boolean containsOneBlockMarker(
+            ServerLevel level
+    ) {
+
+        for (Entity entity : level.getAllEntities()) {
+
+            if (entity.getType() == EntityType.MARKER
+                    && entity.getTags().contains("ija-a4-block")) {
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @FunctionalInterface
