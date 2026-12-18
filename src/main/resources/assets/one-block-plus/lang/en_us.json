@@ -1,3 +1,8 @@
 {
-  "generator.one-block-plus.one_block_plus": "One Block+"
+  "generator.one-block-plus.one_block_plus": "One Block+",
+  "one-block-plus.message.loaded": " is ready!",
+  "one-block-plus.message.open_settings": "Click to open settings.",
+  "one-block-plus.message.open_settings_hover": "Open settings.",
+  "one-block-plus.about.version": "Version: %s (Minecraft %s)",
+  "one-block-plus.about.description": "A survival challenge built around an endlessly regenerating block."
 }
