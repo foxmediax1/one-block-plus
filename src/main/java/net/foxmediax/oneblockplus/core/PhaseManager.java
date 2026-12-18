@@ -1,12 +1,10 @@
 package net.foxmediax.oneblockplus.core;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.core.BlockPos;
-import net.minecraft.server.MinecraftServer;
+import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
@@ -25,9 +23,6 @@ public final class PhaseManager {
     private static final String PHASE_PROCESSED_TAG =
             "ija-a4-phase-java-processed";
 
-    private static final String UPGRADE_STARTED_TAG =
-            "ija-a4-phase-upgrade-started";
-
     private static final String COUNTER_OBJECTIVE =
             "ija-a4-counter";
 
@@ -37,43 +32,65 @@ public final class PhaseManager {
     private static final String UPGRADE_SECONDS_OBJECTIVE =
             "ija-a4-upgrade-seconds-left";
 
-    private static boolean registered;
-    private static boolean missingObjectivesLogged;
-
     private PhaseManager() {
     }
 
     /**
-     * Регистрирует Java-диспетчер в начале серверного тика.
+     * Регистрирует внутреннюю команду Java-диспетчера.
+     *
+     * Команда вызывается непосредственно из оригинальной
+     * функции generated/phase/manager.
      */
     public static void register() {
 
-        if (registered) {
-            return;
-        }
+        CommandRegistrationCallback.EVENT.register(
+                (dispatcher, registryAccess, environment) -> {
 
-        registered = true;
-
-        ServerTickEvents.START_SERVER_TICK.register(
-                PhaseManager::tick
+                    dispatcher.register(
+                            Commands.literal("oneblockplus_internal")
+                                    .requires(source -> true)
+                                    .then(
+                                            Commands.literal("phase")
+                                                    .executes(context ->
+                                                            execute(
+                                                                    context.getSource()
+                                                            )
+                                                    )
+                                    )
+                    );
+                }
         );
 
         OneBlockPlus.LOGGER.info(
-                "One Block+ Java phase manager registered."
+                "One Block+ Java phase dispatcher registered."
         );
     }
 
     /**
-     * Проверяет состояние бесконечного блока.
-     *
-     * Вызывается после Java-менеджера бесконечного блока.
+     * Выполняет диспетчер фаз от имени маркера.
      */
-    private static void tick(MinecraftServer server) {
+    private static int execute(CommandSourceStack source) {
 
-        ServerLevel level = server.overworld();
+        Entity marker = source.getEntity();
 
-        if (level == null) {
-            return;
+        if (marker == null) {
+            return 0;
+        }
+
+        if (marker.getType() != EntityType.MARKER) {
+            return 0;
+        }
+
+        if (!marker.entityTags().contains(BLOCK_TAG)) {
+            return 0;
+        }
+
+        if (!marker.entityTags().contains(JAVA_MANAGED_TAG)) {
+            return 0;
+        }
+
+        if (!(marker.level() instanceof ServerLevel level)) {
+            return 0;
         }
 
         Scoreboard scoreboard = level.getScoreboard();
@@ -87,100 +104,104 @@ public final class PhaseManager {
         Objective upgradeSecondsObjective =
                 scoreboard.getObjective(UPGRADE_SECONDS_OBJECTIVE);
 
+        /*
+         * Если нужных целей нет, не устанавливаем маркер
+         * успешной обработки. Тогда сработает резервная функция.
+         */
         if (counterObjective == null
                 || cooldownObjective == null
                 || upgradeSecondsObjective == null) {
 
-            if (!missingObjectivesLogged) {
-                OneBlockPlus.LOGGER.error(
-                        "Java phase manager: required scoreboard objectives are missing."
+            OneBlockPlus.LOGGER.error(
+                    "Java phase dispatcher: scoreboard objectives are missing."
+            );
+
+            return 0;
+        }
+
+        /*
+         * ТОЧНОЕ ПОВТОРЕНИЕ ПЕРВОЙ КОМАНДЫ
+         * ИСХОДНОГО generated/phase/manager:
+         *
+         * scoreboard players set @e[tag=ija-a4-mined]
+         * ija-a4-cooldown 5
+         */
+        for (Entity entity : level.getAllEntities()) {
+
+            if (entity.entityTags().contains(MINED_TAG)) {
+
+                scoreboard.getOrCreatePlayerScore(
+                        entity,
+                        cooldownObjective
+                ).set(5);
+            }
+        }
+
+        ScoreAccess counterScore =
+                scoreboard.getOrCreatePlayerScore(
+                        marker,
+                        counterObjective
                 );
 
-                missingObjectivesLogged = true;
-            }
+        ScoreAccess cooldownScore =
+                scoreboard.getOrCreatePlayerScore(
+                        marker,
+                        cooldownObjective
+                );
 
-            return;
-        }
+        ScoreAccess upgradeSecondsScore =
+                scoreboard.getOrCreatePlayerScore(
+                        marker,
+                        upgradeSecondsObjective
+                );
 
-        for (Entity marker : level.getAllEntities()) {
+        int counter = counterScore.get();
+        int cooldown = cooldownScore.get();
 
-            if (marker.getType() != EntityType.MARKER) {
-                continue;
-            }
-
-            if (!marker.entityTags().contains(BLOCK_TAG)) {
-                continue;
-            }
-
-            if (!marker.entityTags().contains(JAVA_MANAGED_TAG)) {
-                continue;
-            }
-
-            /*
-             * Оригинальная система сначала обрабатывает добычу
-             * и устанавливает кулдаун. Пока маркер помечен
-             * как добытый, диспетчер фаз не запускаем.
-             */
-            if (marker.entityTags().contains(MINED_TAG)) {
-                continue;
-            }
-
-            ScoreAccess cooldownScore =
-                    scoreboard.getOrCreatePlayerScore(
-                            marker,
-                            cooldownObjective
-                    );
-
-            if (cooldownScore.get() != 1) {
-                marker.removeTag(PHASE_PROCESSED_TAG);
-                continue;
-            }
-
-            if (marker.entityTags().contains(PHASE_PROCESSED_TAG)) {
-                continue;
-            }
-
-            ScoreAccess upgradeSecondsScore =
-                    scoreboard.getOrCreatePlayerScore(
-                            marker,
-                            upgradeSecondsObjective
-                    );
+        /*
+         * Исходный диспетчер выполняет переходы
+         * исключительно при cooldown == 1.
+         */
+        if (cooldown == 1) {
 
             /*
-             * Во время улучшения выбор следующей фазы
-             * не выполняется.
+             * Защита на случай, когда таймер улучшения
+             * ещё активен.
              */
-            if (upgradeSecondsScore.get() > 0) {
-                continue;
+            if (upgradeSecondsScore.get() <= 0) {
+
+                dispatchPhase(
+                        source,
+                        level,
+                        marker,
+                        counter,
+                        counterScore,
+                        upgradeSecondsScore
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Java phase dispatch completed. Counter: {}",
+                        counter
+                );
             }
-
-            ScoreAccess counterScore =
-                    scoreboard.getOrCreatePlayerScore(
-                            marker,
-                            counterObjective
-                    );
-
-            int counter = counterScore.get();
-
-            CommandSourceStack source =
-                    server.createCommandSourceStack()
-                            .withLevel(level)
-                            .withPosition(marker.position())
-                            .withEntity(marker)
-                            .withPermission(PermissionSet.ALL_PERMISSIONS);
-
-            marker.addTag(PHASE_PROCESSED_TAG);
         }
+
+        /*
+         * Сообщаем об успешной обработке обёртке datapack.
+         * Она не должна запускать старый диспетчер второй раз.
+         */
+        marker.addTag(PHASE_PROCESSED_TAG);
+
+        return 1;
     }
 
     /**
      * Выбирает фазу по оригинальным значениям счётчика.
      */
     private static void dispatchPhase(
-            MinecraftServer server,
+            CommandSourceStack source,
             ServerLevel level,
             Entity marker,
-            CommandSourceStack source,
             int counter,
             ScoreAccess counterScore,
             ScoreAccess upgradeSecondsScore
@@ -189,20 +210,17 @@ public final class PhaseManager {
         // Фаза 00: блоки 1–47.
         if (counter >= 1 && counter <= 47) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/00"
             );
         }
 
-        // Улучшение после 48-го блока.
+        // Улучшение после 48-го блока: 10 секунд.
         else if (counter == 48) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     10
             );
@@ -211,20 +229,17 @@ public final class PhaseManager {
         // Фаза 01: блоки 49–282.
         else if (counter >= 49 && counter <= 282) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/01"
             );
         }
 
-        // Улучшение после 283-го блока.
+        // Улучшение после 283-го блока: 20 секунд.
         else if (counter == 283) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     20
             );
@@ -233,20 +248,17 @@ public final class PhaseManager {
         // Фаза 02: блоки 284–673.
         else if (counter >= 284 && counter <= 673) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/02"
             );
         }
 
-        // Улучшение после 674-го блока.
+        // Улучшение после 674-го блока: 30 секунд.
         else if (counter == 674) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     30
             );
@@ -255,20 +267,17 @@ public final class PhaseManager {
         // Фаза 03: блоки 675–1150.
         else if (counter >= 675 && counter <= 1150) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/03"
             );
         }
 
-        // Улучшение после 1151-го блока.
+        // Улучшение после 1151-го блока: 40 секунд.
         else if (counter == 1151) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     40
             );
@@ -277,20 +286,17 @@ public final class PhaseManager {
         // Фаза 04: блоки 1152–1703.
         else if (counter >= 1152 && counter <= 1703) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/04"
             );
         }
 
-        // Улучшение после 1704-го блока.
+        // Улучшение после 1704-го блока: 50 секунд.
         else if (counter == 1704) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     50
             );
@@ -299,20 +305,17 @@ public final class PhaseManager {
         // Фаза 05: блоки 1705–2328.
         else if (counter >= 1705 && counter <= 2328) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/05"
             );
         }
 
-        // Улучшение после 2329-го блока.
+        // Улучшение после 2329-го блока: 60 секунд.
         else if (counter == 2329) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     60
             );
@@ -321,20 +324,17 @@ public final class PhaseManager {
         // Фаза 06: блоки 2330–3074.
         else if (counter >= 2330 && counter <= 3074) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/06"
             );
         }
 
-        // Улучшение после 3075-го блока.
+        // Улучшение после 3075-го блока: 70 секунд.
         else if (counter == 3075) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     70
             );
@@ -343,20 +343,17 @@ public final class PhaseManager {
         // Фаза 07: блоки 3076–3814.
         else if (counter >= 3076 && counter <= 3814) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/07"
             );
         }
 
-        // Улучшение после 3815-го блока.
+        // Улучшение после 3815-го блока: 80 секунд.
         else if (counter == 3815) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     80
             );
@@ -365,20 +362,17 @@ public final class PhaseManager {
         // Фаза 08: блоки 3816–4589.
         else if (counter >= 3816 && counter <= 4589) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/08"
             );
         }
 
-        // Улучшение после 4590-го блока.
+        // Улучшение после 4590-го блока: 90 секунд.
         else if (counter == 4590) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     90
             );
@@ -387,20 +381,17 @@ public final class PhaseManager {
         // Фаза 09: блоки 4591–5367.
         else if (counter >= 4591 && counter <= 5367) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/09"
             );
         }
 
-        // Улучшение после 5368-го блока.
+        // Улучшение после 5368-го блока: 100 секунд.
         else if (counter == 5368) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     100
             );
@@ -409,39 +400,35 @@ public final class PhaseManager {
         // Фаза 10: блоки 5369–6248.
         else if (counter >= 5369 && counter <= 6248) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/10"
             );
         }
 
-        // Последнее улучшение.
+        // Улучшение после 6249-го блока: 110 секунд.
         else if (counter == 6249) {
 
             startUpgrade(
-                    server,
                     source,
-                    marker,
                     upgradeSecondsScore,
                     110
             );
         }
 
         /*
-         * Оригинальная проверка портала Края.
-         * Выполняется после обработки фазы 10.
+         * Портал Края.
+         * Проверяется координата ~2 ~-2 ~ относительно маркера.
          */
         if (counter == 6247) {
 
-            BlockPos portalPosition =
+            var portalPosition =
                     marker.blockPosition().offset(2, -2, 0);
 
             if (!level.getBlockState(portalPosition)
                     .is(Blocks.END_PORTAL_FRAME)) {
 
-                runFunction(
-                        server,
+                runOriginalFunction(
                         source,
                         "ija-one-block:end-portal/spawn"
                 );
@@ -449,7 +436,7 @@ public final class PhaseManager {
         }
 
         /*
-         * Ограничение счётчика после завершения основных фаз.
+         * Исходное ограничение максимального счётчика.
          */
         if (counter >= 6262) {
 
@@ -459,63 +446,48 @@ public final class PhaseManager {
         }
 
         /*
-         * Бесконечная генерация после основных фаз.
+         * Генерация после завершения основных фаз.
          */
         if (counter >= 6250) {
 
-            runFunction(
-                    server,
+            runOriginalFunction(
                     source,
                     "ija-one-block:generated/phase/afterphases"
             );
         }
-
-        /*
-         * Сообщаем datapack-менеджеру, что Java уже обработала
-         * этот вызов. Благодаря этому не будет двойного запуска.
-         */
-        marker.addTag(PHASE_PROCESSED_TAG);
     }
 
     /**
-     * Запускает интервал улучшения.
+     * Запускает оригинальную функцию улучшения.
      */
     private static void startUpgrade(
-            MinecraftServer server,
             CommandSourceStack source,
-            Entity marker,
             ScoreAccess upgradeSecondsScore,
             int seconds
     ) {
 
         upgradeSecondsScore.set(seconds);
 
-        /*
-         * datapack не должен запускать таймер улучшения
-         * в тот же тик, когда Java только создала улучшение.
-         */
-        marker.addTag(UPGRADE_STARTED_TAG);
-
-        runFunction(
-                server,
+        runOriginalFunction(
                 source,
                 "ija-one-block:generated/phase/start-upgrade"
         );
     }
 
     /**
-     * Выполняет исходную функцию от имени маркера
-     * и в его координатах.
+     * Выполняет оригинальную функцию в контексте
+     * маркера бесконечного блока.
      */
-    private static void runFunction(
-            MinecraftServer server,
+    private static void runOriginalFunction(
             CommandSourceStack source,
-            String function
+            String functionId
     ) {
 
-        server.getCommands().performPrefixedCommand(
-                source,
-                "function " + function
-        );
+        source.getServer()
+                .getCommands()
+                .performPrefixedCommand(
+                        source,
+                        "function " + functionId
+                );
     }
 }
