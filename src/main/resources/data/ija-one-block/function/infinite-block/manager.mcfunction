@@ -24,8 +24,6 @@ execute unless entity @s[tag=ija-a4-phase-java-processed] if entity @s[tag=ija-a
 
 execute unless entity @s[tag=ija-a4-phase-java-processed] if entity @s[scores={ija-a4-cooldown=1..}] at @s unless entity @s[tag=ija-a4-mined] unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
 
-tag @s remove ija-a4-phase-java-processed
-
 execute if entity @s[tag=ija-a4-mined] run function ija-one-block:generated/phase/show-floating-text
 execute if entity @s[scores={ija-a4-cooldown=1}] at @s run function ija-one-block:effects/block-spawn
 execute as @e[type=minecraft:item,distance=..2] at @s run function ija-one-block:infinite-block/catch-item
