@@ -5,6 +5,7 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.PowerParticleOption;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -112,8 +113,14 @@ public final class InfiniteBlockManager
             Objective userMinedObjective
     ) {
 
-        // Частицы бесконечного блока создаются Java каждый тик.
-        spawnInfiniteBlockParticles(level, marker);
+        // Частицы специальных сундуков.
+        // Если такой маркер существует, обычный пепел не создаётся.
+        boolean chestHasParticles = spawnChestParticles(level);
+
+        // Обычные частицы бесконечного блока.
+        if (!chestHasParticles) {
+            spawnInfiniteBlockParticles(level, marker);
+        }
 
         ScoreAccess counterScore =
                 scoreboard.getOrCreatePlayerScore(
@@ -226,32 +233,156 @@ public final class InfiniteBlockManager
             state.setCooldownTicks(cooldownScore.get());
         }
 
-        // Исходная функция manager.mcfunction
-        // больше не должна повторять эти операции.
+        // Отключаем повторную обработку этих операций datapack.
         marker.addTag(JAVA_MANAGED_TAG);
     }
 
     /**
-     * Создаёт частицы бесконечного блока.
+     * Создаёт частицы специальных сундуков.
      *
-     * Если существует специальный маркер частиц сундука,
-     * обычные частицы пепла не создаются.
+     * Порядок проверок соответствует исходной функции:
+     * builder -> gift -> musical -> odd -> rare -> variety.
+     *
+     * @return true, если найден хотя бы один специальный маркер.
+     */
+    private static boolean spawnChestParticles(ServerLevel level) {
+
+        boolean chestHasParticles = false;
+
+        for (Entity chest : level.getAllEntities()) {
+
+            if (chest.getType() != EntityType.MARKER) {
+                continue;
+            }
+
+            if (!chest.entityTags().contains(CHEST_PARTICLES_TAG)) {
+                continue;
+            }
+
+            chestHasParticles = true;
+
+            double x = chest.getX();
+            double y = chest.getY();
+            double z = chest.getZ();
+
+            // Строительный сундук: восковые частицы.
+            if (chest.entityTags().contains("ija-a4-chest-builder")) {
+
+                level.sendParticles(
+                        ParticleTypes.WAX_ON,
+                        true,
+                        false,
+                        x,
+                        y,
+                        z,
+                        2,
+                        0.3,
+                        0.3,
+                        0.3,
+                        0.7
+                );
+
+                // Подарочный сундук: сердечки.
+            } else if (chest.entityTags().contains("ija-a4-chest-gift")) {
+
+                level.sendParticles(
+                        ParticleTypes.HEART,
+                        true,
+                        false,
+                        x,
+                        y,
+                        z,
+                        1,
+                        0.5,
+                        0.5,
+                        0.5,
+                        0.01
+                );
+
+                // Музыкальный сундук: ноты.
+            } else if (chest.entityTags().contains("ija-a4-chest-musical")) {
+
+                level.sendParticles(
+                        ParticleTypes.NOTE,
+                        true,
+                        false,
+                        x,
+                        y + 0.1,
+                        z,
+                        1,
+                        0.4,
+                        0.3,
+                        0.4,
+                        1.0
+                );
+
+                // Необычный сундук: чернила кальмара.
+            } else if (chest.entityTags().contains("ija-a4-chest-odd")) {
+
+                level.sendParticles(
+                        ParticleTypes.SQUID_INK,
+                        true,
+                        false,
+                        x,
+                        y,
+                        z,
+                        1,
+                        0.4,
+                        0.4,
+                        0.4,
+                        0.001
+                );
+
+                // Редкий сундук: дыхание дракона.
+            } else if (chest.entityTags().contains("ija-a4-chest-rare")) {
+
+                level.sendParticles(
+                        PowerParticleOption.create(
+                                ParticleTypes.DRAGON_BREATH,
+                                1.0F
+                        ),
+                        true,
+                        false,
+                        x,
+                        y,
+                        z,
+                        8,
+                        0.0,
+                        0.0,
+                        0.0,
+                        0.02
+                );
+
+                // Разнообразный сундук: частицы чихания.
+            } else if (chest.entityTags().contains("ija-a4-chest-variety")) {
+
+                level.sendParticles(
+                        ParticleTypes.SNEEZE,
+                        true,
+                        false,
+                        x,
+                        y,
+                        z,
+                        2,
+                        0.4,
+                        0.4,
+                        0.4,
+                        0.001
+                );
+            }
+        }
+
+        return chestHasParticles;
+    }
+
+    /**
+     * Создаёт обычные частицы пепла над бесконечным блоком.
      */
     private static void spawnInfiniteBlockParticles(
             ServerLevel level,
             Entity block
     ) {
 
-        for (Entity entity : level.getAllEntities()) {
-
-            if (entity.getType() == EntityType.MARKER
-                    && entity.entityTags().contains(CHEST_PARTICLES_TAG)) {
-                return;
-            }
-        }
-
-        // Эквивалент исходной команды:
-        // particle minecraft:ash ~ ~.8 ~ .2 .3 .2 .001 1 force
         level.sendParticles(
                 ParticleTypes.ASH,
                 true,
