@@ -43,7 +43,7 @@ public final class InfiniteBlockManager
 
     private static boolean missingObjectivesLogged;
 
-    private InfiniteBlockManager() {
+    public InfiniteBlockManager() {
     }
 
     @Override
