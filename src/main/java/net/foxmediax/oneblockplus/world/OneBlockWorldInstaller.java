@@ -240,9 +240,18 @@ public final class OneBlockWorldInstaller {
                         configuration.enabledFeatures()
                 );
 
-        uiState.setSettings(
-                context.withDataConfiguration(newConfiguration)
-        );
+        WorldCreationContext updatedContext =
+                new WorldCreationContext(
+                        context.options(),
+                        context.datapackDimensions(),
+                        context.selectedDimensions(),
+                        context.worldgenRegistries(),
+                        context.dataPackResources(),
+                        newConfiguration,
+                        context.initialWorldCreationOptions()
+                );
+
+        uiState.setSettings(updatedContext);
 
         OneBlockPlus.LOGGER.info(
                 "Original OneBlock datapack enabled for new world."
