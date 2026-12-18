@@ -17,6 +17,10 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
 public final class InfiniteBlockManager
         implements OneBlockTickManager.TickHandler {
@@ -277,5 +281,36 @@ public final class InfiniteBlockManager
                 ).set(MAX_SCORE);
             }
         }
+    }
+
+    private static void spawnInfiniteBlockParticles(ServerLevel level, Entity block) {
+        // Проверяем, не должен ли вместо обычных частиц отображаться эффект сундука.
+        boolean chestHasParticles = false;
+
+        for (Entity entity : level.getAllEntities()) {
+            if (entity.getType() == EntityType.MARKER
+                    && entity.entityTags().contains("ija-a4-chest-has-particles")) {
+                chestHasParticles = true;
+                break;
+            }
+        }
+
+        if (chestHasParticles) {
+            return;
+        }
+
+        level.sendParticles(
+                ParticleTypes.ASH,
+                true,
+                false,
+                block.getX(),
+                block.getY() + 0.8,
+                block.getZ(),
+                1,
+                0.2,
+                0.3,
+                0.2,
+                0.001
+        );
     }
 }
