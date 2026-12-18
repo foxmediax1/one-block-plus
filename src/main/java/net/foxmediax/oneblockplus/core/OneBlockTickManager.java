@@ -24,6 +24,9 @@ public final class OneBlockTickManager {
     private OneBlockTickManager() {
     }
 
+    /**
+     * Регистрация серверного обработчика.
+     */
     public static void register() {
 
         if (registered) {
@@ -41,6 +44,9 @@ public final class OneBlockTickManager {
         );
     }
 
+    /**
+     * Регистрация игровой системы.
+     */
     public static void registerHandler(TickHandler handler) {
 
         Objects.requireNonNull(handler, "handler");
@@ -57,16 +63,19 @@ public final class OneBlockTickManager {
         );
     }
 
+    /**
+     * Основной серверный цикл.
+     */
     private static void onStartServerTick(
             MinecraftServer server
     ) {
 
         ServerLevel overworld = server.overworld();
 
-        OneBlockState state = OneBlockState.get(overworld);
+        OneBlockState state =
+                OneBlockState.get(overworld);
 
-        // Автоматически определяем One Block-мир
-        // по наличию оригинального маркера.
+        // Автоматически определяем One Block-мир.
         if (!state.isJavaEngineEnabled()) {
 
             if (!containsOneBlockMarker(overworld)) {
@@ -103,6 +112,9 @@ public final class OneBlockTickManager {
         }
     }
 
+    /**
+     * Проверка наличия маркера бесконечного блока.
+     */
     private static boolean containsOneBlockMarker(
             ServerLevel level
     ) {
@@ -110,7 +122,7 @@ public final class OneBlockTickManager {
         for (Entity entity : level.getAllEntities()) {
 
             if (entity.getType() == EntityType.MARKER
-                    && entity.getTags().contains("ija-a4-block")) {
+                    && entity.entityTags().contains("ija-a4-block")) {
 
                 return true;
             }
