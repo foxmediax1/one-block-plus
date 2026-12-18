@@ -1,3 +1,6 @@
+# Copyright: OneBlock by IJAMinecraft
+# https://ijaminecraft.com/map/oneblock/
+
 execute if entity @s[scores={ija-a4-end-portal-effects=1..}] at @s run function ija-one-block:effects/end-portal
 execute if block ~ ~ ~ minecraft:farmland run setblock ~ ~ ~ minecraft:dirt{}
 execute unless block ~ ~ ~ minecraft:chest run kill @e[type=minecraft:marker,tag=ija-a4-chest]
@@ -5,7 +8,8 @@ function ija-one-block:infinite-block/show-particles
 
 execute unless entity @s[tag=ija-a4-java-managed] if block ~ ~ ~ #ija-one-block:illegal-block run tag @s add ija-a4-mined
 
-execute if entity @s[scores={ija-a4-upgrade-seconds-left=1..}] at @s run function ija-one-block:infinite-block/upgrade/manager
+execute unless entity @s[tag=ija-a4-phase-upgrade-started] if entity @s[scores={ija-a4-upgrade-seconds-left=1..}] at @s run function ija-one-block:infinite-block/upgrade/manager
+tag @s remove ija-a4-phase-upgrade-started
 
 execute unless entity @s[tag=ija-a4-java-managed] if entity @s[tag=ija-a4-mined] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:barrier{} replace #ija-one-block:illegal-block
 
@@ -16,9 +20,11 @@ execute unless entity @s[tag=ija-a4-java-managed] if entity @s[tag=ija-a4-mined]
 
 execute if entity @s[scores={ija-a4-counter=..700}] at @s run weather clear 5000
 
-execute if entity @s[tag=ija-a4-mined] at @s unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
+execute unless entity @s[tag=ija-a4-phase-java-processed] if entity @s[tag=ija-a4-mined] at @s unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
 
-execute if entity @s[scores={ija-a4-cooldown=1..}] at @s unless entity @s[tag=ija-a4-mined] unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
+execute unless entity @s[tag=ija-a4-phase-java-processed] if entity @s[scores={ija-a4-cooldown=1..}] at @s unless entity @s[tag=ija-a4-mined] unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
+
+tag @s remove ija-a4-phase-java-processed
 
 execute if entity @s[tag=ija-a4-mined] run function ija-one-block:generated/phase/show-floating-text
 execute if entity @s[scores={ija-a4-cooldown=1}] at @s run function ija-one-block:effects/block-spawn
