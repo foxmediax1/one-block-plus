@@ -48,13 +48,13 @@ public abstract class WorldCreationUiStateMixin {
                         )
                 );
 
-        WorldPreset preset = registry.getOptional(presetKey)
+        WorldPreset registeredPreset = registry.getOptional(presetKey)
                 .orElseThrow(() -> new IllegalStateException(
                         "World preset one-block-plus:one_block_plus not found!"
                 ));
 
         Holder<WorldPreset> presetHolder =
-                registry.wrapAsHolder(preset);
+                registry.wrapAsHolder(registeredPreset);
 
         WorldCreationUiState state =
                 (WorldCreationUiState) (Object) this;
