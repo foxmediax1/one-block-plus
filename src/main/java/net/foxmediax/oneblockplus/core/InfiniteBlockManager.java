@@ -307,7 +307,7 @@ public final class InfiniteBlockManager
         level.playSound(
                 null,
                 soundPosition,
-                SoundEvents.BLOCK_BAMBOO_SAPLING_PLACE,
+                SoundEvents.BAMBOO_SAPLING_PLACE,
                 SoundSource.MASTER,
                 0.5F,
                 1.2F
@@ -317,7 +317,7 @@ public final class InfiniteBlockManager
         level.playSound(
                 null,
                 soundPosition,
-                SoundEvents.BLOCK_WOOL_BREAK,
+                SoundEvents.WOOL_BREAK,
                 SoundSource.MASTER,
                 0.5F,
                 0.1F
