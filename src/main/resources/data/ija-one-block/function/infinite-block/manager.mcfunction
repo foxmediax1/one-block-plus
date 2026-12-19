@@ -1,7 +1,4 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
-execute if entity @s[scores={ija-a4-end-portal-effects=1..}] at @s run function ija-one-block:effects/end-portal
 execute if block ~ ~ ~ minecraft:farmland run setblock ~ ~ ~ minecraft:dirt{}
 execute unless block ~ ~ ~ minecraft:chest run kill @e[type=minecraft:marker,tag=ija-a4-chest]
 function ija-one-block:infinite-block/show-particles
