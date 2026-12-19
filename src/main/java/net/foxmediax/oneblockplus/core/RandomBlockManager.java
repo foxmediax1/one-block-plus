@@ -48,6 +48,14 @@ public final class RandomBlockManager {
                                                             )
                                                     )
                                     )
+                                    .then(
+                                            Commands.literal("random_block_03")
+                                                    .executes(context ->
+                                                            generatePhaseThreeBlock(
+                                                                    context.getSource()
+                                                            )
+                                                    )
+                                    )
                     );
                 }
         );
@@ -174,6 +182,98 @@ public final class RandomBlockManager {
 
         } else {
             selectedBlock = Blocks.IRON_ORE.defaultBlockState();
+        }
+
+        placeBlock(level, marker, selectedBlock);
+
+        return 1;
+    }
+
+    private static int generatePhaseThreeBlock(
+            CommandSourceStack source
+    ) {
+
+        Entity marker = getMarker(source);
+
+        if (marker == null) {
+            return 0;
+        }
+
+        ServerLevel level = source.getLevel();
+
+        int randomValue = generateRandomValue(
+                level,
+                marker,
+                923
+        );
+
+        BlockState selectedBlock;
+
+        if (randomValue <= 170) {
+            selectedBlock = Blocks.GRASS_BLOCK.defaultBlockState();
+
+        } else if (randomValue <= 195) {
+            selectedBlock = Blocks.CLAY.defaultBlockState();
+
+        } else if (randomValue <= 210) {
+            selectedBlock = Blocks.PODZOL.defaultBlockState();
+
+        } else if (randomValue <= 230) {
+            selectedBlock = Blocks.OAK_LOG.defaultBlockState();
+
+        } else if (randomValue <= 245) {
+            selectedBlock = Blocks.BIRCH_LOG.defaultBlockState();
+
+        } else if (randomValue <= 255) {
+            selectedBlock = Blocks.MELON.defaultBlockState();
+
+        } else if (randomValue <= 261) {
+            selectedBlock = Blocks.PUMPKIN.defaultBlockState();
+
+        } else if (randomValue <= 436) {
+            selectedBlock = Blocks.STONE.defaultBlockState();
+
+        } else if (randomValue <= 501) {
+            selectedBlock = Blocks.GRAVEL.defaultBlockState();
+
+        } else if (randomValue <= 541) {
+            selectedBlock = Blocks.DIRT.defaultBlockState();
+
+        } else if (randomValue <= 571) {
+            selectedBlock = Blocks.DARK_OAK_LOG.defaultBlockState();
+
+        } else if (randomValue <= 611) {
+            selectedBlock = Blocks.GRANITE.defaultBlockState();
+
+        } else if (randomValue <= 651) {
+            selectedBlock = Blocks.DIORITE.defaultBlockState();
+
+        } else if (randomValue <= 691) {
+            selectedBlock = Blocks.ANDESITE.defaultBlockState();
+
+        } else if (randomValue <= 731) {
+            selectedBlock = Blocks.CALCITE.defaultBlockState();
+
+        } else if (randomValue <= 769) {
+            selectedBlock = Blocks.COAL_ORE.defaultBlockState();
+
+        } else if (randomValue <= 798) {
+            selectedBlock = Blocks.IRON_ORE.defaultBlockState();
+
+        } else if (randomValue <= 838) {
+            selectedBlock = Blocks.SNOW_BLOCK.defaultBlockState();
+
+        } else if (randomValue <= 888) {
+            selectedBlock = Blocks.SPRUCE_LOG.defaultBlockState();
+
+        } else if (randomValue <= 913) {
+            selectedBlock = Blocks.PACKED_ICE.defaultBlockState();
+
+        } else if (randomValue <= 918) {
+            selectedBlock = Blocks.GOLD_ORE.defaultBlockState();
+
+        } else {
+            selectedBlock = Blocks.AMETHYST_BLOCK.defaultBlockState();
         }
 
         placeBlock(level, marker, selectedBlock);
