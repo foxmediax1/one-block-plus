@@ -120,8 +120,6 @@ execute if entity @s[scores={ija-a4-counter=2013..2014}] at @s run fill ~ ~ ~ ~ 
 execute if entity @s[scores={ija-a4-counter=2015..2020}] at @s run function ija-one-block:generated/random-block/05
 execute if entity @s[scores={ija-a4-counter=2021}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:ochre_froglight{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2022..2030}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:jungle_log{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=2030}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=2030}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party5
 execute if entity @s[scores={ija-a4-counter=2031}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:jungle_log{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2032}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:coal_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2033}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:gold_ore{} replace minecraft:barrier
