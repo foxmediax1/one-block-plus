@@ -43,6 +43,10 @@ public final class CounterHudManager
         // Ищем маркер бесконечного блока.
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null) {
+                continue;
+            }
+
             if (entity.getType() != EntityType.MARKER) {
                 continue;
             }
