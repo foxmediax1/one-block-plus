@@ -34,7 +34,6 @@ scoreboard players set @s[scores={ija-a4-persistent-barrier-counter=20..}] ija-a
 scoreboard players add @s ija-a4-monster-party-countdown 0
 scoreboard players remove @s[scores={ija-a4-monster-party-countdown=1..}] ija-a4-monster-party-countdown 1
 execute if entity @s[tag=ija-a4-party] run function ija-one-block:generated/monster-party/manager
-execute as @e[scores={ija-a4-party-monster-time-left=1..}] at @s run function ija-one-block:monster-party/guard-manager
 
 scoreboard players add @s ija-a4-cooldown 0
 scoreboard players remove @s[scores={ija-a4-cooldown=1..}] ija-a4-cooldown 1
