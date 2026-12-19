@@ -11,6 +11,7 @@ import net.foxmediax.oneblockplus.core.PhaseManager;
 import net.foxmediax.oneblockplus.core.UpgradeManager;
 import net.foxmediax.oneblockplus.core.CounterHudManager;
 import net.foxmediax.oneblockplus.core.RandomBlockManager;
+import net.foxmediax.oneblockplus.core.EndPortalManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +41,11 @@ public class OneBlockPlus implements ModInitializer {
 				new CounterHudManager()
 		);
 
+		// Эффекты портала Края.
+		OneBlockTickManager.registerHandler(
+				new EndPortalManager()
+		);
+
 		// Запуск серверного цикла.
 		OneBlockTickManager.register();
 
@@ -48,6 +54,7 @@ public class OneBlockPlus implements ModInitializer {
 		UpgradeManager.register();
 		MobSpawnEffectManager.register();
 		RandomBlockManager.register();
+		EndPortalManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
