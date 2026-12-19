@@ -12,6 +12,7 @@ import net.foxmediax.oneblockplus.core.PhaseManager;
 import net.foxmediax.oneblockplus.core.UpgradeManager;
 import net.foxmediax.oneblockplus.core.CounterHudManager;
 import net.foxmediax.oneblockplus.core.RandomBlockManager;
+import net.foxmediax.oneblockplus.core.RandomMobManager;
 import net.foxmediax.oneblockplus.core.EndPortalManager;
 import net.foxmediax.oneblockplus.core.PlayerRecoveryManager;
 import net.foxmediax.oneblockplus.core.PlayerMenuManager;
@@ -29,35 +30,30 @@ public class OneBlockPlus implements ModInitializer {
 	@Override
 	public void onInitialize() {
 
-		// Основной менеджер бесконечного блока.
 		OneBlockTickManager.registerHandler(
 				new InfiniteBlockManager()
 		);
 
-		// Управление охранниками Monster Party.
 		OneBlockTickManager.registerHandler(
 				new MonsterPartyGuardManager()
 		);
 
-		// Экранный счётчик.
 		OneBlockTickManager.registerHandler(
 				new CounterHudManager()
 		);
 
-		// Эффекты портала Края.
 		OneBlockTickManager.registerHandler(
 				new EndPortalManager()
 		);
 
-		// Запуск серверного цикла.
 		OneBlockTickManager.register();
 
-		// Остальные игровые системы.
 		PhaseManager.register();
 		UpgradeManager.register();
 		MobSpawnEffectManager.register();
 		MonsterPartyManager.register();
 		RandomBlockManager.register();
+		RandomMobManager.register();
 		EndPortalManager.register();
 		PlayerRecoveryManager.register();
 		PlayerMenuManager.register();
