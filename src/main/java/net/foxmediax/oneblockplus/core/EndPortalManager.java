@@ -520,6 +520,10 @@ public final class EndPortalManager
 
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null) {
+                continue;
+            }
+
             if (entity.getType() == EntityType.MARKER
                     && entity.entityTags().contains(BLOCK_TAG)) {
 
