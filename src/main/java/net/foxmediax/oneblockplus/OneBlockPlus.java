@@ -5,6 +5,7 @@ import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
+import net.foxmediax.oneblockplus.core.MobSpawnEffectManager;
 import net.foxmediax.oneblockplus.core.OneBlockTickManager;
 import net.foxmediax.oneblockplus.core.PhaseManager;
 import net.foxmediax.oneblockplus.core.UpgradeManager;
@@ -31,6 +32,8 @@ public class OneBlockPlus implements ModInitializer {
 		PhaseManager.register();
 
 		UpgradeManager.register();
+
+		MobSpawnEffectManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
