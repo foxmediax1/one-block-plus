@@ -12,6 +12,7 @@ import net.foxmediax.oneblockplus.core.UpgradeManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
 
 public class OneBlockPlus implements ModInitializer {
 
@@ -25,6 +26,14 @@ public class OneBlockPlus implements ModInitializer {
 
 		OneBlockTickManager.registerHandler(
 				new InfiniteBlockManager()
+		);
+
+		OneBlockTickManager.registerHandler(
+				new InfiniteBlockManager()
+		);
+
+		OneBlockTickManager.registerHandler(
+				new MonsterPartyGuardManager()
 		);
 
 		OneBlockTickManager.register();
