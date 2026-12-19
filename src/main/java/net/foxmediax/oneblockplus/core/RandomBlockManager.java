@@ -40,6 +40,14 @@ public final class RandomBlockManager {
                                                             )
                                                     )
                                     )
+                                    .then(
+                                            Commands.literal("random_block_02")
+                                                    .executes(context ->
+                                                            generatePhaseTwoBlock(
+                                                                    context.getSource()
+                                                            )
+                                                    )
+                                    )
                     );
                 }
         );
@@ -53,51 +61,20 @@ public final class RandomBlockManager {
             CommandSourceStack source
     ) {
 
-        Entity marker = source.getEntity();
+        Entity marker = getMarker(source);
 
-        if (marker == null
-                || marker.getType() != EntityType.MARKER) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Random block generation requires a marker executor."
-            );
-
+        if (marker == null) {
             return 0;
         }
 
         ServerLevel level = source.getLevel();
 
-        // Исходный диапазон: random value 1..181.
-        int randomValue = level.getRandom().nextInt(181) + 1;
+        int randomValue = generateRandomValue(
+                level,
+                marker,
+                181
+        );
 
-        // Сохраняем результат в исходный scoreboard objective.
-        Objective objective =
-                level.getScoreboard()
-                        .getObjective(RANDOM_BLOCK_OBJECTIVE);
-
-        if (objective != null) {
-
-            ScoreAccess randomScore =
-                    level.getScoreboard()
-                            .getOrCreatePlayerScore(
-                                    marker,
-                                    objective
-                            );
-
-            randomScore.set(randomValue);
-
-            missingObjectiveLogged = false;
-
-        } else if (!missingObjectiveLogged) {
-
-            OneBlockPlus.LOGGER.error(
-                    "Random block scoreboard objective is missing."
-            );
-
-            missingObjectiveLogged = true;
-        }
-
-        // Выбор блока с точным сохранением исходных диапазонов.
         BlockState selectedBlock;
 
         if (randomValue <= 90) {
@@ -122,15 +99,158 @@ public final class RandomBlockManager {
             selectedBlock = Blocks.PUMPKIN.defaultBlockState();
         }
 
-        BlockPos position = marker.blockPosition();
-
-        // Аналог исходной команды setblock ~ ~ ~.
-        level.setBlock(
-                position,
-                selectedBlock,
-                3
-        );
+        placeBlock(level, marker, selectedBlock);
 
         return 1;
+    }
+
+    private static int generatePhaseTwoBlock(
+            CommandSourceStack source
+    ) {
+
+        Entity marker = getMarker(source);
+
+        if (marker == null) {
+            return 0;
+        }
+
+        ServerLevel level = source.getLevel();
+
+        int randomValue = generateRandomValue(
+                level,
+                marker,
+                510
+        );
+
+        BlockState selectedBlock;
+
+        if (randomValue <= 90) {
+            selectedBlock = Blocks.GRASS_BLOCK.defaultBlockState();
+
+        } else if (randomValue <= 115) {
+            selectedBlock = Blocks.CLAY.defaultBlockState();
+
+        } else if (randomValue <= 130) {
+            selectedBlock = Blocks.PODZOL.defaultBlockState();
+
+        } else if (randomValue <= 150) {
+            selectedBlock = Blocks.OAK_LOG.defaultBlockState();
+
+        } else if (randomValue <= 165) {
+            selectedBlock = Blocks.BIRCH_LOG.defaultBlockState();
+
+        } else if (randomValue <= 175) {
+            selectedBlock = Blocks.MELON.defaultBlockState();
+
+        } else if (randomValue <= 181) {
+            selectedBlock = Blocks.PUMPKIN.defaultBlockState();
+
+        } else if (randomValue <= 281) {
+            selectedBlock = Blocks.STONE.defaultBlockState();
+
+        } else if (randomValue <= 326) {
+            selectedBlock = Blocks.GRAVEL.defaultBlockState();
+
+        } else if (randomValue <= 366) {
+            selectedBlock = Blocks.DIRT.defaultBlockState();
+
+        } else if (randomValue <= 396) {
+            selectedBlock = Blocks.DARK_OAK_LOG.defaultBlockState();
+
+        } else if (randomValue <= 416) {
+            selectedBlock = Blocks.GRANITE.defaultBlockState();
+
+        } else if (randomValue <= 436) {
+            selectedBlock = Blocks.DIORITE.defaultBlockState();
+
+        } else if (randomValue <= 456) {
+            selectedBlock = Blocks.ANDESITE.defaultBlockState();
+
+        } else if (randomValue <= 476) {
+            selectedBlock = Blocks.CALCITE.defaultBlockState();
+
+        } else if (randomValue <= 496) {
+            selectedBlock = Blocks.COAL_ORE.defaultBlockState();
+
+        } else {
+            selectedBlock = Blocks.IRON_ORE.defaultBlockState();
+        }
+
+        placeBlock(level, marker, selectedBlock);
+
+        return 1;
+    }
+
+    private static Entity getMarker(
+            CommandSourceStack source
+    ) {
+
+        Entity marker = source.getEntity();
+
+        if (marker == null
+                || marker.getType() != EntityType.MARKER) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Random block generation requires a marker executor."
+            );
+
+            return null;
+        }
+
+        return marker;
+    }
+
+    private static int generateRandomValue(
+            ServerLevel level,
+            Entity marker,
+            int maximum
+    ) {
+
+        int randomValue =
+                level.getRandom().nextInt(maximum) + 1;
+
+        Objective objective =
+                level.getScoreboard().getObjective(
+                        RANDOM_BLOCK_OBJECTIVE
+                );
+
+        if (objective != null) {
+
+            ScoreAccess randomScore =
+                    level.getScoreboard()
+                            .getOrCreatePlayerScore(
+                                    marker,
+                                    objective
+                            );
+
+            randomScore.set(randomValue);
+
+            missingObjectiveLogged = false;
+
+        } else if (!missingObjectiveLogged) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Random block scoreboard objective is missing."
+            );
+
+            missingObjectiveLogged = true;
+        }
+
+        return randomValue;
+    }
+
+    private static void placeBlock(
+            ServerLevel level,
+            Entity marker,
+            BlockState block
+    ) {
+
+        BlockPos position = marker.blockPosition();
+
+        level.setBlock(
+                position,
+                block,
+                3
+        );
     }
 }
