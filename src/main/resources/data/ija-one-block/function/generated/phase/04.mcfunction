@@ -126,8 +126,6 @@ execute if entity @s[scores={ija-a4-counter=1419..1420}] at @s run fill ~ ~ ~ ~ 
 execute if entity @s[scores={ija-a4-counter=1421..1423}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:dripstone_block{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=1424..1431}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:prismarine{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=1432}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:coal_ore{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=1432}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=1432}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party4
 execute if entity @s[scores={ija-a4-counter=1433..1435}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:dark_prismarine{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=1436..1441}] at @s run function ija-one-block:generated/random-block/04
 execute if entity @s[scores={ija-a4-counter=1442..1443}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:mud{} replace minecraft:barrier
