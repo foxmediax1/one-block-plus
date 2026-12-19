@@ -1,7 +1,7 @@
+
 # Copyright: OneBlock by IJAMinecraft
 # https://ijaminecraft.com/map/oneblock/
 
-tag @s add ija-a4-joined
-spawnpoint @s 0 61 0 90 50
-setworldspawn 0 61 0 90 50
-tp @s .5 61.3 .5 90 50
+execute unless entity @s[tag=ija-a4-on-load-java-processed] run oneblockplus_internal player_on_load
+execute unless entity @s[tag=ija-a4-on-load-java-processed] run function ija-one-block:events/on-load_legacy
+tag @s remove ija-a4-on-load-java-processed
