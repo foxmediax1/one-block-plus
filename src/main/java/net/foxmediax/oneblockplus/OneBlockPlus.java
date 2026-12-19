@@ -13,6 +13,7 @@ import net.foxmediax.oneblockplus.core.UpgradeManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
+import net.foxmediax.oneblockplus.core.RandomBlockManager;
 
 public class OneBlockPlus implements ModInitializer {
 
@@ -43,6 +44,8 @@ public class OneBlockPlus implements ModInitializer {
 		UpgradeManager.register();
 
 		MobSpawnEffectManager.register();
+
+		RandomBlockManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
