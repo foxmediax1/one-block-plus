@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
 import net.foxmediax.oneblockplus.core.MobSpawnEffectManager;
 import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
+import net.foxmediax.oneblockplus.core.MonsterPartyManager;
 import net.foxmediax.oneblockplus.core.OneBlockTickManager;
 import net.foxmediax.oneblockplus.core.PhaseManager;
 import net.foxmediax.oneblockplus.core.UpgradeManager;
@@ -33,7 +34,7 @@ public class OneBlockPlus implements ModInitializer {
 				new InfiniteBlockManager()
 		);
 
-		// Управление Monster Party.
+		// Управление охранниками Monster Party.
 		OneBlockTickManager.registerHandler(
 				new MonsterPartyGuardManager()
 		);
@@ -55,6 +56,7 @@ public class OneBlockPlus implements ModInitializer {
 		PhaseManager.register();
 		UpgradeManager.register();
 		MobSpawnEffectManager.register();
+		MonsterPartyManager.register();
 		RandomBlockManager.register();
 		EndPortalManager.register();
 		PlayerRecoveryManager.register();
