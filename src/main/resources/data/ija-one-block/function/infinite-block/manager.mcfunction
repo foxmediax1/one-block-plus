@@ -26,8 +26,6 @@ execute unless block ~ ~ ~ minecraft:barrier run scoreboard players set @s ija-a
 execute if entity @s[scores={ija-a4-persistent-barrier-counter=20..}] run setblock ~ ~ ~ minecraft:dirt{}
 scoreboard players set @s[scores={ija-a4-persistent-barrier-counter=20..}] ija-a4-persistent-barrier-counter 0
 
-scoreboard players add @s ija-a4-monster-party-countdown 0
-scoreboard players remove @s[scores={ija-a4-monster-party-countdown=1..}] ija-a4-monster-party-countdown 1
 execute if entity @s[tag=ija-a4-party] run function ija-one-block:generated/monster-party/manager
 
 scoreboard players add @s ija-a4-cooldown 0
