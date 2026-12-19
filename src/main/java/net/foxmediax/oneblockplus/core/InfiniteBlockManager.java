@@ -87,6 +87,10 @@ public final class InfiniteBlockManager
 
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null) {
+                continue;
+            }
+
             if (entity.getType() != EntityType.MARKER) {
                 continue;
             }
@@ -338,6 +342,10 @@ public final class InfiniteBlockManager
 
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null) {
+                continue;
+            }
+
             if (entity.getType() == EntityType.MARKER
                     && entity.entityTags().contains(MINED_TAG)) {
 
@@ -411,6 +419,10 @@ public final class InfiniteBlockManager
         boolean chestHasParticles = false;
 
         for (Entity chest : level.getAllEntities()) {
+
+            if (chest == null) {
+                continue;
+            }
 
             if (chest.getType() != EntityType.MARKER) {
                 continue;
