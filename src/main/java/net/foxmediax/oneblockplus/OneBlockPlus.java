@@ -1,9 +1,11 @@
+
 package net.foxmediax.oneblockplus;
 
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
+import net.foxmediax.oneblockplus.core.InfiniteBlockLifecycleManager;
 import net.foxmediax.oneblockplus.core.MobSpawnEffectManager;
 import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
 import net.foxmediax.oneblockplus.core.MonsterPartyManager;
@@ -49,6 +51,8 @@ public class OneBlockPlus implements ModInitializer {
 		);
 
 		OneBlockTickManager.register();
+
+		InfiniteBlockLifecycleManager.register();
 
 		PhaseManager.register();
 		UpgradeManager.register();
