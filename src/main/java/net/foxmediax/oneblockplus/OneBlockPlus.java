@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
 import net.foxmediax.oneblockplus.core.RandomBlockManager;
+import net.foxmediax.oneblockplus.core.CounterHudManager;
 
 public class OneBlockPlus implements ModInitializer {
 
@@ -35,6 +36,10 @@ public class OneBlockPlus implements ModInitializer {
 
 		OneBlockTickManager.registerHandler(
 				new MonsterPartyGuardManager()
+		);
+
+		OneBlockTickManager.registerHandler(
+				new CounterHudManager()
 		);
 
 		OneBlockTickManager.register();
