@@ -180,7 +180,8 @@ public final class PlayerRecoveryManager {
 
         for (Entity entity : level.getAllEntities()) {
 
-            if (entity.getType() != EntityType.MARKER) {
+            if (entity == null
+                    || entity.getType() != EntityType.MARKER) {
                 continue;
             }
 
