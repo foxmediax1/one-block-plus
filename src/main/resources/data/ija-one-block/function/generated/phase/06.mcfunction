@@ -136,8 +136,6 @@ execute if entity @s[scores={ija-a4-counter=2685..2690}] at @s run function ija-
 execute if entity @s[scores={ija-a4-counter=2691..2692}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:copper_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2693}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:iron_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2694..2699}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:sandstone{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=2699}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=2699}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party6
 execute if entity @s[scores={ija-a4-counter=2700}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:iron_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2701..2704}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:sand{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=2705..2710}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:red_sandstone{} replace minecraft:barrier
