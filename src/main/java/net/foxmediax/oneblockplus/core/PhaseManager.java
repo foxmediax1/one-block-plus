@@ -455,6 +455,13 @@ public final class PhaseManager {
                     "ija-one-block:generated/phase/afterphases"
             );
         }
+
+        // Java запускает Monster Party на контрольных значениях фаз.
+        MonsterPartyManager.startAutomatic(
+                level,
+                marker,
+                counter
+        );
     }
 
     /**
