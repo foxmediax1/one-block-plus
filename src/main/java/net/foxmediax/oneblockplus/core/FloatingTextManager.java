@@ -144,6 +144,10 @@ public final class FloatingTextManager {
 
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null) {
+                continue;
+            }
+
             if (entity.entityTags().contains(TEXT_TAG)) {
                 entitiesToRemove.add(entity);
             }
