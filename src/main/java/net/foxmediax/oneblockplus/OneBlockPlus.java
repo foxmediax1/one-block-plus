@@ -21,6 +21,7 @@ import net.foxmediax.oneblockplus.core.PlayerSessionManager;
 import net.foxmediax.oneblockplus.core.PhaseSequenceManager;
 import net.foxmediax.oneblockplus.core.AfterPhasesManager;
 import net.foxmediax.oneblockplus.core.SpawnChunkManager;
+import net.foxmediax.oneblockplus.core.MainSetupManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +67,7 @@ public class OneBlockPlus implements ModInitializer {
 		PhaseSequenceManager.register();
 		AfterPhasesManager.register();
 		SpawnChunkManager.register();
+		MainSetupManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
