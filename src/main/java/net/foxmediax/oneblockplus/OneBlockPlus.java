@@ -1,20 +1,19 @@
 package net.foxmediax.oneblockplus;
 
 import net.fabricmc.api.ModInitializer;
-
 import net.minecraft.resources.Identifier;
 
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
 import net.foxmediax.oneblockplus.core.MobSpawnEffectManager;
+import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
 import net.foxmediax.oneblockplus.core.OneBlockTickManager;
 import net.foxmediax.oneblockplus.core.PhaseManager;
 import net.foxmediax.oneblockplus.core.UpgradeManager;
+import net.foxmediax.oneblockplus.core.CounterHudManager;
+import net.foxmediax.oneblockplus.core.RandomBlockManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
-import net.foxmediax.oneblockplus.core.RandomBlockManager;
-import net.foxmediax.oneblockplus.core.CounterHudManager;
 
 public class OneBlockPlus implements ModInitializer {
 
@@ -26,30 +25,28 @@ public class OneBlockPlus implements ModInitializer {
 	@Override
 	public void onInitialize() {
 
+		// Основной менеджер бесконечного блока.
 		OneBlockTickManager.registerHandler(
 				new InfiniteBlockManager()
 		);
 
-		OneBlockTickManager.registerHandler(
-				new InfiniteBlockManager()
-		);
-
+		// Управление Monster Party.
 		OneBlockTickManager.registerHandler(
 				new MonsterPartyGuardManager()
 		);
 
+		// Экранный счётчик.
 		OneBlockTickManager.registerHandler(
 				new CounterHudManager()
 		);
 
+		// Запуск серверного цикла.
 		OneBlockTickManager.register();
 
+		// Остальные игровые системы.
 		PhaseManager.register();
-
 		UpgradeManager.register();
-
 		MobSpawnEffectManager.register();
-
 		RandomBlockManager.register();
 
 		LOGGER.info("One Block+ initialized.");
