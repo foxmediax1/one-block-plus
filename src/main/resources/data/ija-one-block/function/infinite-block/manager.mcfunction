@@ -23,7 +23,6 @@ execute if entity @s[tag=ija-a4-mined] at @s unless entity @s[scores={ija-a4-upg
 
 execute if entity @s[scores={ija-a4-cooldown=1..}] at @s unless entity @s[tag=ija-a4-mined] unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
 
-execute if entity @s[scores={ija-a4-cooldown=1}] at @s run function ija-one-block:effects/block-spawn
 execute if entity @s[tag=ija-a4-mined] as @a[x=0,dx=0,y=60,dy=1,z=0,dz=0] at @s run tp @s ~ ~.3 ~
 execute as @a[x=-2,dx=4,y=60,dy=2,z=-2,dz=4] at @s if block ~ ~ ~ minecraft:barrier run tp @s ~ ~.3 ~
 
