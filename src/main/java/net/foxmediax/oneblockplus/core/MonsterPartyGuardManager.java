@@ -57,6 +57,13 @@ public final class MonsterPartyGuardManager
 
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null
+                    || !entity.entityTags().contains(
+                    "ija-a4-initialized-monster-guard"
+            )) {
+                continue;
+            }
+
             ReadOnlyScoreInfo scoreInfo =
                     scoreboard.getPlayerScoreInfo(
                             entity,
@@ -73,11 +80,8 @@ public final class MonsterPartyGuardManager
                             timeObjective
                     );
 
-            // Уменьшаем оставшееся время на один тик.
             timeScore.set(timeScore.get() - 1);
 
-            // Пока осталось две или больше единиц,
-            // охранник продолжает существовать.
             if (timeScore.get() >= 2) {
                 continue;
             }
@@ -173,45 +177,112 @@ public final class MonsterPartyGuardManager
                                 )
                         );
 
-        String message;
+        String language = "zht";
 
-        if (languageData.contains("ru")) {
-            message = "Монстр-Охранник исчез...";
-        } else if (languageData.contains("uk")) {
-            message = "Охоронець-монстр зник…";
-        } else if (languageData.contains("de")) {
-            message = "Ein Monster Wächter ist verschwunden...";
-        } else if (languageData.contains("fr")) {
-            message = "Un Gardien des Monstres a disparu...";
-        } else if (languageData.contains("es")) {
-            message = "Un monstruo guardián se desvaneció...";
-        } else if (languageData.contains("nl")) {
-            message = "Een Monsterwacht is verdwenen...";
-        } else if (languageData.contains("pl")) {
-            message = "Jakiś potwór strażnik zniknął...";
-        } else if (languageData.contains("it")) {
-            message = "Una guardia monstuosa è scomparsa...";
-        } else if (languageData.contains("pt")) {
-            message = "Um Guarda dos Monstros desapareceu…";
-        } else if (languageData.contains("cs")) {
-            message = "Strážce monster zmizel...";
-        } else if (languageData.contains("da")) {
-            message = "En monstervagt forsvandt...";
-        } else if (languageData.contains("hu")) {
-            message = "Egy szörny védelmező eltűnt...";
-        } else if (languageData.contains("ja")) {
-            message = "モンスター ガードが去った...";
-        } else if (languageData.contains("ko")) {
-            message = "몬스터 경비병이 사라졌습니다...";
-        } else if (languageData.contains("tr")) {
-            message = "Bir canavar muhafızı kayboldu...";
-        } else if (languageData.contains("uk")) {
-            message = "Охоронець-монстр зник…";
-        } else if (languageData.contains("he")) {
-            message = "שומר מפלצות נעלם...";
-        } else {
-            message = "A Monster Guard vanished...";
+        String[] languages = {
+                "auto",
+                "cs",
+                "da",
+                "de",
+                "en",
+                "es",
+                "fa",
+                "fr",
+                "he",
+                "hu",
+                "it",
+                "ja",
+                "ko",
+                "nl",
+                "pl",
+                "pt",
+                "ru",
+                "sk",
+                "tr",
+                "uk",
+                "zhs",
+                "zht"
+        };
+
+        for (String candidate : languages) {
+
+            if (languageData.contains(candidate)) {
+                language = candidate;
+                break;
+            }
         }
+
+        if ("auto".equals(language)) {
+
+            return Component.translatable("ija.oneblock.tl.28")
+                    .withStyle(ChatFormatting.RED);
+        }
+
+        String message = switch (language) {
+
+            case "cs" ->
+                    "Strážce monster zmizel...";
+
+            case "da" ->
+                    "En monstervagt forsvandt...";
+
+            case "de" ->
+                    "Ein Monster Wächter ist verschwunden...";
+
+            case "en" ->
+                    "A Monster Guard vanished...";
+
+            case "es" ->
+                    "Un monstruo guardián se desvaneció...";
+
+            case "fa" ->
+                    "Yek Mohafez Mojodat Vahshi Gheib Shod...";
+
+            case "fr" ->
+                    "Un Gardien des Monstres a disparu...";
+
+            case "he" ->
+                    "שומר מפלצות נעלם...";
+
+            case "hu" ->
+                    "Egy szörny védelmező eltűnt...";
+
+            case "it" ->
+                    "Una guardia monstuosa è scomparsa...";
+
+            case "ja" ->
+                    "モンスター ガードが去った...";
+
+            case "ko" ->
+                    "몬스터 경비병이 사라졌습니다...";
+
+            case "nl" ->
+                    "Een Monsterwacht is verdwenen...";
+
+            case "pl" ->
+                    "Jakiś potwór strażnik zniknął...";
+
+            case "pt" ->
+                    "Um Guarda dos Monstros desapareceu…";
+
+            case "ru" ->
+                    "Монстр-Охранник исчез...";
+
+            case "sk" ->
+                    "Monster strážnik zmizol...";
+
+            case "tr" ->
+                    "Bir canavar muhafızı kayboldu...";
+
+            case "uk" ->
+                    "Охоронець-монстр зник…";
+
+            case "zhs" ->
+                    "一名怪物守卫消失了……";
+
+            default ->
+                    "一個怪物守衛消失了...";
+        };
 
         return Component.literal(message)
                 .withStyle(ChatFormatting.RED);
