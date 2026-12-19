@@ -165,8 +165,6 @@ execute if entity @s[scores={ija-a4-counter=4985..4989}] at @s run fill ~ ~ ~ ~ 
 execute if entity @s[scores={ija-a4-counter=4990}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:deepslate_lapis_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4991}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:suspicious_gravel{LootTable:"minecraft:archaeology/trail_ruins_common"} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4992..4995}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:deepslate{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=4995}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=4995}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party9
 execute if entity @s[scores={ija-a4-counter=4996}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:deepslate{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4997..4999}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:bone_block{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=5000..5003}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:pale_moss_block{} replace minecraft:barrier
