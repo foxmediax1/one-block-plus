@@ -140,8 +140,6 @@ execute if entity @s[scores={ija-a4-counter=3436..3438}] at @s run fill ~ ~ ~ ~ 
 execute if entity @s[scores={ija-a4-counter=3439..3441}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:nether_gold_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=3442..3446}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:crimson_nylium{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=3447..3449}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:netherrack{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=3449}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=3449}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party7
 execute if entity @s[scores={ija-a4-counter=3450..3454}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:netherrack{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=3455}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:chest[facing=east]{LootTable:"ija-one-block:07-regular"} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=3455}] at @s run function ija-one-block:generated/helper/28
