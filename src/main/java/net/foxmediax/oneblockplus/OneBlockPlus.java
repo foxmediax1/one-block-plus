@@ -16,6 +16,7 @@ import net.foxmediax.oneblockplus.core.RandomMobManager;
 import net.foxmediax.oneblockplus.core.EndPortalManager;
 import net.foxmediax.oneblockplus.core.PlayerRecoveryManager;
 import net.foxmediax.oneblockplus.core.PlayerMenuManager;
+import net.foxmediax.oneblockplus.core.PhaseSequenceManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,6 +58,7 @@ public class OneBlockPlus implements ModInitializer {
 		EndPortalManager.register();
 		PlayerRecoveryManager.register();
 		PlayerMenuManager.register();
+		PhaseSequenceManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
