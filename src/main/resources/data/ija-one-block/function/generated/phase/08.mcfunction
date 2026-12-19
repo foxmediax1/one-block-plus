@@ -137,8 +137,6 @@ execute if entity @s[scores={ija-a4-counter=4198}] at @s run fill ~ ~ ~ ~ ~ ~ mi
 execute if entity @s[scores={ija-a4-counter=4199..4201}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:lapis_ore{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4202..4214}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:quartz_block{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4215..4218}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:cherry_log{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=4218}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=4218}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party8
 execute if entity @s[scores={ija-a4-counter=4219}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:cherry_log{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4220}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:amethyst_block{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=4221..4222}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:gold_ore{} replace minecraft:barrier
