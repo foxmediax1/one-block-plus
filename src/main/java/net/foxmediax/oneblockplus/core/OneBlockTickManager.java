@@ -121,6 +121,10 @@ public final class OneBlockTickManager {
 
         for (Entity entity : level.getAllEntities()) {
 
+            if (entity == null) {
+                continue;
+            }
+
             if (entity.getType() == EntityType.MARKER
                     && entity.entityTags().contains("ija-a4-block")) {
 
