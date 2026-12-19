@@ -12,6 +12,7 @@ import net.foxmediax.oneblockplus.core.UpgradeManager;
 import net.foxmediax.oneblockplus.core.CounterHudManager;
 import net.foxmediax.oneblockplus.core.RandomBlockManager;
 import net.foxmediax.oneblockplus.core.EndPortalManager;
+import net.foxmediax.oneblockplus.core.PlayerRecoveryManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,6 +56,7 @@ public class OneBlockPlus implements ModInitializer {
 		MobSpawnEffectManager.register();
 		RandomBlockManager.register();
 		EndPortalManager.register();
+		PlayerRecoveryManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
