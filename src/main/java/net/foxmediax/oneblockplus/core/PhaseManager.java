@@ -128,8 +128,11 @@ public final class PhaseManager {
          */
         for (Entity entity : level.getAllEntities()) {
 
-            if (entity.entityTags().contains(MINED_TAG)) {
+            if (entity == null) {
+                continue;
+            }
 
+            if (entity.entityTags().contains(MINED_TAG)) {
                 scoreboard.getOrCreatePlayerScore(
                         entity,
                         cooldownObjective
