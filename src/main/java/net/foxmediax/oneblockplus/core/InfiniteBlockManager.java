@@ -206,6 +206,13 @@ public final class InfiniteBlockManager
 
             // Увеличиваем счётчик бесконечного блока.
             counterScore.add(1);
+
+            // Обновляем обучающий плавающий текст.
+            FloatingTextManager.onBlockMined(
+                    level,
+                    marker,
+                    counterScore.get()
+            );
         }
 
         // Синхронизация Java-состояния со scoreboard.
