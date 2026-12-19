@@ -15,8 +15,6 @@ execute unless entity @s[tag=ija-a4-java-managed] if entity @s[tag=ija-a4-mined]
 tag @s[scores={ija-a4-counter=0}] add ija-a4-mined
 scoreboard players add @s ija-a4-counter 0
 
-execute unless entity @s[tag=ija-a4-java-managed] if entity @s[tag=ija-a4-mined] at @s run function ija-one-block:infinite-block/increase-counter
-
 execute if entity @s[scores={ija-a4-counter=..700}] at @s run weather clear 5000
 
 execute if entity @s[tag=ija-a4-mined] at @s unless entity @s[scores={ija-a4-upgrade-seconds-left=1..}] run function ija-one-block:generated/phase/manager
