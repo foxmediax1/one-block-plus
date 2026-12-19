@@ -97,8 +97,6 @@ execute if entity @s[scores={ija-a4-counter=904}] at @s run fill ~ ~ ~ ~ ~ ~ min
 execute if entity @s[scores={ija-a4-counter=905}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:chest[facing=east]{LootTable:"ija-one-block:03-regular"} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=905}] at @s run function ija-one-block:generated/helper/14
 execute if entity @s[scores={ija-a4-counter=906}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:grass_block{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=906}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=906}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party3
 execute if entity @s[scores={ija-a4-counter=907..909}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:grass_block{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=910..914}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:stone{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=915..919}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:snow_block{} replace minecraft:barrier
