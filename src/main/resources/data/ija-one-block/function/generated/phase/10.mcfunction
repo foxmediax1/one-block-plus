@@ -129,8 +129,6 @@ execute if entity @s[scores={ija-a4-counter=5794..5797}] at @s run fill ~ ~ ~ ~ 
 execute if entity @s[scores={ija-a4-counter=5798..5804}] at @s run function ija-one-block:generated/random-block/10
 execute if entity @s[scores={ija-a4-counter=5805..5814}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:end_stone{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=5815..5818}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:end_stone_bricks{} replace minecraft:barrier
-execute if entity @s[scores={ija-a4-counter=5818}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party
-execute if entity @s[scores={ija-a4-counter=5818}] at @s run tag @s[scores={ija-a4-monster-party-enabled=2}] add ija-a4-party10
 execute if entity @s[scores={ija-a4-counter=5819..5823}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:end_stone_bricks{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=5824..5829}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:purpur_pillar{} replace minecraft:barrier
 execute if entity @s[scores={ija-a4-counter=5830..5831}] at @s run fill ~ ~ ~ ~ ~ ~ minecraft:obsidian{} replace minecraft:barrier
