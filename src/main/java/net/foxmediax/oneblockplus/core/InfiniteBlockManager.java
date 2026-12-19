@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -10,6 +9,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -239,7 +240,16 @@ public final class InfiniteBlockManager
                             cooldownObjective
                     );
 
-            state.setCooldownTicks(cooldownScore.get());
+            int cooldown = cooldownScore.get();
+
+            state.setCooldownTicks(cooldown);
+
+            // Эффекты появления нового блока.
+            // Они воспроизводятся только один раз,
+            // когда таймер достигает значения 1.
+            if (cooldown == 1) {
+                spawnBlockSpawnEffects(level, marker);
+            }
         }
 
         // Отключаем повторную обработку этих операций datapack.
@@ -247,6 +257,71 @@ public final class InfiniteBlockManager
 
         // Java обрабатывает выпавшие предметы.
         processNearbyItems(level, marker);
+    }
+
+    /**
+     * Перенесённая логика effects/block-spawn.mcfunction.
+     */
+    private static void spawnBlockSpawnEffects(
+            ServerLevel level,
+            Entity blockMarker
+    ) {
+
+        double x = blockMarker.getX();
+        double y = blockMarker.getY();
+        double z = blockMarker.getZ();
+
+        // Облако над блоком.
+        level.sendParticles(
+                ParticleTypes.CLOUD,
+                true,
+                false,
+                x,
+                y + 0.15,
+                z,
+                6,
+                0.4,
+                0.4,
+                0.4,
+                0.01
+        );
+
+        // Эффект появления блока.
+        level.sendParticles(
+                ParticleTypes.POOF,
+                true,
+                false,
+                x,
+                y,
+                z,
+                4,
+                0.4,
+                0.4,
+                0.4,
+                0.01
+        );
+
+        BlockPos soundPosition = blockMarker.blockPosition();
+
+        // Звук установки бамбукового ростка.
+        level.playSound(
+                null,
+                soundPosition,
+                SoundEvents.BLOCK_BAMBOO_SAPLING_PLACE,
+                SoundSource.MASTER,
+                0.5F,
+                1.2F
+        );
+
+        // Звук разрушения шерсти.
+        level.playSound(
+                null,
+                soundPosition,
+                SoundEvents.BLOCK_WOOL_BREAK,
+                SoundSource.MASTER,
+                0.5F,
+                0.1F
+        );
     }
 
     /**
