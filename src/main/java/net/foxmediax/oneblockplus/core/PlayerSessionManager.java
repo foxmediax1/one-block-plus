@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -50,9 +49,6 @@ public final class PlayerSessionManager {
     private PlayerSessionManager() {
     }
 
-    /**
-     * Регистрирует команды обработки входа игрока.
-     */
     public static void register() {
 
         CommandRegistrationCallback.EVENT.register(
@@ -90,8 +86,6 @@ public final class PlayerSessionManager {
 
     /**
      * Первичная обработка игрока.
-     *
-     * Аналог events/on-load.mcfunction.
      */
     private static int onPlayerLoad(
             CommandSourceStack source
@@ -105,34 +99,30 @@ public final class PlayerSessionManager {
             return 0;
         }
 
-        /*
-         * Сначала помечаем игрока вошедшим,
-         * чтобы функция не срабатывала повторно.
-         */
         player.addTag(JOINED_TAG);
 
-        /*
-         * Точка возрождения игрока.
-         */
         runCommand(
                 source,
                 "spawnpoint @s 0 61 0 90 50"
         );
 
-        /*
-         * Глобальная точка появления мира.
-         */
         runCommand(
                 source,
                 "setworldspawn 0 61 0 90 50"
         );
 
-        /*
-         * Перемещение на стартовую площадку.
-         */
         runCommand(
                 source,
                 "tp @s .5 61.3 .5 90 50"
+        );
+
+        /*
+         * Если мир новый и приветствие ещё не пройдено,
+         * подготавливаем игрока в режиме наблюдателя.
+         */
+        WelcomeManager.prepareForWelcome(
+                player,
+                source.getLevel()
         );
 
         player.addTag(ON_LOAD_PROCESSED_TAG);
@@ -141,9 +131,7 @@ public final class PlayerSessionManager {
     }
 
     /**
-     * Повторная обработка при входе или перезагрузке мира.
-     *
-     * Аналог events/on-join.mcfunction.
+     * Обработка входа игрока.
      */
     private static int onPlayerJoin(
             CommandSourceStack source
@@ -172,11 +160,6 @@ public final class PlayerSessionManager {
         Objective leftGameObjective =
                 scoreboard.getObjective(LEFT_GAME_OBJECTIVE);
 
-        /*
-         * Проверяем цели до отправки сообщений.
-         * При их отсутствии функция сможет перейти
-         * на резервную реализацию.
-         */
         if (userMinedObjective == null
                 || allMinedObjective == null
                 || triggerObjective == null
@@ -196,24 +179,41 @@ public final class PlayerSessionManager {
         }
 
         /*
-         * Приветствие One Block+.
+         * Новые миры используют отдельный экран вместо
+         * старого приветственного сообщения в чате.
+         *
+         * В уже существующих мирах поведение остаётся прежним.
          */
-        runCommand(
-                source,
-                "function ija-one-block:generated/player/show-join-message"
-        );
+        boolean welcomeUiAvailable =
+                WelcomeManager.isWelcomeUiAvailable(
+                        player,
+                        level,
+                        scoreboard
+                );
 
-        /*
-         * Проверяем, существует ли маркер OneBlock
-         * с общим количеством добытых блоков >= 10.
-         */
+        if (welcomeUiAvailable) {
+
+            WelcomeManager.tryBegin(
+                    player,
+                    level,
+                    scoreboard
+            );
+
+        } else {
+
+            runCommand(
+                    source,
+                    "function ija-one-block:generated/player/show-join-message"
+            );
+        }
+
         boolean miningStatisticsAvailable =
-                hasMiningStatistics(level, scoreboard, allMinedObjective);
+                hasMiningStatistics(
+                        level,
+                        scoreboard,
+                        allMinedObjective
+                );
 
-        /*
-         * Если игрок уже добывал блоки,
-         * показываем его личную статистику.
-         */
         if (miningStatisticsAvailable) {
 
             ReadOnlyScoreInfo userMinedInfo =
@@ -235,17 +235,11 @@ public final class PlayerSessionManager {
             }
         }
 
-        /*
-         * Разрешаем игроку использовать trigger-меню.
-         */
         runCommand(
                 source,
                 "scoreboard players enable @s ija-a4-trigger"
         );
 
-        /*
-         * Фиксируем завершение первой обработки после загрузки.
-         */
         ScoreAccess firstJoinScore =
                 scoreboard.getOrCreatePlayerScore(
                         player,
@@ -254,9 +248,6 @@ public final class PlayerSessionManager {
 
         firstJoinScore.set(1);
 
-        /*
-         * Сбрасываем статистику выхода из мира.
-         */
         ScoreAccess leftGameScore =
                 scoreboard.getOrCreatePlayerScore(
                         player,
@@ -272,9 +263,6 @@ public final class PlayerSessionManager {
         return 1;
     }
 
-    /**
-     * Проверяет, доступна ли общая статистика добычи.
-     */
     private static boolean hasMiningStatistics(
             ServerLevel level,
             Scoreboard scoreboard,
@@ -306,12 +294,6 @@ public final class PlayerSessionManager {
         return false;
     }
 
-    /**
-     * Выполняет команду от имени игрока.
-     *
-     * Оставшиеся текстовые и локализационные функции
-     * продолжают использовать исходный datapack.
-     */
     private static void runCommand(
             CommandSourceStack source,
             String command
