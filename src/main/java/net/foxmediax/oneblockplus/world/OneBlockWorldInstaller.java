@@ -1,8 +1,8 @@
-
 package net.foxmediax.oneblockplus.world;
 
 import net.fabricmc.loader.api.FabricLoader;
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.core.WelcomeManager;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -34,13 +34,6 @@ public final class OneBlockWorldInstaller {
     private OneBlockWorldInstaller() {
     }
 
-    /**
-     * Подготавливает оригинальные данные карты
-     * внутри нового сохранения Minecraft.
-     *
-     * Игровые функции и переводы берутся из ресурсов мода.
-     * В сохранение переносятся только данные оригинального мира.
-     */
     public static void prepareNewWorld(
             String worldFolderName
     ) throws IOException {
@@ -79,8 +72,6 @@ public final class OneBlockWorldInstaller {
             );
         }
 
-        // Проверяем, что основные ресурсы OneBlock
-        // действительно встроены в мод.
         validateBundledResources();
 
         Files.createDirectories(worldDirectory);
@@ -102,16 +93,24 @@ public final class OneBlockWorldInstaller {
             );
         }
 
+        /*
+         * Этот файл существует только в мирах,
+         * созданных после добавления приветственного экрана.
+         */
+        Files.writeString(
+                worldDirectory.resolve(
+                        WelcomeManager.WORLD_MARKER_FILE
+                ),
+                "welcome-v1",
+                StandardCharsets.UTF_8
+        );
+
         OneBlockPlus.LOGGER.info(
                 "Original OneBlock world data prepared: {}",
                 worldDirectory
         );
     }
 
-    /**
-     * Проверяет наличие оригинальных игровых ресурсов,
-     * встроенных в мод.
-     */
     private static void validateBundledResources()
             throws IOException {
 
@@ -173,15 +172,6 @@ public final class OneBlockWorldInstaller {
         }
     }
 
-    /**
-     * Извлекает данные оригинального мира.
-     *
-     * Старые level.dat, настройки генерации,
-     * session.lock, внешний datapack и resourcepack
-     * не переносятся.
-     *
-     * Генерация измерений определяется выбранным пресетом.
-     */
     private static void extractWorldArchive(
             InputStream archive,
             Path destinationRoot
