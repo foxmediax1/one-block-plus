@@ -1,0 +1,1228 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="aui-font-mode" content="web">
+    <meta name="aui-viewport" content="mode=browser">
+    <meta name="aui-mouse-events" content="intercept">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: sans-serif;
+            color: #edf3ff;
+            background: #070b13;
+        }
+
+        /* Фоновое оформление */
+
+        .scene {
+            position: relative;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 100vw;
+            height: 100vh;
+
+            padding: 28px;
+
+            overflow: hidden;
+
+            background:
+                    radial-gradient(
+                            ellipse at 50% 45%,
+                            rgba(31, 66, 119, 0.24),
+                            transparent 58%
+                    ),
+                    linear-gradient(
+                            145deg,
+                            #0b1423,
+                            #080c15 55%,
+                            #111027
+                    );
+        }
+
+        .background-grid {
+            position: absolute;
+            inset: 0;
+
+            pointer-events: none;
+
+            opacity: 0.12;
+
+            background-image:
+                    linear-gradient(
+                            rgba(135, 174, 226, 0.13) 1px,
+                            transparent 1px
+                    ),
+                    linear-gradient(
+                            90deg,
+                            rgba(135, 174, 226, 0.13) 1px,
+                            transparent 1px
+                    );
+
+            background-size: 46px 46px;
+
+            mask-image:
+                    radial-gradient(
+                            ellipse at center,
+                            black,
+                            transparent 85%
+                    );
+        }
+
+        .ambient {
+            position: absolute;
+
+            width: 420px;
+            height: 420px;
+
+            border-radius: 50%;
+
+            filter: blur(100px);
+
+            pointer-events: none;
+
+            animation:
+                    ambient-float 13s ease-in-out infinite alternate;
+        }
+
+        .ambient-blue {
+            top: -190px;
+            left: -150px;
+
+            background: #2058a9;
+
+            opacity: 0.22;
+        }
+
+        .ambient-purple {
+            right: -180px;
+            bottom: -180px;
+
+            background: #5633a3;
+
+            opacity: 0.19;
+
+            animation-delay: -5s;
+        }
+
+        .ambient-cyan {
+            top: 45%;
+            left: 45%;
+
+            width: 300px;
+            height: 300px;
+
+            background: #087c91;
+
+            opacity: 0.1;
+
+            animation-delay: -8s;
+        }
+
+        /* Основное окно */
+
+        .welcome-card {
+            position: relative;
+            z-index: 2;
+
+            width: 100%;
+            max-width: 930px;
+
+            max-height: calc(100vh - 56px);
+
+            padding: 30px 42px 28px;
+
+            overflow-y: auto;
+
+            border: 1px solid rgba(200, 220, 255, 0.27);
+            border-radius: 19px;
+
+            background:
+                    linear-gradient(
+                            145deg,
+                            rgba(22, 33, 53, 0.98),
+                            rgba(9, 15, 27, 0.98)
+                    );
+
+            box-shadow:
+                    0 35px 100px rgba(0, 0, 0, 0.55),
+                    0 0 65px rgba(55, 116, 208, 0.12),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+            opacity: 0;
+
+            transform:
+                    translateY(25px)
+                    scale(0.97);
+
+            pointer-events: none;
+        }
+
+        .welcome-card::before {
+            content: "";
+
+            position: absolute;
+
+            top: 7px;
+            left: 7px;
+            right: 7px;
+            bottom: 7px;
+
+            border: 1px dashed rgba(207, 224, 255, 0.23);
+            border-radius: 13px;
+
+            pointer-events: none;
+        }
+
+        .welcome-card::after {
+            content: "";
+
+            position: absolute;
+
+            top: 8px;
+            left: 50%;
+
+            width: 110px;
+            height: 2px;
+
+            transform: translateX(-50%);
+
+            background:
+                    linear-gradient(
+                            90deg,
+                            transparent,
+                            #b7d5ff,
+                            transparent
+                    );
+
+            box-shadow: 0 0 15px rgba(130, 184, 255, 0.7);
+        }
+
+        .welcome-body.ready .welcome-card {
+            animation:
+                    card-appear 850ms cubic-bezier(0.16, 1, 0.3, 1) both;
+
+            pointer-events: auto;
+        }
+
+        /* Декоративные углы */
+
+        .corner {
+            position: absolute;
+            z-index: 4;
+
+            width: 17px;
+            height: 17px;
+
+            border-color: rgba(215, 231, 255, 0.9);
+            border-style: solid;
+
+            pointer-events: none;
+        }
+
+        .corner-tl {
+            top: 13px;
+            left: 13px;
+
+            border-width: 1px 0 0 1px;
+        }
+
+        .corner-tr {
+            top: 13px;
+            right: 13px;
+
+            border-width: 1px 1px 0 0;
+        }
+
+        .corner-bl {
+            bottom: 13px;
+            left: 13px;
+
+            border-width: 0 0 1px 1px;
+        }
+
+        .corner-br {
+            bottom: 13px;
+            right: 13px;
+
+            border-width: 0 1px 1px 0;
+        }
+
+        /* Верхняя панель */
+
+        .topbar {
+            position: relative;
+            z-index: 2;
+
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 20px;
+
+            padding: 5px 5px 21px;
+
+            border-bottom:
+                    1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+
+            gap: 14px;
+        }
+
+        .brand-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 43px;
+            height: 43px;
+
+            border-radius: 12px;
+
+            border: 1px solid rgba(162, 202, 255, 0.53);
+
+            color: white;
+
+            font-size: 24px;
+            font-weight: 900;
+
+            background:
+                    linear-gradient(
+                            135deg,
+                            #3679d4,
+                            #493b9e
+                    );
+
+            box-shadow:
+                    0 0 26px rgba(63, 130, 234, 0.3),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+        }
+
+        .brand-title {
+            color: #e8edf5;
+
+            font-size: 16px;
+            font-weight: 800;
+
+            letter-spacing: 2px;
+        }
+
+        .brand-subtitle {
+            margin-top: 5px;
+
+            color: #8193b0;
+
+            font-size: 10px;
+            font-weight: 700;
+
+            letter-spacing: 2.1px;
+        }
+
+        .edition {
+            display: flex;
+            align-items: center;
+
+            gap: 9px;
+
+            padding: 9px 14px;
+
+            border: 1px solid rgba(124, 177, 255, 0.22);
+            border-radius: 30px;
+
+            background: rgba(80, 135, 211, 0.08);
+
+            color: #abcaff;
+
+            font-size: 10px;
+            font-weight: 800;
+
+            letter-spacing: 1.4px;
+        }
+
+        .edition-dot {
+            width: 7px;
+            height: 7px;
+
+            border-radius: 50%;
+
+            background: #8bc7ff;
+
+            box-shadow: 0 0 12px #80baff;
+
+            animation:
+                    dot-pulse 1.8s ease-in-out infinite;
+        }
+
+        /* Основное содержимое */
+
+        .content {
+            position: relative;
+            z-index: 2;
+
+            padding: 29px 7px 23px;
+        }
+
+        .kicker {
+            margin-bottom: 12px;
+
+            color: #83b9ff;
+
+            font-size: 10px;
+            font-weight: 900;
+
+            letter-spacing: 3px;
+        }
+
+        .heading {
+            margin: 0;
+
+            color: #ffffff;
+
+            font-size: 32px;
+            line-height: 1.25;
+
+            font-weight: 900;
+
+            letter-spacing: -0.5px;
+
+            text-shadow:
+                    0 5px 30px rgba(79, 143, 237, 0.16);
+        }
+
+        .heading-accent {
+            color: #9dc8ff;
+        }
+
+        .paragraph {
+            max-width: 760px;
+
+            margin-top: 18px;
+
+            color: #bac6d9;
+
+            font-size: 14px;
+            line-height: 1.85;
+        }
+
+        .paragraph-secondary {
+            margin-top: 9px;
+
+            color: #8798b2;
+
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        /* Блок возможностей */
+
+        .features {
+            margin-top: 25px;
+            padding: 19px 21px;
+
+            border: 1px solid rgba(167, 196, 241, 0.16);
+            border-radius: 12px;
+
+            background:
+                    linear-gradient(
+                            120deg,
+                            rgba(96, 143, 213, 0.09),
+                            rgba(255, 255, 255, 0.025)
+                    );
+        }
+
+        .features-heading {
+            margin-bottom: 16px;
+
+            color: #e7efff;
+
+            font-size: 11px;
+            font-weight: 900;
+
+            letter-spacing: 2.5px;
+        }
+
+        .feature-list {
+            display: grid;
+
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+
+            gap: 13px 22px;
+        }
+
+        .feature {
+            display: flex;
+            align-items: flex-start;
+
+            gap: 11px;
+
+            min-width: 0;
+
+            transition:
+                    transform 220ms ease,
+                    opacity 220ms ease;
+        }
+
+        .feature:hover {
+            transform: translateX(4px);
+        }
+
+        .feature-mark {
+            display: flex;
+            flex-shrink: 0;
+
+            align-items: center;
+            justify-content: center;
+
+            width: 22px;
+            height: 22px;
+
+            border-radius: 7px;
+
+            border: 1px solid rgba(134, 187, 255, 0.4);
+
+            color: #a7ceff;
+
+            font-size: 11px;
+            font-weight: 900;
+
+            background: rgba(60, 125, 219, 0.15);
+        }
+
+        .feature-text {
+            padding-top: 3px;
+
+            color: #c9d6e9;
+
+            font-size: 12px;
+            line-height: 1.55;
+        }
+
+        /* Автор проекта */
+
+        .author-block {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+            margin-top: 22px;
+
+            text-align: center;
+        }
+
+        .author-heading {
+            margin-bottom: 9px;
+
+            color: #8193ae;
+
+            font-size: 10px;
+            font-weight: 900;
+
+            letter-spacing: 2.5px;
+        }
+
+        .author-link {
+            color: #91c6ff;
+
+            font-size: 13px;
+            font-weight: 800;
+
+            letter-spacing: 0.5px;
+
+            text-decoration: none;
+
+            cursor: pointer;
+
+            transition:
+                    color 200ms ease,
+                    text-shadow 200ms ease,
+                    transform 200ms ease;
+        }
+
+        .author-link:hover {
+            color: #ffffff;
+
+            text-shadow:
+                    0 0 15px rgba(115, 181, 255, 0.7);
+
+            transform: translateY(-2px);
+        }
+
+        /* Нижняя область прогресса */
+
+        .bottom-section {
+            position: relative;
+            z-index: 2;
+
+            margin-top: 18px;
+            padding: 22px 7px 0;
+
+            border-top:
+                    1px dashed rgba(193, 214, 249, 0.29);
+        }
+
+        .progress-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 12px;
+
+            margin-bottom: 10px;
+        }
+
+        .progress-heading {
+            color: #91a4c1;
+
+            font-size: 10px;
+            font-weight: 900;
+
+            letter-spacing: 2px;
+        }
+
+        .step-count {
+            color: #b7d5ff;
+
+            font-size: 12px;
+            font-weight: 900;
+
+            letter-spacing: 1px;
+
+            font-variant-numeric: tabular-nums;
+        }
+
+        .progress-track {
+            position: relative;
+
+            width: 100%;
+            height: 5px;
+
+            overflow: hidden;
+
+            border-radius: 10px;
+
+            background: rgba(136, 161, 197, 0.18);
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+
+            border-radius: 10px;
+
+            background:
+                    linear-gradient(
+                            90deg,
+                            #4388e2,
+                            #8bc9ff
+                    );
+
+            box-shadow:
+                    0 0 14px rgba(112, 183, 255, 0.6);
+
+            transition: width 350ms ease;
+        }
+
+        .progress-description {
+            margin-top: 9px;
+
+            min-height: 16px;
+
+            color: #7588a5;
+
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        /* Главная кнопка */
+
+        .action-area {
+            display: flex;
+            justify-content: center;
+
+            margin-top: 19px;
+        }
+
+        .action-button {
+            position: relative;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 100%;
+            max-width: 350px;
+
+            min-height: 43px;
+
+            padding: 12px 24px;
+
+            border: 1px solid rgba(167, 207, 255, 0.56);
+            border-radius: 10px;
+
+            color: #ffffff;
+
+            font-family: sans-serif;
+            font-size: 11px;
+            font-weight: 900;
+
+            letter-spacing: 2px;
+
+            background:
+                    linear-gradient(
+                            105deg,
+                            #2769bc,
+                            #5145a7
+                    );
+
+            box-shadow:
+                    0 9px 27px rgba(46, 104, 194, 0.22),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+
+            cursor: pointer;
+
+            transition:
+                    transform 230ms cubic-bezier(0.2, 0.8, 0.2, 1),
+                    box-shadow 230ms ease,
+                    filter 230ms ease,
+                    border-color 230ms ease,
+                    opacity 230ms ease;
+        }
+
+        .action-button:hover:not(:disabled) {
+            transform: translateY(-4px) scale(1.015);
+
+            border-color: #c0dcff;
+
+            filter: brightness(1.15);
+
+            box-shadow:
+                    0 15px 34px rgba(50, 113, 218, 0.38),
+                    0 0 24px rgba(100, 162, 255, 0.15);
+        }
+
+        .action-button:active:not(:disabled) {
+            transform: translateY(-1px) scale(0.99);
+        }
+
+        .action-button:disabled {
+            cursor: default;
+            opacity: 0.7;
+        }
+
+        .action-button.pending {
+            background:
+                    linear-gradient(
+                            105deg,
+                            #34465d,
+                            #3e3a65
+                    );
+        }
+
+        .action-button.completed {
+            border-color: rgba(115, 230, 177, 0.5);
+
+            background:
+                    linear-gradient(
+                            105deg,
+                            #236a58,
+                            #315d78
+                    );
+        }
+
+        /* Нижняя подпись */
+
+        .footer {
+            display: flex;
+            justify-content: center;
+
+            margin-top: 17px;
+
+            color: #62728c;
+
+            font-size: 9px;
+            font-weight: 800;
+
+            letter-spacing: 2px;
+        }
+
+        /* Экран подготовки */
+
+        .loading-layer {
+            position: absolute;
+            z-index: 20;
+
+            inset: 0;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            background:
+                    radial-gradient(
+                            ellipse at center,
+                            rgba(24, 43, 74, 0.88),
+                            rgba(5, 9, 16, 0.97)
+                    );
+
+            opacity: 1;
+            visibility: visible;
+
+            transition:
+                    opacity 550ms ease,
+                    visibility 0s linear 550ms;
+
+            pointer-events: auto;
+        }
+
+        .welcome-body.ready .loading-layer {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .loading-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+
+            gap: 17px;
+
+            animation:
+                    loading-appear 700ms ease both;
+        }
+
+        .loading-spinner {
+            position: relative;
+
+            width: 48px;
+            height: 48px;
+
+            border: 2px solid rgba(134, 184, 246, 0.18);
+            border-top-color: #9bcaff;
+
+            border-radius: 50%;
+
+            box-shadow:
+                    0 0 22px rgba(77, 146, 237, 0.16);
+
+            animation:
+                    spinner-rotate 1s linear infinite;
+        }
+
+        .loading-title {
+            color: #dceaff;
+
+            font-size: 11px;
+            font-weight: 900;
+
+            letter-spacing: 3px;
+        }
+
+        .loading-subtitle {
+            color: #7e94b4;
+
+            font-size: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Анимации */
+
+        @keyframes card-appear {
+            from {
+                opacity: 0;
+
+                transform:
+                        translateY(25px)
+                        scale(0.97);
+            }
+
+            to {
+                opacity: 1;
+
+                transform:
+                        translateY(0)
+                        scale(1);
+            }
+        }
+
+        @keyframes ambient-float {
+            from {
+                transform:
+                        translate(0, 0)
+                        scale(0.95);
+            }
+
+            to {
+                transform:
+                        translate(55px, 42px)
+                        scale(1.12);
+            }
+        }
+
+        @keyframes dot-pulse {
+            0%, 100% {
+                opacity: 0.55;
+                transform: scale(0.85);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.2);
+            }
+        }
+
+        @keyframes spinner-rotate {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes loading-appear {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Маленькие разрешения */
+
+        @media (max-width: 700px) {
+
+            .scene {
+                padding: 12px;
+            }
+
+            .welcome-card {
+                max-height: calc(100vh - 24px);
+
+                padding: 22px 22px;
+            }
+
+            .heading {
+                font-size: 25px;
+            }
+
+            .feature-list {
+                grid-template-columns: 1fr;
+            }
+
+            .edition {
+                font-size: 8px;
+                padding: 7px 9px;
+            }
+        }
+    </style>
+</head>
+
+<body class="welcome-body">
+
+<div class="scene">
+
+    <div class="background-grid"></div>
+
+    <div class="ambient ambient-blue"></div>
+    <div class="ambient ambient-purple"></div>
+    <div class="ambient ambient-cyan"></div>
+
+    <!-- Основная панель -->
+
+    <main class="welcome-card">
+
+        <div class="corner corner-tl"></div>
+        <div class="corner corner-tr"></div>
+        <div class="corner corner-bl"></div>
+        <div class="corner corner-br"></div>
+
+        <!-- Верхняя панель -->
+
+        <header class="topbar">
+
+            <div class="brand">
+
+                <div class="brand-icon">
+                    +
+                </div>
+
+                <div>
+
+                    <div
+                            class="brand-title"
+                            id="screen-title"
+                    >
+                        One Block+
+                    </div>
+
+                    <div
+                            class="brand-subtitle"
+                            id="header-subtitle"
+                    >
+                        A NEW ADVENTURE
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="edition">
+
+                <span class="edition-dot"></span>
+
+                ONE BLOCK+
+
+            </div>
+
+        </header>
+
+        <!-- Основной текст -->
+
+        <section class="content">
+
+            <div
+                    class="kicker"
+                    id="welcome-kicker"
+            >
+                YOUR FIRST LOOK
+            </div>
+
+            <h1
+                    class="heading"
+                    id="welcome-heading"
+            >
+                Welcome to the One Block+ project!
+            </h1>
+
+            <p
+                    class="paragraph"
+                    id="paragraph-one"
+            >
+                One Block+ is an independent project.
+            </p>
+
+            <p
+                    class="paragraph-secondary"
+                    id="paragraph-two"
+            >
+                A separate gameplay experience.
+            </p>
+
+            <!-- Возможности проекта -->
+
+            <div class="features">
+
+                <div
+                        class="features-heading"
+                        id="features-heading"
+                >
+                    WHAT AWAITS YOU
+                </div>
+
+                <div class="feature-list">
+
+                    <div class="feature">
+
+                        <div class="feature-mark">
+                            01
+                        </div>
+
+                        <div
+                                class="feature-text"
+                                id="feature-1"
+                        >
+                            Adventures and world exploration
+                        </div>
+
+                    </div>
+
+                    <div class="feature">
+
+                        <div class="feature-mark">
+                            02
+                        </div>
+
+                        <div
+                                class="feature-text"
+                                id="feature-2"
+                        >
+                            A story and new gameplay phases
+                        </div>
+
+                    </div>
+
+                    <div class="feature">
+
+                        <div class="feature-mark">
+                            03
+                        </div>
+
+                        <div
+                                class="feature-text"
+                                id="feature-3"
+                        >
+                            Interesting gameplay mechanics
+                        </div>
+
+                    </div>
+
+                    <div class="feature">
+
+                        <div class="feature-mark">
+                            04
+                        </div>
+
+                        <div
+                                class="feature-text"
+                                id="feature-4"
+                        >
+                            An improved gameplay experience
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- Автор -->
+
+            <div class="author-block">
+
+                <div
+                        class="author-heading"
+                        id="author-heading"
+                >
+                    PROJECT CREATOR
+                </div>
+
+                <a
+                        class="author-link"
+                        id="author-link"
+                        href="#"
+                >
+                    FoxMediaX — YouTube
+                </a>
+
+            </div>
+
+        </section>
+
+        <!-- Прогресс и кнопка -->
+
+        <section class="bottom-section">
+
+            <div class="progress-top">
+
+                <div
+                        class="progress-heading"
+                        id="progress-heading"
+                >
+                    YOUR PROGRESS
+                </div>
+
+                <div
+                        class="step-count"
+                        id="step-count"
+                >
+                    0/10
+                </div>
+
+            </div>
+
+            <div class="progress-track">
+
+                <div
+                        class="progress-bar"
+                        id="progress-bar"
+                ></div>
+
+            </div>
+
+            <div
+                    class="progress-description"
+                    id="progress-description"
+            >
+                Press the button to continue.
+            </div>
+
+            <div class="action-area">
+
+                <button
+                        type="button"
+                        class="action-button"
+                        id="continue-button"
+                >
+                    START GAME
+                </button>
+
+            </div>
+
+            <div
+                    class="footer"
+                    id="footer-note"
+            >
+                ENJOY YOUR ADVENTURE
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Подготовка -->
+
+    <div class="loading-layer">
+
+        <div class="loading-box">
+
+            <div class="loading-spinner"></div>
+
+            <div
+                    class="loading-title"
+                    id="loading-title"
+            >
+                PREPARING
+            </div>
+
+            <div
+                    class="loading-subtitle"
+                    id="loading-subtitle"
+            >
+                Preparing your adventure...
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>
