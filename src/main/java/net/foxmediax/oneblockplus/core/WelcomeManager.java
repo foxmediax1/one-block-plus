@@ -1,10 +1,10 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,6 +20,8 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.network.WelcomeProgressPayload;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
@@ -28,6 +30,12 @@ public final class WelcomeManager {
 
     public static final String WORLD_MARKER_FILE =
             ".one-block-plus-welcome-enabled";
+
+    private static final String PENDING_MARKER_VALUE =
+            "welcome-pending-v2";
+
+    private static final String LEGACY_MARKER_VALUE =
+            "welcome-v1";
 
     private static final String WELCOME_OBJECTIVE =
             "oneblockplus-welcome-step";
@@ -100,20 +108,55 @@ public final class WelcomeManager {
     }
 
     /**
-     * Проверяет, создан ли мир после добавления приветственного экрана.
+     * Проверяет, ожидает ли мир первого показа приветствия.
+     *
+     * Старые маркеры welcome-v1 удаляются автоматически:
+     * в уже существующих мирах экран больше не открывается.
      */
-    public static boolean isWelcomeWorld(ServerLevel level) {
+    public static boolean isWelcomeWorld(
+            ServerLevel level
+    ) {
 
         try {
 
             Path worldRoot = level.getServer()
                     .getWorldPath(LevelResource.ROOT);
 
-            return Files.isRegularFile(
-                    worldRoot.resolve(WORLD_MARKER_FILE)
-            );
+            Path marker =
+                    worldRoot.resolve(WORLD_MARKER_FILE);
 
-        } catch (RuntimeException exception) {
+            if (!Files.isRegularFile(marker)) {
+                return false;
+            }
+
+            String markerValue = Files.readString(
+                    marker,
+                    StandardCharsets.UTF_8
+            ).trim();
+
+            /*
+             * Только новый маркер разрешает первое приветствие.
+             */
+            if (PENDING_MARKER_VALUE.equals(markerValue)) {
+                return true;
+            }
+
+            /*
+             * Старые миры уже использовали прежнюю систему.
+             * Не показываем им приветствие повторно.
+             */
+            if (LEGACY_MARKER_VALUE.equals(markerValue)) {
+
+                Files.deleteIfExists(marker);
+
+                OneBlockPlus.LOGGER.info(
+                        "Legacy welcome marker removed. Welcome UI will not reopen."
+                );
+            }
+
+            return false;
+
+        } catch (IOException | RuntimeException exception) {
 
             OneBlockPlus.LOGGER.error(
                     "Failed to check welcome world marker.",
@@ -125,10 +168,7 @@ public final class WelcomeManager {
     }
 
     /**
-     * Проверяет, может ли этот игрок использовать новое приветствие.
-     *
-     * Прогресс 10/10 не отключает проверку:
-     * это позволяет не показывать старое сообщение при повторном входе.
+     * Проверяет возможность показа приветственного экрана.
      */
     public static boolean isWelcomeUiAvailable(
             ServerPlayer player,
@@ -152,7 +192,6 @@ public final class WelcomeManager {
 
     /**
      * Подготавливает нового игрока к приветствию.
-     * Вызывается при первоначальной загрузке игрока.
      */
     public static void prepareForWelcome(
             ServerPlayer player,
@@ -174,17 +213,28 @@ public final class WelcomeManager {
                 player
         );
 
+        /*
+         * Если прогресс уже завершён, навсегда отключаем
+         * приветствие для этого мира.
+         */
         if (progress >= MAX_STEP) {
+
+            markWelcomeCompleted(level);
+
             return;
         }
 
-        freezeAtSpawn(player, level);
+        freezeAtSpawn(
+                player,
+                level
+        );
     }
 
     /**
      * Отправляет клиенту приветственный экран.
      *
-     * Возвращает true, если приветствие было открыто.
+     * Экран может быть открыт только при наличии
+     * маркера первого показа.
      */
     public static boolean tryBegin(
             ServerPlayer player,
@@ -206,10 +256,16 @@ public final class WelcomeManager {
         );
 
         if (progress >= MAX_STEP) {
+
+            markWelcomeCompleted(level);
+
             return false;
         }
 
-        freezeAtSpawn(player, level);
+        freezeAtSpawn(
+                player,
+                level
+        );
 
         ServerPlayNetworking.send(
                 player,
@@ -291,7 +347,6 @@ public final class WelcomeManager {
 
         /*
          * Игрок может подтвердить только следующий шаг.
-         * Повторные и пропущенные пакеты не увеличивают прогресс.
          */
         if (currentStep >= MAX_STEP
                 || requestedStep != currentStep + 1
@@ -321,6 +376,13 @@ public final class WelcomeManager {
          */
         if (requestedStep == MAX_STEP) {
 
+            /*
+             * Удаляем маркер.
+             * После этого приветствие больше не откроется
+             * ни при повторном входе, ни после перезапуска игры.
+             */
+            markWelcomeCompleted(level);
+
             player.setGameMode(GameType.SURVIVAL);
 
             player.teleportTo(
@@ -349,6 +411,36 @@ public final class WelcomeManager {
                         getSelectedLanguage(level)
                 )
         );
+    }
+
+    /**
+     * Отключает повторный показ приветствия в этом мире.
+     */
+    private static void markWelcomeCompleted(
+            ServerLevel level
+    ) {
+
+        try {
+
+            Path worldRoot = level.getServer()
+                    .getWorldPath(LevelResource.ROOT);
+
+            Path marker =
+                    worldRoot.resolve(WORLD_MARKER_FILE);
+
+            Files.deleteIfExists(marker);
+
+            OneBlockPlus.LOGGER.info(
+                    "Welcome UI permanently completed for this world."
+            );
+
+        } catch (IOException | RuntimeException exception) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Failed to persist welcome completion.",
+                    exception
+            );
+        }
     }
 
     /**
@@ -384,9 +476,6 @@ public final class WelcomeManager {
 
     /**
      * Получает выбранный в datapack язык.
-     *
-     * Значение auto будет разрешено на клиенте
-     * по языку самого Minecraft.
      */
     private static String getSelectedLanguage(
             ServerLevel level
