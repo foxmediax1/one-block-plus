@@ -3,7 +3,6 @@ package net.foxmediax.oneblockplus.mixin;
 
 import net.foxmediax.oneblockplus.client.CinematicCameraController;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.state.GameRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -20,14 +19,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CinematicCameraMixin {
 
     /**
-     * Изменяем состояние камеры перед отрисовкой мира.
+     * Синхронизируем виртуальное движение
+     * с настоящей камерой Minecraft.
      */
     @Inject(
             method = "renderLevel",
             at = @At("HEAD")
     )
     private void oneblockplus$applyCinematicCamera(
-            DeltaTracker deltaTracker,
+            net.minecraft.client.DeltaTracker deltaTracker,
             CallbackInfo ci
     ) {
 
@@ -47,12 +47,13 @@ public abstract class CinematicCameraMixin {
                 renderState.levelRenderState.cameraRenderState;
 
         CinematicCameraController.apply(
-                cameraState
+                cameraState,
+                renderer.getMainCamera()
         );
     }
 
     /**
-     * Скрываем руку игрока во время движения камеры.
+     * Скрываем руку игрока во время съёмки.
      */
     @Inject(
             method = "renderItemInHand",
