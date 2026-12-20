@@ -246,34 +246,27 @@ public final class OneBlockWorldInstaller {
             }
 
             /*
-             * Проверяем, что архив действительно содержит
-             * исходные регионы мира.
+             * Архив OneBlock+ намеренно не содержит файлов регионов.
+             * Он содержит исходную структуру измерений и их метаданные.
+             *
+             * При полном рестарте старые чанки удаляются, а исходные
+             * чанки создаются заново при загрузке мира.
              */
-            Path templateRegion =
-                    templateDirectory.resolve("region");
+            Path templateOverworld =
+                    templateDirectory.resolve("dimensions/minecraft/overworld");
 
-            if (!Files.isDirectory(templateRegion)) {
+            Path templateNether =
+                    templateDirectory.resolve("dimensions/minecraft/the_nether");
 
-                throw new IOException(
-                        "The original world archive does not contain region data."
-                );
-            }
+            Path templateEnd =
+                    templateDirectory.resolve("dimensions/minecraft/the_end");
 
-            boolean hasRegionFile;
-
-            try (Stream<Path> files = Files.list(templateRegion)) {
-
-                hasRegionFile = files.anyMatch(path ->
-                        path.getFileName()
-                                .toString()
-                                .endsWith(".mca")
-                );
-            }
-
-            if (!hasRegionFile) {
+            if (!Files.isDirectory(templateOverworld)
+                    || !Files.isDirectory(templateNether)
+                    || !Files.isDirectory(templateEnd)) {
 
                 throw new IOException(
-                        "No original region files were found in the archive."
+                        "The original world archive has incomplete dimension data."
                 );
             }
 
@@ -287,6 +280,26 @@ public final class OneBlockWorldInstaller {
              * Затем устанавливаем исходные данные из архива.
              */
             try {
+
+                /*
+                 * world_gen_settings.dat намеренно исключён из распаковки архива.
+                 * Сохраняем текущие настройки генерации, чтобы не потерять
+                 * параметры исходного мира.
+                 */
+                Path originalWorldGenSettings =
+                        safeRoot.resolve("data/minecraft/world_gen_settings.dat");
+
+                Path preservedWorldGenSettings =
+                        temporaryDirectory.resolve("world_gen_settings.dat");
+
+                if (Files.isRegularFile(originalWorldGenSettings)) {
+
+                    Files.copy(
+                            originalWorldGenSettings,
+                            preservedWorldGenSettings,
+                            StandardCopyOption.REPLACE_EXISTING
+                    );
+                }
 
                 for (String relativePath : RESET_PATHS) {
 
@@ -330,6 +343,25 @@ public final class OneBlockWorldInstaller {
                     );
 
                     installedPaths.add(relativePath);
+
+                    /*
+                     * Возвращаем сохранённые настройки генерации мира.
+                     */
+                    if (Files.isRegularFile(preservedWorldGenSettings)) {
+
+                        Path restoredWorldGenSettings =
+                                safeRoot.resolve("data/minecraft/world_gen_settings.dat");
+
+                        Files.createDirectories(
+                                restoredWorldGenSettings.getParent()
+                        );
+
+                        Files.copy(
+                                preservedWorldGenSettings,
+                                restoredWorldGenSettings,
+                                StandardCopyOption.REPLACE_EXISTING
+                        );
+                    }
                 }
 
             } catch (IOException commitException) {
