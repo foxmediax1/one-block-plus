@@ -26,6 +26,41 @@ public final class WelcomeScreen extends ApricityScreen {
 
     private static final int MAX_STEP = 10;
 
+    /*
+     * Значения соответствуют существующим языкам datapack.
+     *
+     * auto = 32
+     * cs   = 33
+     * ...
+     * zht  = 53
+     */
+    private static final int LANGUAGE_TRIGGER_BASE = 32;
+
+    private static final String[] LANGUAGES = {
+            "auto",
+            "cs",
+            "da",
+            "de",
+            "en",
+            "es",
+            "fa",
+            "fr",
+            "he",
+            "hu",
+            "it",
+            "ja",
+            "ko",
+            "nl",
+            "pl",
+            "pt",
+            "ru",
+            "sk",
+            "tr",
+            "uk",
+            "zhs",
+            "zht"
+    };
+
     private static final long FINISH_DELAY_MS = 700L;
 
     private int progress;
@@ -35,6 +70,8 @@ public final class WelcomeScreen extends ApricityScreen {
     private boolean ready = true;
 
     private boolean pending = false;
+
+    private boolean languageMenuOpen = false;
 
     private long completedAt = -1L;
 
@@ -97,10 +134,6 @@ public final class WelcomeScreen extends ApricityScreen {
 
         super.tick();
 
-        /*
-         * Если ApricityUI создал новое поколение DOM,
-         * повторно подключаем события и обновляем HTML.
-         */
         boolean documentRefreshed = bindDocumentEvents();
 
         if (documentRefreshed) {
@@ -139,10 +172,6 @@ public final class WelcomeScreen extends ApricityScreen {
 
         long generation = document.getRefreshGeneration();
 
-        /*
-         * Документ не изменился — повторное подключение
-         * обработчиков не требуется.
-         */
         if (boundDocument == document
                 && boundGeneration == generation) {
 
@@ -155,16 +184,30 @@ public final class WelcomeScreen extends ApricityScreen {
         Element authorLink =
                 document.getElementById("author-link");
 
+        Element languageButton =
+                document.getElementById("language-button");
+
+        Element languageClose =
+                document.getElementById("language-close");
+
+        Element languageMenu =
+                document.getElementById("language-menu");
+
         /*
-         * HTML может ещё загружаться.
-         * Попробуем подключить события на следующем tick.
+         * Если документ ещё не загрузил необходимые
+         * элементы, попробуем подключить события позже.
          */
-        if (continueButton == null || authorLink == null) {
+        if (continueButton == null
+                || authorLink == null
+                || languageButton == null
+                || languageClose == null
+                || languageMenu == null) {
+
             return false;
         }
 
         /*
-         * Основная кнопка.
+         * Основная кнопка приветствия.
          */
         continueButton.addEventListener(
                 "click",
@@ -179,6 +222,51 @@ public final class WelcomeScreen extends ApricityScreen {
                 this::handleAuthorLink
         );
 
+        /*
+         * Открытие и закрытие меню языков.
+         */
+        languageButton.addEventListener(
+                "click",
+                this::handleLanguageToggle
+        );
+
+        languageClose.addEventListener(
+                "click",
+                this::handleLanguageClose
+        );
+
+        /*
+         * Подключаем 22 кнопки выбора языка.
+         *
+         * Значения триггеров соответствуют datapack:
+         * 32–53.
+         */
+        for (int i = 0; i < LANGUAGES.length; i++) {
+
+            final String languageCode = LANGUAGES[i];
+
+            final int triggerValue =
+                    LANGUAGE_TRIGGER_BASE + i;
+
+            Element languageOption =
+                    document.getElementById(
+                            "language-" + languageCode
+                    );
+
+            if (languageOption == null) {
+                continue;
+            }
+
+            languageOption.addEventListener(
+                    "click",
+                    event -> handleLanguageSelection(
+                            event,
+                            languageCode,
+                            triggerValue
+                    )
+            );
+        }
+
         boundDocument = document;
         boundGeneration = generation;
 
@@ -186,7 +274,7 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Обработка нажатия кнопки.
+     * Обработка нажатия кнопки приветствия.
      */
     private void handleContinue(Event event) {
 
@@ -229,8 +317,81 @@ public final class WelcomeScreen extends ApricityScreen {
 
         } catch (RuntimeException exception) {
 
-            // Ошибка открытия браузера не закрывает экран.
+            // Ошибка браузера не закрывает приветствие.
         }
+    }
+
+    /**
+     * Открывает или закрывает меню языков.
+     */
+    private void handleLanguageToggle(Event event) {
+
+        event.preventDefault();
+
+        languageMenuOpen = !languageMenuOpen;
+
+        updateLanguageMenuState();
+    }
+
+    /**
+     * Закрывает меню языков.
+     */
+    private void handleLanguageClose(Event event) {
+
+        event.preventDefault();
+
+        languageMenuOpen = false;
+
+        updateLanguageMenuState();
+    }
+
+    /**
+     * Выбирает язык и отправляет существующий datapack-триггер.
+     *
+     * Сервер сохраняет выбранную локализацию в
+     * storage ija-one-block:lang.
+     */
+    private void handleLanguageSelection(
+            Event event,
+            String selectedLanguage,
+            int triggerValue
+    ) {
+
+        event.preventDefault();
+
+        if (!ready) {
+            return;
+        }
+
+        Minecraft minecraft = Minecraft.getInstance();
+
+        if (minecraft.player == null
+                || minecraft.getConnection() == null) {
+
+            return;
+        }
+
+        /*
+         * Используем существующую систему локализации datapack.
+         *
+         * Например:
+         * trigger ija-a4-trigger set 48 — русский;
+         * trigger ija-a4-trigger set 36 — английский;
+         * trigger ija-a4-trigger set 32 — автоматический.
+         */
+        minecraft.getConnection().sendCommand(
+                "trigger ija-a4-trigger set " + triggerValue
+        );
+
+        /*
+         * Обновляем язык интерфейса сразу,
+         * не дожидаясь следующего ответа сервера.
+         */
+        language = selectedLanguage;
+
+        languageMenuOpen = false;
+
+        updateDocument();
     }
 
     /**
@@ -267,7 +428,7 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Обновляет содержимое HTML.
+     * Обновляет содержимое HTML-документа.
      */
     private void updateDocument() {
 
@@ -317,7 +478,7 @@ public final class WelcomeScreen extends ApricityScreen {
         setText(document, "footer-note", footerNote());
 
         /*
-         * Обновляем кнопку.
+         * Обновляем кнопку продолжения.
          */
         Element button =
                 document.getElementById("continue-button");
@@ -342,6 +503,42 @@ public final class WelcomeScreen extends ApricityScreen {
         }
 
         /*
+         * Обновляем текущий язык в кнопке.
+         */
+        Element languageButton =
+                document.getElementById("language-button");
+
+        if (languageButton != null) {
+            languageButton.setTextContent(languageButtonText());
+        }
+
+        /*
+         * Обновляем заголовок меню и пояснение.
+         */
+        setText(
+                document,
+                "language-menu-title",
+                languageMenuTitle()
+        );
+
+        setText(
+                document,
+                "language-menu-note",
+                languageMenuNote()
+        );
+
+        setText(
+                document,
+                "language-auto",
+                automaticLanguageLabel()
+        );
+
+        /*
+         * Обновляем выделение выбранного языка.
+         */
+        updateLanguageOptions(document);
+
+        /*
          * Обновляем полосу прогресса.
          */
         Element progressBar =
@@ -356,9 +553,67 @@ public final class WelcomeScreen extends ApricityScreen {
         }
 
         /*
-         * Восстанавливаем класс ready даже после Hot Reload.
+         * Восстанавливаем состояние после Hot Reload.
          */
+        updateLanguageMenuState(document);
+
         updateReadyState();
+    }
+
+    /**
+     * Подсвечивает выбранный язык.
+     */
+    private void updateLanguageOptions(Document document) {
+
+        String selectedLanguage = selectedLanguageCode();
+
+        for (String code : LANGUAGES) {
+
+            Element option =
+                    document.getElementById("language-" + code);
+
+            if (option == null) {
+                continue;
+            }
+
+            option.setAttribute(
+                    "class",
+                    code.equals(selectedLanguage)
+                            ? "language-option selected"
+                            : "language-option"
+            );
+        }
+    }
+
+    /**
+     * Восстанавливает открытое или закрытое состояние меню.
+     */
+    private void updateLanguageMenuState() {
+
+        Document document = getLinkedDocument();
+
+        if (document == null || !document.isActive()) {
+            return;
+        }
+
+        updateLanguageMenuState(document);
+    }
+
+    private void updateLanguageMenuState(Document document) {
+
+        Element menu =
+                document.getElementById("language-menu");
+
+        if (menu == null) {
+            return;
+        }
+
+        menu.setAttribute(
+                "class",
+                languageMenuOpen
+                        ? "language-menu open"
+                        : "language-menu"
+        );
     }
 
     /**
@@ -396,6 +651,52 @@ public final class WelcomeScreen extends ApricityScreen {
         }
     }
 
+    /**
+     * Возвращает текущий код выбранной локализации.
+     */
+    private String selectedLanguageCode() {
+
+        if (language == null || language.isBlank()) {
+            return "auto";
+        }
+
+        return language.toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * Текст кнопки выбора языка.
+     */
+    private String languageButtonText() {
+
+        String code = selectedLanguageCode()
+                .toUpperCase(Locale.ROOT);
+
+        return isRussian()
+                ? "ЯЗЫК · " + code + " ▼"
+                : "LANGUAGE · " + code + " ▼";
+    }
+
+    private String languageMenuTitle() {
+
+        return isRussian()
+                ? "ВЫБЕРИТЕ ЯЗЫК"
+                : "SELECT LANGUAGE";
+    }
+
+    private String languageMenuNote() {
+
+        return isRussian()
+                ? "Выбранный язык применяется к миру One Block+."
+                : "The selected language applies to the One Block+ world.";
+    }
+
+    private String automaticLanguageLabel() {
+
+        return isRussian()
+                ? "Автоматически"
+                : "Automatic";
+    }
+
     private String buttonClass() {
 
         if (pending) {
@@ -412,18 +713,21 @@ public final class WelcomeScreen extends ApricityScreen {
     private String buttonText() {
 
         if (pending) {
+
             return isRussian()
                     ? "СОХРАНЕНИЕ..."
                     : "SAVING...";
         }
 
         if (progress >= MAX_STEP) {
+
             return isRussian()
                     ? "ЗАВЕРШЕНО · 10/10"
                     : "COMPLETED · 10/10";
         }
 
         if (progress > 0) {
+
             return isRussian()
                     ? "ПРОДОЛЖИТЬ · " + progress + "/10"
                     : "CONTINUE · " + progress + "/10";
@@ -510,7 +814,7 @@ public final class WelcomeScreen extends ApricityScreen {
     private String paragraphTwo() {
 
         return isRussian()
-                ? "Исследуйте секртеты этого мира, открывайте новые уровни, осваивайте игровые механики и развивайте свой остров шаг за шагом."
+                ? "Исследуйте секреты этого мира, открывайте новые уровни, осваивайте игровые механики и развивайте свой остров шаг за шагом."
                 : "Explore the secrets of this world, unlock new levels, master the game mechanics, and develop your island step by step.";
     }
 
@@ -529,13 +833,13 @@ public final class WelcomeScreen extends ApricityScreen {
                     "Приключения и исследование мира",
                     "Сюжетная история",
                     "Интересные игровые механики",
-                    "Классные эмоции от игры и много другое"
+                    "Классные эмоции от игры и многое другое"
             };
         }
 
         return new String[]{
                 "Adventures and world exploration",
-                "Plot‑driven story",
+                "Plot-driven story",
                 "Interesting gameplay mechanics",
                 "Awesome emotions from the game and much more."
         };
@@ -602,11 +906,12 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Определяет фактический язык Minecraft.
+     * Определяет фактический язык Minecraft,
+     * если выбран автоматический режим.
      */
     private String resolvedLanguage() {
 
-        String code = language.toLowerCase(Locale.ROOT);
+        String code = selectedLanguageCode();
 
         if (code.equals("auto")) {
 
