@@ -740,9 +740,14 @@
         }
 
         .progress-track {
-            width: 100%;
-            height: 10px;
+            position: relative;
 
+            box-sizing: border-box;
+
+            width: 100%;
+            height: 12px;
+
+            padding: 0;
             overflow: hidden;
 
             border: 1px solid #59683b;
@@ -755,8 +760,20 @@
         }
 
         .progress-bar {
+            position: absolute;
+
+            top: 0;
+            left: 0;
+            bottom: 0;
+
+            display: block;
+
+            box-sizing: border-box;
+
             width: 0%;
-            height: 100%;
+
+            margin: 0;
+            padding: 0;
 
             background: linear-gradient(
                     90deg,
