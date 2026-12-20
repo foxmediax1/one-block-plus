@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import com.mojang.serialization.Codec;
@@ -72,7 +73,17 @@ public final class OneBlockState extends SavedData {
                     Codec.INT.optionalFieldOf(
                             "mode_status",
                             MODE_RUNNING
-                    ).forGetter(OneBlockState::getModeStatus)
+                    ).forGetter(OneBlockState::getModeStatus),
+
+                    Codec.BOOL.optionalFieldOf(
+                            "block_counter_visible",
+                            true
+                    ).forGetter(OneBlockState::isBlockCounterVisible),
+
+                    Codec.BOOL.optionalFieldOf(
+                            "command_feedback_enabled",
+                            true
+                    ).forGetter(OneBlockState::isCommandFeedbackEnabled)
 
             ).apply(instance, OneBlockState::new));
 
@@ -105,6 +116,12 @@ public final class OneBlockState extends SavedData {
 
     private int modeStatus;
 
+    /*
+     * Настройки административной панели.
+     */
+    private boolean blockCounterVisible;
+    private boolean commandFeedbackEnabled;
+
     public OneBlockState() {
         this(
                 false,
@@ -117,7 +134,9 @@ public final class OneBlockState extends SavedData {
                 0,
                 0,
                 0,
-                MODE_RUNNING
+                MODE_RUNNING,
+                true,
+                true
         );
     }
 
@@ -132,8 +151,11 @@ public final class OneBlockState extends SavedData {
             int persistentBarrierTicks,
             int monsterPartyCountdown,
             int endPortalEffects,
-            int modeStatus
+            int modeStatus,
+            boolean blockCounterVisible,
+            boolean commandFeedbackEnabled
     ) {
+
         this.initialized = initialized;
         this.javaEngineEnabled = javaEngineEnabled;
 
@@ -151,6 +173,9 @@ public final class OneBlockState extends SavedData {
         this.endPortalEffects = endPortalEffects;
 
         this.modeStatus = normalizeModeStatus(modeStatus);
+
+        this.blockCounterVisible = blockCounterVisible;
+        this.commandFeedbackEnabled = commandFeedbackEnabled;
     }
 
     /**
@@ -334,5 +359,45 @@ public final class OneBlockState extends SavedData {
         }
 
         return MODE_STOPPED;
+    }
+
+    /**
+     * Проверяет, включён ли счётчик блоков.
+     */
+    public boolean isBlockCounterVisible() {
+        return blockCounterVisible;
+    }
+
+    /**
+     * Включает или отключает счётчик блоков.
+     */
+    public void setBlockCounterVisible(boolean visible) {
+
+        if (this.blockCounterVisible == visible) {
+            return;
+        }
+
+        this.blockCounterVisible = visible;
+        setDirty();
+    }
+
+    /**
+     * Проверяет, включена ли обратная связь команд.
+     */
+    public boolean isCommandFeedbackEnabled() {
+        return commandFeedbackEnabled;
+    }
+
+    /**
+     * Включает или отключает обратную связь команд.
+     */
+    public void setCommandFeedbackEnabled(boolean enabled) {
+
+        if (this.commandFeedbackEnabled == enabled) {
+            return;
+        }
+
+        this.commandFeedbackEnabled = enabled;
+        setDirty();
     }
 }
