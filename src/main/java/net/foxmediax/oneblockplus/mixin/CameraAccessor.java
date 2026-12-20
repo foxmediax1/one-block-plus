@@ -15,8 +15,7 @@ public interface CameraAccessor {
 
     @Invoker("setRotation")
     void oneblockplus$setRotation(
-            float yRot,
-            float xRot,
-            float roll
+            float yaw,
+            float pitch
     );
 }
