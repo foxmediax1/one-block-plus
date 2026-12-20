@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -14,7 +15,6 @@ public final class MainSetupManager {
     private static final List<String> INITIALIZATION_COMMANDS =
             List.of(
 
-                    "gamerule minecraft:send_command_feedback true",
                     "gamerule minecraft:command_block_output false",
                     "gamerule minecraft:log_admin_commands false",
                     "gamerule minecraft:universal_anger true",
@@ -56,9 +56,6 @@ public final class MainSetupManager {
 
                     "scoreboard objectives remove ija-a4-first-join-since-reload",
                     "scoreboard objectives add ija-a4-first-join-since-reload dummy",
-
-                    "scoreboard objectives add ija-a4-left-game minecraft.custom:minecraft.leave_game",
-                    "scoreboard objectives add ija-a4-noblock-countdown dummy",
 
                     // Прогресс прохождения приветственного экрана.
                     "scoreboard objectives add oneblockplus-welcome-step dummy",
@@ -129,7 +126,7 @@ public final class MainSetupManager {
         }
 
         /*
-         * Восстанавливаем состояние режима из сохранённых данных мира.
+         * Восстанавливаем сохранённые настройки мира.
          */
         try {
 
@@ -147,10 +144,22 @@ public final class MainSetupManager {
                                     + modeValue
                     );
 
+            /*
+             * Восстанавливаем настройку отладки команд.
+             * Она больше не сбрасывается принудительно на true.
+             */
+            source.getServer()
+                    .getCommands()
+                    .performPrefixedCommand(
+                            source,
+                            "gamerule minecraft:send_command_feedback "
+                                    + state.isCommandFeedbackEnabled()
+                    );
+
         } catch (RuntimeException exception) {
 
             OneBlockPlus.LOGGER.error(
-                    "Failed to restore One Block+ mode status.",
+                    "Failed to restore One Block+ world settings.",
                     exception
             );
         }
