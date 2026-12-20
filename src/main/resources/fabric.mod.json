@@ -1,3 +1,4 @@
+
 {
 	"schemaVersion": 1,
 	"id": "one-block-plus",
@@ -33,6 +34,8 @@
 		"minecraft": "~26.1",
 		"java": ">=25",
 		"fabric-api": "*",
-		"apricityui": ">=1.3.2"
+		"apricityui": ">=1.3.2",
+		"vfxweaver": ">=2.6.3",
+		"cascade": ">=1.0.0"
 	}
 }
