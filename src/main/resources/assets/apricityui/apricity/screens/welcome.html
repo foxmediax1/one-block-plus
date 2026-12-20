@@ -69,8 +69,6 @@
             background: transparent;
         }
 
-        /* Затемнение игрового мира */
-
         .scene::before {
             content: "";
 
@@ -97,14 +95,14 @@
             flex-shrink: 1;
 
             width: 100%;
-            max-width: 840px;
+            max-width: 940px;
 
             max-height: calc(100% - 24px);
 
             min-width: 0;
             min-height: 0;
 
-            padding: 20px 28px 17px;
+            padding: 22px 31px 19px;
 
             overflow: hidden !important;
 
@@ -129,8 +127,8 @@
 
             position: absolute;
             top: 0;
-            left: 12px;
-            right: 12px;
+            left: 13px;
+            right: 13px;
 
             height: 4px;
 
@@ -146,7 +144,7 @@
             content: "";
 
             position: absolute;
-            inset: 8px;
+            inset: 9px;
 
             border: 1px solid rgba(141, 160, 92, 0.16);
 
@@ -166,8 +164,8 @@
             position: absolute;
             z-index: 5;
 
-            width: 15px;
-            height: 15px;
+            width: 17px;
+            height: 17px;
 
             pointer-events: none;
         }
@@ -218,7 +216,7 @@
 
             flex-shrink: 0;
 
-            padding-bottom: 19px;
+            padding-bottom: 21px;
 
             border-bottom: 2px solid #35452a;
         }
@@ -226,7 +224,7 @@
         .brand {
             display: flex;
             align-items: center;
-            gap: 13px;
+            gap: 15px;
         }
 
         .brand-icon {
@@ -236,8 +234,8 @@
 
             flex-shrink: 0;
 
-            width: 46px;
-            height: 46px;
+            width: 51px;
+            height: 51px;
 
             overflow: hidden;
 
@@ -254,7 +252,7 @@
                     #26351f 100%
             );
 
-            font-size: 23px;
+            font-size: 26px;
             font-weight: 900;
 
             box-shadow:
@@ -265,16 +263,16 @@
 
         .brand-title {
             color: #e8ebd9;
-            font-size: 17px;
+            font-size: 19px;
             font-weight: 900;
-            letter-spacing: 1.5px;
+            letter-spacing: 1.6px;
         }
 
         .brand-subtitle {
-            margin-top: 5px;
+            margin-top: 6px;
 
             color: #a0ad79;
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 800;
             letter-spacing: 2px;
         }
@@ -292,7 +290,7 @@
             width: 100%;
             min-width: 0;
 
-            padding: 27px 2px 22px;
+            padding: 30px 2px 25px;
 
             overflow: hidden;
         }
@@ -307,7 +305,7 @@
 
             color: #eff0df;
 
-            font-size: 29px;
+            font-size: 32px;
             line-height: 1.28;
             font-weight: 900;
             letter-spacing: -0.5px;
@@ -321,24 +319,24 @@
         }
 
         .description {
-            max-width: 720px;
+            max-width: 810px;
 
-            margin-top: 14px;
+            margin-top: 16px;
 
             color: #c1c9ad;
 
-            font-size: 12px;
+            font-size: 13.5px;
             line-height: 1.8;
         }
 
         .description-secondary {
-            max-width: 720px;
+            max-width: 810px;
 
-            margin-top: 8px;
+            margin-top: 9px;
 
             color: #929e80;
 
-            font-size: 11px;
+            font-size: 12.3px;
             line-height: 1.8;
         }
 
@@ -347,15 +345,15 @@
            ===================================== */
 
         .features {
-            margin-top: 22px;
+            margin-top: 25px;
         }
 
         .features-heading {
-            margin-bottom: 12px;
+            margin-bottom: 13px;
 
             color: #bdc895;
 
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 900;
             letter-spacing: 2px;
         }
@@ -365,7 +363,7 @@
 
             grid-template-columns: repeat(2, minmax(0, 1fr));
 
-            gap: 9px;
+            gap: 10px;
 
             width: 100%;
         }
@@ -374,12 +372,12 @@
             display: flex;
             align-items: center;
 
-            gap: 11px;
+            gap: 12px;
 
             min-width: 0;
-            min-height: 43px;
+            min-height: 48px;
 
-            padding: 9px 11px;
+            padding: 10px 12px;
 
             border: 1px solid #39482d;
             border-left: 4px solid #718b43;
@@ -407,7 +405,7 @@
 
             color: #b5c77e;
 
-            font-size: 10px;
+            font-size: 11px;
             font-weight: 900;
         }
 
@@ -416,7 +414,7 @@
 
             color: #d0d5bd;
 
-            font-size: 11px;
+            font-size: 12.3px;
             line-height: 1.5;
         }
 
@@ -428,50 +426,29 @@
             display: flex;
             align-items: center;
 
-            gap: 11px;
+            gap: 12px;
 
-            margin-top: 19px;
-        }
-
-        .author-icon {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            flex-shrink: 0;
-
-            width: 32px;
-            height: 32px;
-
-            border: 1px solid #657a40;
-            border-radius: 0;
-
-            color: #c3d393;
-            background: #28361f;
-
-            box-shadow:
-                    inset 1px 1px 0 rgba(255, 255, 255, 0.08),
-                    2px 2px 0 rgba(0, 0, 0, 0.22);
+            margin-top: 21px;
         }
 
         .author-info {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 5px;
         }
 
         .author-heading {
             color: #9da985;
 
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 900;
-            letter-spacing: 1.5px;
+            letter-spacing: 1.6px;
         }
 
         .author-link {
             color: #c1d58a;
 
-            font-size: 11px;
+            font-size: 12.3px;
             font-weight: 800;
 
             text-decoration: none;
@@ -496,9 +473,9 @@
 
             flex-shrink: 0;
 
-            gap: 24px;
+            gap: 27px;
 
-            padding-top: 19px;
+            padding-top: 21px;
 
             border-top: 2px solid #35452a;
         }
@@ -513,17 +490,17 @@
             align-items: center;
             justify-content: space-between;
 
-            gap: 12px;
+            gap: 13px;
 
-            margin-bottom: 9px;
+            margin-bottom: 10px;
         }
 
         .progress-heading {
             color: #b8c393;
 
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 900;
-            letter-spacing: 1.7px;
+            letter-spacing: 1.8px;
         }
 
         .step-count {
@@ -531,13 +508,13 @@
 
             color: #d0dd9e;
 
-            font-size: 12px;
+            font-size: 13.5px;
             font-weight: 900;
         }
 
         .progress-track {
             width: 100%;
-            height: 9px;
+            height: 10px;
 
             overflow: hidden;
 
@@ -567,13 +544,13 @@
         }
 
         .progress-description {
-            min-height: 15px;
+            min-height: 17px;
 
-            margin-top: 8px;
+            margin-top: 9px;
 
             color: #929d7c;
 
-            font-size: 10px;
+            font-size: 11px;
         }
 
         /* =====================================
@@ -583,16 +560,16 @@
         .action-area {
             flex-shrink: 0;
 
-            width: 225px;
+            width: 252px;
         }
 
         .action-button {
             position: relative;
 
             width: 100%;
-            min-height: 45px;
+            min-height: 50px;
 
-            padding: 12px 15px;
+            padding: 13px 17px;
 
             border: 2px solid #879c52;
             border-radius: 0;
@@ -612,9 +589,9 @@
 
             font-family: sans-serif;
 
-            font-size: 10px;
+            font-size: 11.2px;
             font-weight: 900;
-            letter-spacing: 1.4px;
+            letter-spacing: 1.5px;
 
             cursor: pointer;
 
@@ -653,13 +630,13 @@
         }
 
         .footer {
-            margin-top: 9px;
+            margin-top: 10px;
 
             color: #8d9872;
 
-            font-size: 8px;
+            font-size: 9px;
             font-weight: 900;
-            letter-spacing: 1.5px;
+            letter-spacing: 1.6px;
 
             text-align: center;
         }
@@ -668,7 +645,6 @@
            ЭКРАН ПОДГОТОВКИ
            ===================================== */
 
-        /* Полностью отключаем начальный экран загрузки */
         .loading-layer {
             display: none !important;
         }
@@ -684,11 +660,11 @@
             flex-direction: column;
             align-items: center;
 
-            gap: 12px;
+            gap: 13px;
 
-            min-width: 235px;
+            min-width: 263px;
 
-            padding: 22px 27px;
+            padding: 25px 30px;
 
             border: 2px solid #718747;
             border-radius: 0;
@@ -705,8 +681,8 @@
             align-items: center;
             justify-content: center;
 
-            width: 40px;
-            height: 40px;
+            width: 45px;
+            height: 45px;
 
             border: 2px solid #899e56;
             border-radius: 0;
@@ -714,14 +690,14 @@
             color: #e6eccb;
             background: #344a25;
 
-            font-size: 22px;
+            font-size: 25px;
 
             animation: loading-pulse 2s ease-in-out infinite;
         }
 
         .loading-spinner {
-            width: 22px;
-            height: 22px;
+            width: 25px;
+            height: 25px;
 
             border: 3px solid #354329;
             border-top-color: #b3c77c;
@@ -733,14 +709,14 @@
         .loading-title {
             color: #dbe6b9;
 
-            font-size: 9px;
+            font-size: 10px;
             font-weight: 900;
             letter-spacing: 2px;
         }
 
         .loading-subtitle {
             color: #a3ad88;
-            font-size: 10px;
+            font-size: 11px;
         }
 
         /* =====================================
@@ -785,77 +761,92 @@
 
         @media (max-height: 750px) {
             .welcome-card {
+                padding-top: 16px;
+                padding-bottom: 14px;
+            }
+
+            .topbar {
+                padding-bottom: 13px;
+            }
+
+            .brand-icon {
+                width: 42px;
+                height: 42px;
+                font-size: 21px;
+            }
+
+            .brand-title {
+                font-size: 18px;
+            }
+
+            .content {
                 padding-top: 15px;
                 padding-bottom: 13px;
             }
 
-            .topbar {
-                padding-bottom: 12px;
-            }
-
-            .brand-icon {
-                width: 38px;
-                height: 38px;
-                font-size: 19px;
-            }
-
-            .content {
-                padding-top: 14px;
-                padding-bottom: 12px;
-            }
-
             .heading {
-                font-size: 25px;
+                font-size: 27px;
                 line-height: 1.2;
             }
 
             .description {
-                margin-top: 9px;
+                margin-top: 10px;
+                font-size: 10px;
                 line-height: 1.55;
             }
 
             .description-secondary {
-                margin-top: 5px;
+                margin-top: 6px;
+                font-size: 10px;
                 line-height: 1.5;
             }
 
             .features {
-                margin-top: 13px;
+                margin-top: 15px;
             }
 
             .features-heading {
-                margin-bottom: 7px;
+                margin-bottom: 8px;
             }
 
             .feature-list {
-                gap: 5px;
+                gap: 6px;
             }
 
             .feature {
-                min-height: 34px;
-                padding: 6px 9px;
+                min-height: 38px;
+                padding: 7px 10px;
+            }
+
+            .feature-text {
+                font-size: 11px;
             }
 
             .author-block {
-                margin-top: 11px;
+                margin-top: 12px;
             }
 
             .bottom-section {
-                padding-top: 12px;
-                gap: 16px;
+                padding-top: 13px;
+                gap: 18px;
             }
 
             .progress-description {
-                margin-top: 5px;
+                margin-top: 6px;
+            }
+
+            .action-area {
+                width: 235px;
             }
 
             .action-button {
-                min-height: 39px;
-                padding: 9px 12px;
+                min-height: 43px;
+                padding: 10px 13px;
+                font-size: 10px;
             }
 
             .footer {
-                margin-top: 5px;
+                margin-top: 6px;
             }
         }
 
@@ -870,64 +861,64 @@
 
             .welcome-card {
                 max-height: calc(100% - 10px);
-                padding: 10px 20px;
+                padding: 11px 22px;
             }
 
             .topbar {
-                padding-bottom: 8px;
+                padding-bottom: 9px;
             }
 
             .brand-icon {
-                width: 30px;
-                height: 30px;
-                font-size: 16px;
+                width: 34px;
+                height: 34px;
+                font-size: 18px;
             }
 
             .brand-title {
-                font-size: 14px;
+                font-size: 15px;
             }
 
             .brand-subtitle {
-                margin-top: 2px;
+                margin-top: 3px;
                 font-size: 8px;
             }
 
             .content {
-                padding: 9px 2px 8px;
+                padding: 10px 2px 9px;
             }
 
             .heading {
-                font-size: 21px;
+                font-size: 23px;
                 line-height: 1.15;
             }
 
             .description {
-                margin-top: 6px;
+                margin-top: 7px;
                 font-size: 10px;
                 line-height: 1.4;
             }
 
             .description-secondary {
-                margin-top: 4px;
-                font-size: 9px;
+                margin-top: 5px;
+                font-size: 10px;
                 line-height: 1.4;
             }
 
             .features {
-                margin-top: 8px;
+                margin-top: 9px;
             }
 
             .features-heading {
-                margin-bottom: 5px;
+                margin-bottom: 6px;
             }
 
             .feature-list {
-                gap: 4px;
+                gap: 5px;
             }
 
             .feature {
-                min-height: 27px;
-                padding: 4px 7px;
+                min-height: 30px;
+                padding: 5px 8px;
             }
 
             .feature-text {
@@ -935,41 +926,36 @@
             }
 
             .feature-mark {
-                font-size: 9px;
+                font-size: 10px;
             }
 
             .author-block {
-                margin-top: 7px;
-            }
-
-            .author-icon {
-                width: 25px;
-                height: 25px;
+                margin-top: 8px;
             }
 
             .bottom-section {
-                padding-top: 8px;
-                gap: 12px;
+                padding-top: 9px;
+                gap: 13px;
             }
 
             .progress-description {
-                margin-top: 4px;
-                font-size: 9px;
+                margin-top: 5px;
+                font-size: 10px;
             }
 
             .action-area {
-                width: 190px;
+                width: 210px;
             }
 
             .action-button {
-                min-height: 33px;
-                padding: 7px 10px;
-                font-size: 9px;
+                min-height: 37px;
+                padding: 8px 11px;
+                font-size: 10px;
             }
 
             .footer {
-                margin-top: 4px;
-                font-size: 7px;
+                margin-top: 5px;
+                font-size: 8px;
             }
         }
 
@@ -984,30 +970,34 @@
 
             .welcome-card {
                 max-height: calc(100% - 16px);
-                padding: 18px 15px;
+                padding: 20px 17px;
             }
 
             .heading {
-                font-size: 23px;
+                font-size: 25px;
             }
 
             .feature-list {
                 grid-template-columns: 1fr;
-                gap: 6px;
+                gap: 7px;
             }
 
             .feature {
-                min-height: 32px;
+                min-height: 36px;
             }
 
             .bottom-section {
                 flex-direction: column;
                 align-items: stretch;
-                gap: 12px;
+                gap: 13px;
             }
 
             .action-area {
                 width: 100%;
+            }
+
+            .action-button {
+                min-height: 43px;
             }
         }
 
@@ -1017,60 +1007,61 @@
 
         @media (max-width: 650px) and (max-height: 650px) {
             .welcome-card {
-                padding: 10px 13px;
+                padding: 11px 14px;
             }
 
             .topbar {
-                padding-bottom: 8px;
+                padding-bottom: 9px;
             }
 
             .content {
-                padding: 9px 2px;
+                padding: 10px 2px;
             }
 
             .heading {
-                font-size: 20px;
+                font-size: 22px;
             }
 
             .description {
-                margin-top: 5px;
+                margin-top: 6px;
                 font-size: 10px;
                 line-height: 1.4;
             }
 
             .description-secondary {
-                margin-top: 3px;
-                font-size: 9px;
+                margin-top: 4px;
+                font-size: 10px;
                 line-height: 1.4;
             }
 
             .features {
-                margin-top: 7px;
+                margin-top: 8px;
             }
 
             .features-heading {
-                margin-bottom: 5px;
+                margin-bottom: 6px;
             }
 
             .feature {
-                min-height: 25px;
-                padding: 3px 6px;
+                min-height: 28px;
+                padding: 4px 7px;
             }
 
             .feature-text {
-                font-size: 9px;
+                font-size: 10px;
             }
 
             .author-block {
-                margin-top: 6px;
+                margin-top: 7px;
             }
 
             .bottom-section {
-                padding-top: 7px;
+                padding-top: 8px;
+                gap: 10px;
             }
 
             .action-button {
-                min-height: 32px;
+                min-height: 35px;
             }
         }
     </style>
@@ -1179,8 +1170,6 @@
 
                 <div class="author-block">
 
-                    <div class="author-icon">◆</div>
-
                     <div class="author-info">
 
                         <div class="author-heading" id="author-heading">
@@ -1262,7 +1251,7 @@
 
     </main>
 
-    <!-- Окно подготовки -->
+    <!-- Окно подготовки отключено -->
 
     <div class="loading-layer">
 

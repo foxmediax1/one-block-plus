@@ -281,8 +281,6 @@ public final class WelcomeScreen extends ApricityScreen {
 
         setText(document, "header-subtitle", headerSubtitle());
 
-        setText(document, "welcome-kicker", welcomeKicker());
-
         setText(document, "welcome-heading", welcomeHeading());
 
         setText(document, "paragraph-one", paragraphOne());
@@ -304,7 +302,7 @@ public final class WelcomeScreen extends ApricityScreen {
 
         setText(document, "author-heading", authorHeading());
 
-        setText(document, "author-link", "FoxMediaX — YouTube");
+        setText(document, "author-link", "FoxMediaX");
 
         setText(document, "progress-heading", progressHeading());
 
@@ -491,43 +489,36 @@ public final class WelcomeScreen extends ApricityScreen {
     private String headerSubtitle() {
 
         return isRussian()
-                ? "НОВОЕ ПРИКЛЮЧЕНИЕ"
-                : "A NEW ADVENTURE";
-    }
-
-    private String welcomeKicker() {
-
-        return isRussian()
-                ? "ПЕРВОЕ ЗНАКОМСТВО"
-                : "YOUR FIRST LOOK";
+                ? "Новые приключения в мире SkyBlock'а!"
+                : "A News Adventures for world SkyBlock!";
     }
 
     private String welcomeHeading() {
 
         return isRussian()
-                ? "Добро пожаловать на проект «Один Блок+»!"
-                : "Welcome to the One Block+ project!";
+                ? "Добро пожаловать на Один Блок+ !"
+                : "Welcome to the One Block+ !";
     }
 
     private String paragraphOne() {
 
         return isRussian()
-                ? "Один Блок+ — самостоятельный игровой проект с собственным миром, атмосферой и приключением."
-                : "One Block+ is an independent game project with its own world, atmosphere, and adventure.";
+                ? "Один Блок+ - это самостоятельный игровой проект с собственным миром, атмосферой и приключением."
+                : "One Block+ - an independent game project with its own world, atmosphere, and adventure.";
     }
 
     private String paragraphTwo() {
 
         return isRussian()
-                ? "Исследуйте мир, открывайте новые фазы, осваивайте игровые механики и развивайте свой остров шаг за шагом."
-                : "Explore the world, unlock new phases, master gameplay mechanics, and grow your island one step at a time.";
+                ? "Исследуйте секртеты этого мира, открывайте новые уровни, осваивайте игровые механики и развивайте свой остров шаг за шагом."
+                : "Explore the secrets of this world, unlock new levels, master the game mechanics, and develop your island step by step.";
     }
 
     private String featuresHeading() {
 
         return isRussian()
-                ? "ЧТО ВАС ЖДЁТ"
-                : "WHAT AWAITS YOU";
+                ? "Что вас ждёт:"
+                : "What awaits you:";
     }
 
     private String[] features() {
@@ -536,32 +527,32 @@ public final class WelcomeScreen extends ApricityScreen {
 
             return new String[]{
                     "Приключения и исследование мира",
-                    "Сюжет и новые игровые фазы",
+                    "Сюжетная история",
                     "Интересные игровые механики",
-                    "Улучшенный игровой опыт и многое другое"
+                    "Классные эмоции от игры и много другое"
             };
         }
 
         return new String[]{
                 "Adventures and world exploration",
-                "A story and new gameplay phases",
+                "Plot‑driven story",
                 "Interesting gameplay mechanics",
-                "An improved experience and much more"
+                "Awesome emotions from the game and much more."
         };
     }
 
     private String authorHeading() {
 
         return isRussian()
-                ? "АВТОР ПРОЕКТА"
-                : "PROJECT CREATOR";
+                ? "АВТОР ПРОЕКТА:"
+                : "PROJECT CREATOR:";
     }
 
     private String progressHeading() {
 
         return isRussian()
-                ? "ВАШ ПРОГРЕСС"
-                : "YOUR PROGRESS";
+                ? "ВАШ ПРОГРЕСС:"
+                : "YOUR PROGRESS:";
     }
 
     private String progressDescription() {
