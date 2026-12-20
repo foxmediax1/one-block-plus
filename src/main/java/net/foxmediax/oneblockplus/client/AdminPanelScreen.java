@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.client;
 
 import com.sighs.apricityui.event.Event;
@@ -26,6 +27,10 @@ public final class AdminPanelScreen extends ApricityScreen {
     private String players = "";
 
     private String message = "Подключение к серверу...";
+
+    private boolean blockCounterVisible = true;
+
+    private boolean commandFeedbackEnabled = true;
 
     private boolean kickDialogOpen;
 
@@ -122,6 +127,12 @@ public final class AdminPanelScreen extends ApricityScreen {
         Element restartButton =
                 document.getElementById("action-restart");
 
+        Element blockCounterToggle =
+                document.getElementById("toggle-block-counter");
+
+        Element commandFeedbackToggle =
+                document.getElementById("toggle-command-feedback");
+
         Element kickCloseHeader =
                 document.getElementById("kick-close-header");
 
@@ -145,6 +156,8 @@ public final class AdminPanelScreen extends ApricityScreen {
                 || nextButton == null
                 || kickButton == null
                 || restartButton == null
+                || blockCounterToggle == null
+                || commandFeedbackToggle == null
                 || kickCloseHeader == null
                 || kickCloseFooter == null
                 || kickRefresh == null
@@ -194,6 +207,24 @@ public final class AdminPanelScreen extends ApricityScreen {
                 this::handleRestartOpen
         );
 
+        blockCounterToggle.addEventListener(
+                "click",
+                event -> sendAction(
+                        event,
+                        "toggle_blocks_hud",
+                        ""
+                )
+        );
+
+        commandFeedbackToggle.addEventListener(
+                "click",
+                event -> sendAction(
+                        event,
+                        "toggle_command_feedback",
+                        ""
+                )
+        );
+
         kickCloseHeader.addEventListener(
                 "click",
                 this::handleKickClose
@@ -240,6 +271,12 @@ public final class AdminPanelScreen extends ApricityScreen {
         players = payload.players();
 
         message = payload.message();
+
+        blockCounterVisible =
+                payload.blockCounterVisible();
+
+        commandFeedbackEnabled =
+                payload.commandFeedbackEnabled();
 
         updateDocument();
     }
@@ -481,6 +518,31 @@ public final class AdminPanelScreen extends ApricityScreen {
         }
 
         /*
+         * Переключатели настроек.
+         *
+         * Они доступны только администраторам
+         * в активном One Block+ мире.
+         */
+        boolean settingsAvailable =
+                authorized && mode != MODE_UNAVAILABLE;
+
+        updateToggle(
+                document,
+                "toggle-block-counter",
+                "block-counter-toggle-state",
+                blockCounterVisible,
+                settingsAvailable
+        );
+
+        updateToggle(
+                document,
+                "toggle-command-feedback",
+                "command-feedback-toggle-state",
+                commandFeedbackEnabled,
+                settingsAvailable
+        );
+
+        /*
          * Состояние окон.
          */
         Element kickDialog =
@@ -510,6 +572,46 @@ public final class AdminPanelScreen extends ApricityScreen {
         }
 
         updatePlayerList(document);
+    }
+
+    /**
+     * Обновляет внешний вид и доступность тумблера.
+     */
+    private void updateToggle(
+            Document document,
+            String buttonId,
+            String stateId,
+            boolean enabled,
+            boolean available
+    ) {
+
+        Element button =
+                document.getElementById(buttonId);
+
+        if (button != null) {
+
+            button.setAttribute(
+                    "class",
+                    enabled
+                            ? "setting-toggle on"
+                            : "setting-toggle off"
+            );
+
+            if (available) {
+
+                button.removeAttribute("disabled");
+
+            } else {
+
+                button.setAttribute("disabled", "");
+            }
+        }
+
+        setText(
+                document,
+                stateId,
+                enabled ? "ВКЛ" : "ВЫКЛ"
+        );
     }
 
     /**
