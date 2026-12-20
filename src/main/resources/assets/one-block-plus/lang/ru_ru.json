@@ -1,8 +1,4 @@
 {
-  "generator.one-block-plus.one_block_plus": "One Block+",
-  "one-block-plus.message.loaded": " запущен!",
-  "one-block-plus.message.open_settings": "Нажмите, чтобы перейти в настройки.",
-  "one-block-plus.message.open_settings_hover": "Открыть настройки.",
-  "one-block-plus.about.version": "Версия: %s (Minecraft %s)",
-  "one-block-plus.about.description": "Испытание на выживание с бесконечно восстанавливающимся блоком."
+  "key.category.one-block-plus.ui": "One Block+",
+  "key.one-block-plus.open_apricity_demo": "Открыть демонстрацию ApricityUI"
 }
