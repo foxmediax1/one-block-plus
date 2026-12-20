@@ -131,6 +131,8 @@ public final class OneBlockPlusClient implements ClientModInitializer {
          */
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
+            CinematicCameraController.tick(client);
+
             /*
              * F7 — тест маршрута кинематографической камеры.
              */
