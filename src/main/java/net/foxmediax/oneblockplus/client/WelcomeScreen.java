@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.client;
 
 import com.sighs.apricityui.event.Event;
@@ -534,18 +535,15 @@ public final class WelcomeScreen extends ApricityScreen {
     private String paragraphOne() {
 
         return isRussian()
-                ? "Один Блок+ — самостоятельный проект, вдохновлённый популярной картой «One Block in Minecraft» от IJAMinecraft."
-                : "One Block+ is an independent project inspired by the popular map "
-                + "“One Block in Minecraft” by IJAMinecraft.";
+                ? "Один Блок+ — самостоятельный игровой проект с собственным миром, атмосферой и приключением."
+                : "One Block+ is an independent game project with its own world, atmosphere, and adventure.";
     }
 
     private String paragraphTwo() {
 
         return isRussian()
-                ? "Проект развивается как отдельная реализация: со своими механиками, сюжетом и игровыми решениями. Это не официальная версия оригинальной карты и не представляет её первоначального автора."
-                : "It is developed as a separate experience with its own mechanics, story, "
-                + "and gameplay features. It is not an official release of the original map "
-                + "and is not affiliated with its creator.";
+                ? "Исследуйте мир, открывайте новые фазы, осваивайте игровые механики и развивайте свой остров шаг за шагом."
+                : "Explore the world, unlock new phases, master gameplay mechanics, and grow your island one step at a time.";
     }
 
     private String featuresHeading() {
