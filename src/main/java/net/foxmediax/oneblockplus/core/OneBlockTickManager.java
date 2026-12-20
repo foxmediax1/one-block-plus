@@ -1,6 +1,6 @@
-package net.foxmediax1.oneblockplus.core;
+package net.foxmediax.oneblockplus.core;
 
-import net.foxmediax1.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
