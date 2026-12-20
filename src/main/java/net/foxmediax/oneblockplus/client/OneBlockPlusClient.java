@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -10,8 +11,6 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import org.lwjgl.glfw.GLFW;
@@ -19,6 +18,7 @@ import org.lwjgl.glfw.GLFW;
 import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.core.CinematicCameraController;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
@@ -102,10 +102,20 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
+         * Демонстрация движения камеры — F7.
+         */
+        KeyMapping playCameraTest =
+                KeyMappingHelper.registerKeyMapping(
+                        new KeyMapping(
+                                "key.one-block-plus.play_camera_test",
+                                InputConstants.Type.KEYSYM,
+                                GLFW.GLFW_KEY_F7,
+                                uiCategory
+                        )
+                );
+
+        /*
          * Административная панель — Shift + F6.
-         *
-         * В KeyMapping назначается F6,
-         * а наличие Shift проверяется отдельно.
          */
         KeyMapping openAdminPanel =
                 KeyMappingHelper.registerKeyMapping(
@@ -121,6 +131,27 @@ public final class OneBlockPlusClient implements ClientModInitializer {
          * Обработка нажатий.
          */
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+
+            /*
+             * F7 — тест маршрута кинематографической камеры.
+             */
+            while (playCameraTest.consumeClick()) {
+
+                if (client.player == null
+                        || client.level == null
+                        || client.screen != null) {
+
+                    continue;
+                }
+
+                CinematicCameraController.playDemo(
+                        client
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic camera demonstration started."
+                );
+            }
 
             /*
              * Shift + F6 — открыть или закрыть админ-панель.
