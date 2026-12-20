@@ -9,7 +9,6 @@ import com.sighs.apricityui.screen.ApricityScreen;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
 import net.foxmediax.oneblockplus.network.WelcomeProgressPayload;
@@ -27,24 +26,21 @@ public final class WelcomeScreen extends ApricityScreen {
 
     private static final int MAX_STEP = 10;
 
-    private static final long APPEAR_DELAY_MS = 5000L;
     private static final long FINISH_DELAY_MS = 700L;
 
     private int progress;
 
     private String language;
 
-    private final long openedAt;
-
     private boolean ready = true;
+
     private boolean pending = false;
 
     private long completedAt = -1L;
 
     /*
-     * Документ и поколение DOM, к которым подключены обработчики.
-     * Это позволяет не регистрировать обработчики повторно
-     * при обычном изменении размера экрана.
+     * Документ и поколение DOM,
+     * к которым подключены обработчики.
      */
     private Document boundDocument;
 
@@ -66,32 +62,20 @@ public final class WelcomeScreen extends ApricityScreen {
                 ? "auto"
                 : language;
 
-        this.openedAt = System.currentTimeMillis();
-
-        /*
-         * Останавливаем одиночную игру,
-         * пока игрок знакомится с проектом.
-         */
         setPauseGame(true);
 
-        /*
-         * Фоновое оформление полностью принадлежит HTML.
-         */
         setShowDefaultBackground(false);
+
+        if (progress >= MAX_STEP) {
+            completedAt = System.currentTimeMillis();
+        }
     }
 
-    /**
-     * Запрещаем закрывать приветствие через Escape.
-     */
     @Override
     public boolean shouldCloseOnEsc() {
         return false;
     }
 
-    /**
-     * После создания HTML-документа
-     * подключаем Java-обработчики к его элементам.
-     */
     @Override
     protected void init() {
 
@@ -103,40 +87,33 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Контролируем появление интерфейса
-     * и закрытие после завершения 10 шагов.
+     * Проверяет обновление HTML-документа.
+     *
+     * После Hot Reload восстанавливает состояние
+     * интерфейса и повторно подключает события.
      */
     @Override
     public void tick() {
 
         super.tick();
 
-        long now = System.currentTimeMillis();
-
         /*
-         * Проверяем, не был ли HTML-документ
-         * обновлён средствами ApricityUI.
+         * Если ApricityUI создал новое поколение DOM,
+         * повторно подключаем события и обновляем HTML.
          */
-        bindDocumentEvents();
+        boolean documentRefreshed = bindDocumentEvents();
 
-        /*
-         * Первые пять секунд показываем подготовку.
-         * После этого плавно открываем основное окно.
-         */
-        if (!ready
-                && now - openedAt >= APPEAR_DELAY_MS) {
-
-            ready = true;
-
-            updateReadyState();
+        if (documentRefreshed) {
+            updateDocument();
         }
 
         /*
-         * После подтверждённого сервером шага 10/10
-         * закрываем экран и возвращаем управление.
+         * После подтверждения сервером шага 10/10
+         * закрываем приветственное окно.
          */
         if (completedAt >= 0L
-                && now - completedAt >= FINISH_DELAY_MS) {
+                && System.currentTimeMillis() - completedAt
+                >= FINISH_DELAY_MS) {
 
             Minecraft minecraft = Minecraft.getInstance();
 
@@ -147,23 +124,29 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Регистрирует обработчики только один раз
-     * для каждого поколения DOM.
+     * Подключает обработчики событий к текущему DOM.
+     *
+     * Возвращает true, если обнаружен и подключён
+     * новый документ или новое поколение DOM.
      */
-    private void bindDocumentEvents() {
+    private boolean bindDocumentEvents() {
 
         Document document = getLinkedDocument();
 
         if (document == null || !document.isActive()) {
-            return;
+            return false;
         }
 
         long generation = document.getRefreshGeneration();
 
+        /*
+         * Документ не изменился — повторное подключение
+         * обработчиков не требуется.
+         */
         if (boundDocument == document
                 && boundGeneration == generation) {
 
-            return;
+            return false;
         }
 
         Element continueButton =
@@ -173,16 +156,15 @@ public final class WelcomeScreen extends ApricityScreen {
                 document.getElementById("author-link");
 
         /*
-         * Если HTML не загрузился полностью,
-         * попробуем ещё раз при следующем tick.
+         * HTML может ещё загружаться.
+         * Попробуем подключить события на следующем tick.
          */
         if (continueButton == null || authorLink == null) {
-
-            return;
+            return false;
         }
 
         /*
-         * Основная кнопка приветствия.
+         * Основная кнопка.
          */
         continueButton.addEventListener(
                 "click",
@@ -199,10 +181,12 @@ public final class WelcomeScreen extends ApricityScreen {
 
         boundDocument = document;
         boundGeneration = generation;
+
+        return true;
     }
 
     /**
-     * Обрабатывает очередное нажатие.
+     * Обработка нажатия кнопки.
      */
     private void handleContinue(Event event) {
 
@@ -210,10 +194,6 @@ public final class WelcomeScreen extends ApricityScreen {
             return;
         }
 
-        /*
-         * Не допускаем повторных нажатий,
-         * пока сервер не подтвердил текущий шаг.
-         */
         int nextStep = progress + 1;
 
         progress = nextStep;
@@ -223,8 +203,7 @@ public final class WelcomeScreen extends ApricityScreen {
         updateDocument();
 
         /*
-         * Серверная проверка и сохранение остаются
-         * в существующем WelcomeManager.
+         * Сервер проверяет шаг и сохраняет прогресс.
          */
         ClientPlayNetworking.send(
                 new WelcomeProgressPayload(nextStep)
@@ -232,7 +211,7 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Открывает авторский канал проекта.
+     * Открытие YouTube-канала проекта.
      */
     private void handleAuthorLink(Event event) {
 
@@ -250,15 +229,12 @@ public final class WelcomeScreen extends ApricityScreen {
 
         } catch (RuntimeException exception) {
 
-            // Ошибка браузера не должна закрывать приветствие.
+            // Ошибка открытия браузера не закрывает экран.
         }
     }
 
     /**
-     * Получает ответ от сервера.
-     *
-     * Этот метод вызывается существующим
-     * обработчиком WelcomeScreenPayload.
+     * Обновление прогресса после ответа сервера.
      */
     public void updateProgress(
             int newProgress,
@@ -291,7 +267,7 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     /**
-     * Обновляет содержимое HTML-документа.
+     * Обновляет содержимое HTML.
      */
     private void updateDocument() {
 
@@ -343,7 +319,7 @@ public final class WelcomeScreen extends ApricityScreen {
         setText(document, "footer-note", footerNote());
 
         /*
-         * Обновляем кнопку и её состояние.
+         * Обновляем кнопку.
          */
         Element button =
                 document.getElementById("continue-button");
@@ -368,32 +344,36 @@ public final class WelcomeScreen extends ApricityScreen {
         }
 
         /*
-         * Обновляем заполнение полосы прогресса.
+         * Обновляем полосу прогресса.
          */
         Element progressBar =
                 document.getElementById("progress-bar");
 
         if (progressBar != null) {
 
-            int percentage = progress * 10;
-
             progressBar.setAttribute(
                     "style",
-                    "width: " + percentage + "%;"
+                    "width: " + (progress * 10) + "%;"
             );
         }
 
+        /*
+         * Восстанавливаем класс ready даже после Hot Reload.
+         */
         updateReadyState();
     }
 
     /**
-     * Обновляет состояние появления страницы.
+     * Восстанавливает правильное состояние страницы.
      */
     private void updateReadyState() {
 
         Document document = getLinkedDocument();
 
-        if (document == null || document.body == null) {
+        if (document == null
+                || !document.isActive()
+                || document.body == null) {
+
             return;
         }
 
@@ -434,21 +414,18 @@ public final class WelcomeScreen extends ApricityScreen {
     private String buttonText() {
 
         if (pending) {
-
             return isRussian()
                     ? "СОХРАНЕНИЕ..."
                     : "SAVING...";
         }
 
         if (progress >= MAX_STEP) {
-
             return isRussian()
                     ? "ЗАВЕРШЕНО · 10/10"
                     : "COMPLETED · 10/10";
         }
 
         if (progress > 0) {
-
             return isRussian()
                     ? "ПРОДОЛЖИТЬ · " + progress + "/10"
                     : "CONTINUE · " + progress + "/10";
@@ -630,12 +607,11 @@ public final class WelcomeScreen extends ApricityScreen {
     }
 
     private boolean isRussian() {
-
         return "ru".equals(resolvedLanguage());
     }
 
     /**
-     * Разрешаем auto через язык Minecraft.
+     * Определяет фактический язык Minecraft.
      */
     private String resolvedLanguage() {
 
