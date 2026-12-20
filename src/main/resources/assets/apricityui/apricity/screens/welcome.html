@@ -30,7 +30,6 @@
             height: 100%;
             min-width: 0;
             min-height: 0;
-
             margin: 0;
             padding: 0;
 
@@ -212,9 +211,11 @@
 
             display: flex;
             align-items: center;
-            justify-content: flex-start;
+            justify-content: space-between;
 
             flex-shrink: 0;
+
+            gap: 15px;
 
             padding-bottom: 21px;
 
@@ -225,6 +226,8 @@
             display: flex;
             align-items: center;
             gap: 15px;
+
+            min-width: 0;
         }
 
         .brand-icon {
@@ -258,7 +261,6 @@
             max-height: 100%;
 
             object-fit: contain;
-            image-rendering: pixelated;
         }
 
         .brand-title {
@@ -275,6 +277,231 @@
             font-size: 10px;
             font-weight: 800;
             letter-spacing: 2px;
+        }
+
+        /* =====================================
+           КНОПКА ВЫБОРА ЯЗЫКА
+           ===================================== */
+
+        .language-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            flex-shrink: 0;
+
+            min-width: 150px;
+            min-height: 42px;
+
+            padding: 9px 13px;
+
+            border: 2px solid #879c52;
+            border-radius: 0;
+
+            color: #e9edda;
+
+            background: linear-gradient(
+                    180deg,
+                    #526b32,
+                    #354b27
+            );
+
+            box-shadow:
+                    inset 0 2px 0 rgba(255, 255, 255, 0.12),
+                    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+                    2px 2px 0 rgba(0, 0, 0, 0.3);
+
+            font-family: sans-serif;
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 1.2px;
+
+            cursor: pointer;
+
+            transition:
+                    filter 150ms ease,
+                    transform 150ms ease;
+        }
+
+        .language-button:hover {
+            filter: brightness(1.16);
+            transform: translateY(-1px);
+        }
+
+        .language-button:active {
+            transform: translateY(1px);
+        }
+
+        /* =====================================
+           ВЫПАДАЮЩЕЕ МЕНЮ ЯЗЫКОВ
+           ===================================== */
+
+        .language-menu {
+            position: absolute;
+            z-index: 30;
+
+            top: 86px;
+            right: 20px;
+
+            display: none;
+            flex-direction: column;
+
+            width: 460px;
+            max-width: calc(100% - 40px);
+
+            padding: 14px;
+
+            overflow: hidden;
+
+            border: 2px solid #879c52;
+            border-radius: 0;
+
+            background: #172417;
+
+            box-shadow:
+                    0 0 0 2px rgba(0, 0, 0, 0.45),
+                    0 12px 35px rgba(0, 0, 0, 0.65),
+                    inset 0 0 0 3px rgba(0, 0, 0, 0.16);
+        }
+
+        .language-menu.open {
+            display: flex;
+        }
+
+        .language-menu-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 12px;
+
+            padding-bottom: 11px;
+            margin-bottom: 11px;
+
+            border-bottom: 2px solid #3c4d2d;
+        }
+
+        .language-menu-title {
+            color: #dce5bd;
+
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 1.8px;
+        }
+
+        .language-close {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            flex-shrink: 0;
+
+            width: 27px;
+            height: 27px;
+
+            padding: 0;
+
+            border: 1px solid #718747;
+            border-radius: 0;
+
+            color: #dce5bd;
+            background: #2b3c23;
+
+            font-size: 17px;
+            font-weight: 900;
+
+            cursor: pointer;
+        }
+
+        .language-close:hover {
+            color: #ffffff;
+            background: #435b30;
+        }
+
+        .language-options {
+            display: grid;
+
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+
+            gap: 6px;
+
+            width: 100%;
+        }
+
+        .language-option {
+            position: relative;
+
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+
+            min-width: 0;
+            min-height: 32px;
+
+            padding: 6px 8px;
+
+            overflow: hidden;
+
+            border: 1px solid #465637;
+            border-radius: 0;
+
+            color: #cbd4b6;
+            background: #202e1c;
+
+            font-family: sans-serif;
+            font-size: 9px;
+            font-weight: 700;
+
+            white-space: nowrap;
+            text-overflow: ellipsis;
+
+            cursor: pointer;
+
+            transition:
+                    background 140ms ease,
+                    border-color 140ms ease,
+                    color 140ms ease;
+        }
+
+        .language-option:hover {
+            border-color: #99ad61;
+            color: #f0f3db;
+            background: #34462a;
+        }
+
+        .language-option.selected {
+            border: 1px solid #a9bd6c;
+
+            color: #f0f4dc;
+
+            background: #435d2d;
+
+            box-shadow:
+                    inset 0 0 0 1px rgba(205, 225, 146, 0.12);
+        }
+
+        .language-option.selected::after {
+            content: "✓";
+
+            margin-left: auto;
+            padding-left: 4px;
+
+            color: #d9e8a4;
+
+            font-size: 11px;
+            font-weight: 900;
+        }
+
+        .language-menu-note {
+            margin-top: 12px;
+            padding-top: 10px;
+
+            border-top: 1px solid #35452a;
+
+            color: #92a17b;
+
+            font-size: 9px;
+            line-height: 1.5;
         }
 
         /* =====================================
@@ -655,70 +882,6 @@
             pointer-events: none;
         }
 
-        .loading-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-
-            gap: 13px;
-
-            min-width: 263px;
-
-            padding: 25px 30px;
-
-            border: 2px solid #718747;
-            border-radius: 0;
-
-            background: #111a11;
-
-            box-shadow:
-                    0 0 0 2px rgba(0, 0, 0, 0.5),
-                    0 8px 30px rgba(0, 0, 0, 0.45);
-        }
-
-        .loading-icon {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            width: 45px;
-            height: 45px;
-
-            border: 2px solid #899e56;
-            border-radius: 0;
-
-            color: #e6eccb;
-            background: #344a25;
-
-            font-size: 25px;
-
-            animation: loading-pulse 2s ease-in-out infinite;
-        }
-
-        .loading-spinner {
-            width: 25px;
-            height: 25px;
-
-            border: 3px solid #354329;
-            border-top-color: #b3c77c;
-            border-radius: 50%;
-
-            animation: spinner 800ms linear infinite;
-        }
-
-        .loading-title {
-            color: #dbe6b9;
-
-            font-size: 10px;
-            font-weight: 900;
-            letter-spacing: 2px;
-        }
-
-        .loading-subtitle {
-            color: #a3ad88;
-            font-size: 11px;
-        }
-
         /* =====================================
            АНИМАЦИИ
            ===================================== */
@@ -772,11 +935,12 @@
             .brand-icon {
                 width: 42px;
                 height: 42px;
-                font-size: 21px;
             }
 
-            .brand-title {
-                font-size: 18px;
+            .language-button {
+                min-height: 38px;
+                min-width: 135px;
+                font-size: 9px;
             }
 
             .content {
@@ -848,6 +1012,10 @@
             .footer {
                 margin-top: 6px;
             }
+
+            .language-menu {
+                top: 72px;
+            }
         }
 
         /* =====================================
@@ -871,7 +1039,6 @@
             .brand-icon {
                 width: 34px;
                 height: 34px;
-                font-size: 18px;
             }
 
             .brand-title {
@@ -880,6 +1047,13 @@
 
             .brand-subtitle {
                 margin-top: 3px;
+                font-size: 8px;
+            }
+
+            .language-button {
+                min-width: 115px;
+                min-height: 32px;
+                padding: 6px 8px;
                 font-size: 8px;
             }
 
@@ -957,6 +1131,24 @@
                 margin-top: 5px;
                 font-size: 8px;
             }
+
+            .language-menu {
+                top: 58px;
+                right: 12px;
+                width: 420px;
+                padding: 9px;
+            }
+
+            .language-option {
+                min-height: 26px;
+                padding: 4px 6px;
+                font-size: 8px;
+            }
+
+            .language-menu-header {
+                margin-bottom: 7px;
+                padding-bottom: 7px;
+            }
         }
 
         /* =====================================
@@ -975,6 +1167,25 @@
 
             .heading {
                 font-size: 25px;
+            }
+
+            .brand {
+                gap: 9px;
+            }
+
+            .brand-title {
+                font-size: 15px;
+            }
+
+            .brand-subtitle {
+                font-size: 8px;
+            }
+
+            .language-button {
+                min-width: 105px;
+                padding: 7px 8px;
+                font-size: 8px;
+                letter-spacing: 0.6px;
             }
 
             .feature-list {
@@ -998,6 +1209,25 @@
 
             .action-button {
                 min-height: 43px;
+            }
+
+            .language-menu {
+                top: 74px;
+                right: 12px;
+
+                width: calc(100% - 24px);
+                max-width: none;
+
+                padding: 10px;
+            }
+
+            .language-options {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+
+            .language-option {
+                min-height: 29px;
+                font-size: 9px;
             }
         }
 
@@ -1063,6 +1293,15 @@
             .action-button {
                 min-height: 35px;
             }
+
+            .language-menu {
+                top: 58px;
+            }
+
+            .language-option {
+                min-height: 25px;
+                font-size: 8px;
+            }
         }
     </style>
 </head>
@@ -1089,7 +1328,7 @@
                 <div class="brand-icon">
                     <img
                             class="brand-logo"
-                            src="../images/logo_tex.png"
+                            src="/images/logo_tex.png"
                             alt="One Block+"
                     >
                 </div>
@@ -1106,7 +1345,142 @@
 
             </div>
 
+            <!-- Кнопка выбора языка -->
+
+            <button
+                    type="button"
+                    class="language-button"
+                    id="language-button"
+            >
+                LANGUAGE · AUTO ▼
+            </button>
+
         </header>
+
+        <!-- Выпадающее меню локализации -->
+
+        <div class="language-menu" id="language-menu">
+
+            <div class="language-menu-header">
+
+                <div
+                        class="language-menu-title"
+                        id="language-menu-title"
+                >
+                    SELECT LANGUAGE
+                </div>
+
+                <button
+                        type="button"
+                        class="language-close"
+                        id="language-close"
+                        aria-label="Close language menu"
+                >
+                    ×
+                </button>
+
+            </div>
+
+            <div class="language-options">
+
+                <button type="button" class="language-option" id="language-auto">
+                    Automatic
+                </button>
+
+                <button type="button" class="language-option" id="language-cs">
+                    Čeština
+                </button>
+
+                <button type="button" class="language-option" id="language-da">
+                    Dansk
+                </button>
+
+                <button type="button" class="language-option" id="language-de">
+                    Deutsch
+                </button>
+
+                <button type="button" class="language-option" id="language-en">
+                    English
+                </button>
+
+                <button type="button" class="language-option" id="language-es">
+                    Español
+                </button>
+
+                <button type="button" class="language-option" id="language-fa">
+                    فارسی
+                </button>
+
+                <button type="button" class="language-option" id="language-fr">
+                    Français
+                </button>
+
+                <button type="button" class="language-option" id="language-he">
+                    עברית
+                </button>
+
+                <button type="button" class="language-option" id="language-hu">
+                    Magyar
+                </button>
+
+                <button type="button" class="language-option" id="language-it">
+                    Italiano
+                </button>
+
+                <button type="button" class="language-option" id="language-ja">
+                    日本語
+                </button>
+
+                <button type="button" class="language-option" id="language-ko">
+                    한국어
+                </button>
+
+                <button type="button" class="language-option" id="language-nl">
+                    Nederlands
+                </button>
+
+                <button type="button" class="language-option" id="language-pl">
+                    Polski
+                </button>
+
+                <button type="button" class="language-option" id="language-pt">
+                    Português (Brasil)
+                </button>
+
+                <button type="button" class="language-option" id="language-ru">
+                    Русский
+                </button>
+
+                <button type="button" class="language-option" id="language-sk">
+                    Slovenčina
+                </button>
+
+                <button type="button" class="language-option" id="language-tr">
+                    Türkçe
+                </button>
+
+                <button type="button" class="language-option" id="language-uk">
+                    Українська
+                </button>
+
+                <button type="button" class="language-option" id="language-zhs">
+                    简体中文
+                </button>
+
+                <button type="button" class="language-option" id="language-zht">
+                    繁體中文
+                </button>
+
+            </div>
+
+            <div
+                    class="language-menu-note"
+                    id="language-menu-note"
+            >
+                Changes apply to the One Block+ world.
+            </div>
+
+        </div>
 
         <!-- Основная информация -->
 
@@ -1137,7 +1511,7 @@
                     <div class="feature-list">
 
                         <div class="feature">
-                            <div class="feature-mark">01 //</div>
+                            <div class="feature-mark">01</div>
 
                             <div class="feature-text" id="feature-1">
                                 Adventures and world exploration
@@ -1145,7 +1519,7 @@
                         </div>
 
                         <div class="feature">
-                            <div class="feature-mark">02 //</div>
+                            <div class="feature-mark">02</div>
 
                             <div class="feature-text" id="feature-2">
                                 A story and new gameplay phases
@@ -1153,7 +1527,7 @@
                         </div>
 
                         <div class="feature">
-                            <div class="feature-mark">03 //</div>
+                            <div class="feature-mark">03</div>
 
                             <div class="feature-text" id="feature-3">
                                 Interesting gameplay mechanics
@@ -1161,7 +1535,7 @@
                         </div>
 
                         <div class="feature">
-                            <div class="feature-mark">04 //</div>
+                            <div class="feature-mark">04</div>
 
                             <div class="feature-text" id="feature-4">
                                 An improved experience and much more
@@ -1187,7 +1561,7 @@
                                 id="author-link"
                                 href="#"
                         >
-                            FoxMediaX — YouTube
+                            FoxMediaX
                         </a>
 
                     </div>
@@ -1260,23 +1634,6 @@
     <!-- Окно подготовки отключено -->
 
     <div class="loading-layer">
-
-        <div class="loading-box">
-
-            <div class="loading-icon">+</div>
-
-            <div class="loading-spinner"></div>
-
-            <div class="loading-title" id="loading-title">
-                PREPARING
-            </div>
-
-            <div class="loading-subtitle" id="loading-subtitle">
-                Preparing your adventure...
-            </div>
-
-        </div>
-
     </div>
 
 </div>
