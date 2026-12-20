@@ -318,18 +318,15 @@
 
             cursor: pointer;
 
-            transition:
-                    filter 150ms ease,
-                    transform 150ms ease;
+            transition: filter 150ms ease;
         }
 
         .language-button:hover {
             filter: brightness(1.16);
-            transform: translateY(-1px);
         }
 
         .language-button:active {
-            transform: translateY(1px);
+            filter: brightness(0.92);
         }
 
         /* =====================================
@@ -762,18 +759,23 @@
         .progress-bar {
             position: absolute;
 
-            top: 0;
-            left: 0;
-            bottom: 0;
+            top: 1px;
+            left: 1px;
+            right: 1px;
+            bottom: 1px;
 
             display: block;
 
             box-sizing: border-box;
 
-            width: 0%;
+            width: auto;
+            height: auto;
 
             margin: 0;
             padding: 0;
+
+            transform-origin: left center;
+            transform: scaleX(0);
 
             background: linear-gradient(
                     90deg,
@@ -784,7 +786,7 @@
             box-shadow:
                     inset 0 1px 0 rgba(255, 255, 255, 0.15);
 
-            transition: width 300ms ease;
+            transition: transform 300ms ease;
         }
 
         .progress-description {
