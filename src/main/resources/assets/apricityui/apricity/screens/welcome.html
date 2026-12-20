@@ -1322,6 +1322,43 @@
                 font-size: 8px;
             }
         }
+
+        /* =====================================
+   СТАБИЛИЗАЦИЯ ИНТЕРАКТИВНЫХ ЭЛЕМЕНТОВ
+   ===================================== */
+
+        /* Кнопка выбора языка */
+        .language-button {
+            transition: none !important;
+            transform: none !important;
+            filter: none !important;
+        }
+
+        .language-button:hover,
+        .language-button:active {
+            transition: none !important;
+            transform: none !important;
+            filter: none !important;
+        }
+
+        /* Кнопка продолжения */
+        .action-button {
+            transition: none !important;
+            transform: none !important;
+        }
+
+        .action-button:hover:not(:disabled),
+        .action-button:active:not(:disabled) {
+            transition: none !important;
+            transform: none !important;
+        }
+
+        /* Полоса прогресса */
+        .progress-bar {
+            transition: none !important;
+            animation: none !important;
+        }
+
     </style>
 </head>
 
