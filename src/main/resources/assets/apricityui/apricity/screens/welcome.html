@@ -78,7 +78,7 @@
             z-index: 0;
             inset: 0;
 
-            background: rgba(0, 0, 0, 0.52);
+            background: rgba(0, 0, 0, 0.87);
 
             pointer-events: none;
         }
@@ -108,7 +108,7 @@
 
             overflow: hidden !important;
 
-            background: #111a11;
+            background: #263d20;
 
             border: 2px solid #687c40;
             border-radius: 0;
@@ -668,27 +668,9 @@
            ЭКРАН ПОДГОТОВКИ
            ===================================== */
 
+        /* Полностью отключаем начальный экран загрузки */
         .loading-layer {
-            position: absolute;
-            z-index: 10;
-
-            inset: 0;
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            overflow: hidden;
-
-            background: transparent;
-
-            opacity: 1;
-            visibility: visible;
-            pointer-events: auto;
-
-            transition:
-                    opacity 350ms ease,
-                    visibility 0s linear 350ms;
+            display: none !important;
         }
 
         .welcome-body.ready .loading-layer {
