@@ -1,6 +1,6 @@
-package net.foxmediax1.oneblockplus.network;
+package net.foxmediax.oneblockplus.network;
 
-import net.foxmediax1.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
