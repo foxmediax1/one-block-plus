@@ -127,7 +127,17 @@ public final class OneBlockPlusClient implements ClientModInitializer {
              */
             while (openAdminPanel.consumeClick()) {
 
-                if (!Screen.hasShiftDown()) {
+                boolean shiftDown =
+                        InputConstants.isKeyDown(
+                                client.getWindow(),
+                                GLFW.GLFW_KEY_LEFT_SHIFT
+                        )
+                                || InputConstants.isKeyDown(
+                                client.getWindow(),
+                                GLFW.GLFW_KEY_RIGHT_SHIFT
+                        );
+
+                if (!shiftDown) {
                     continue;
                 }
 
