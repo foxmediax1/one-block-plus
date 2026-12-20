@@ -1,4 +1,4 @@
-package net.foxmediax1.oneblockplus.client;
+package net.foxmediax.oneblockplus.client;
 
 import com.sighs.apricityui.event.Event;
 import com.sighs.apricityui.init.Document;
@@ -9,8 +9,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.Minecraft;
 
-import net.foxmediax1.oneblockplus.network.AdminPanelActionPayload;
-import net.foxmediax1.oneblockplus.network.AdminPanelStatePayload;
+import net.foxmediax.oneblockplus.network.AdminPanelActionPayload;
+import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
 public final class AdminPanelScreen extends ApricityScreen {
 
