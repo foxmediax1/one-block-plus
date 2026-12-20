@@ -10,7 +10,8 @@
 		"CreateWorldScreenMixin",
 		"WorldCreationUiStateMixin",
 		"CinematicCameraMixin",
-		"CameraAccessor"
+		"CameraAccessor",
+		"CinematicPlayerRenderMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
