@@ -14,6 +14,18 @@ import java.nio.file.StandardCopyOption;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
+
 public final class OneBlockWorldInstaller {
 
     private static final String ARCHIVE_RESOURCE =
@@ -21,6 +33,28 @@ public final class OneBlockWorldInstaller {
 
     private static final String ARCHIVE_ROOT =
             "OneBlock by IJAMinecraft (26.1)/";
+
+    private static final List<String> RESET_PATHS = List.of(
+            "region",
+            "entities",
+            "poi",
+            "DIM-1",
+            "DIM1",
+            "dimensions",
+            "data",
+            "playerdata",
+            "advancements",
+            "stats"
+    );
+
+    private static final Set<String> PLAYER_DATA_PATHS = Set.of(
+            "playerdata",
+            "advancements",
+            "stats"
+    );
+
+    private static final Map<MinecraftServer, Path> PENDING_FULL_RESTARTS =
+            new ConcurrentHashMap<>();
 
     private static final String[] REQUIRED_RESOURCES = {
             "/data/ija-one-block/function/main.mcfunction",
@@ -30,6 +64,419 @@ public final class OneBlockWorldInstaller {
             "/data/minecraft/tags/function/load.json",
             "/data/minecraft/tags/function/tick.json"
     };
+
+    /**
+     * Регистрирует обработчик завершения сервера.
+     *
+     * Восстановление файлов выполняется только после закрытия мира,
+     * когда Minecraft уже выгрузил все чанки.
+     */
+    public static void registerFullResetLifecycle() {
+
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+
+            Path worldDirectory =
+                    PENDING_FULL_RESTARTS.remove(server);
+
+            if (worldDirectory == null) {
+                return;
+            }
+
+            try {
+
+                restoreExistingWorld(worldDirectory);
+
+                OneBlockPlus.LOGGER.info(
+                        "Full One Block+ world reset completed: {}",
+                        worldDirectory
+                );
+
+            } catch (IOException exception) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Failed to restore One Block+ world: {}",
+                        worldDirectory,
+                        exception
+                );
+            }
+        });
+    }
+
+    /**
+     * Запрашивает полный рестарт одиночного мира.
+     *
+     * Возвращает false, если полный рестарт выполнить нельзя.
+     */
+    public static boolean requestFullRestart(
+            MinecraftServer server
+    ) {
+
+        if (server == null
+                || server.isDedicatedServer()
+                || !server.isSingleplayer()) {
+
+            return false;
+        }
+
+        Path worldDirectory = server.getWorldPath(
+                LevelResource.ROOT
+        ).toAbsolutePath().normalize();
+
+        if (!Files.isRegularFile(
+                worldDirectory.resolve("level.dat")
+        )) {
+
+            return false;
+        }
+
+        try {
+
+            /*
+             * Сначала сохраняем весь мир.
+             */
+            server.saveEverything(
+                    true,
+                    true,
+                    true
+            );
+
+            /*
+             * Запоминаем путь до закрытия сервера.
+             */
+            PENDING_FULL_RESTARTS.put(
+                    server,
+                    worldDirectory
+            );
+
+            /*
+             * Закрываем интегрированный сервер.
+             * После закрытия сработает SERVER_STOPPED.
+             */
+            server.halt(false);
+
+            return true;
+
+        } catch (RuntimeException exception) {
+
+            PENDING_FULL_RESTARTS.remove(server);
+
+            OneBlockPlus.LOGGER.error(
+                    "Could not start full One Block+ restart.",
+                    exception
+            );
+
+            return false;
+        }
+    }
+
+    /**
+     * Восстанавливает исходное содержимое мира из встроенного архива.
+     *
+     * level.dat и datapacks сохраняются.
+     * Чанки, scoreboard и данные прогресса заменяются исходными.
+     */
+    private static void restoreExistingWorld(
+            Path worldDirectory
+    ) throws IOException {
+
+        Path safeRoot = worldDirectory
+                .toAbsolutePath()
+                .normalize();
+
+        if (!Files.isRegularFile(
+                safeRoot.resolve("level.dat")
+        )) {
+
+            throw new IOException(
+                    "The target world does not contain level.dat."
+            );
+        }
+
+        Path parent = safeRoot.getParent();
+
+        if (parent == null) {
+            throw new IOException(
+                    "Invalid world directory."
+            );
+        }
+
+        validateBundledResources();
+
+        /*
+         * Подготавливаем исходный мир отдельно.
+         * Текущие файлы ещё не затрагиваются.
+         */
+        Path temporaryDirectory = Files.createTempDirectory(
+                parent,
+                "oneblockplus-full-reset-"
+        );
+
+        Path templateDirectory =
+                temporaryDirectory.resolve("template");
+
+        Path backupDirectory =
+                temporaryDirectory.resolve("backup");
+
+        Files.createDirectories(templateDirectory);
+        Files.createDirectories(backupDirectory);
+
+        boolean keepTemporaryDirectory = false;
+
+        try {
+
+            /*
+             * Распаковываем исходную карту во временную папку.
+             */
+            try (InputStream archive =
+                         OneBlockWorldInstaller.class
+                                 .getResourceAsStream(ARCHIVE_RESOURCE)) {
+
+                if (archive == null) {
+
+                    throw new IOException(
+                            "Missing original OneBlock archive: "
+                                    + ARCHIVE_RESOURCE
+                    );
+                }
+
+                extractWorldArchive(
+                        archive,
+                        templateDirectory
+                );
+            }
+
+            /*
+             * Проверяем, что архив действительно содержит
+             * исходные регионы мира.
+             */
+            Path templateRegion =
+                    templateDirectory.resolve("region");
+
+            if (!Files.isDirectory(templateRegion)) {
+
+                throw new IOException(
+                        "The original world archive does not contain region data."
+                );
+            }
+
+            boolean hasRegionFile;
+
+            try (Stream<Path> files = Files.list(templateRegion)) {
+
+                hasRegionFile = files.anyMatch(path ->
+                        path.getFileName()
+                                .toString()
+                                .endsWith(".mca")
+                );
+            }
+
+            if (!hasRegionFile) {
+
+                throw new IOException(
+                        "No original region files were found in the archive."
+                );
+            }
+
+            List<String> backedUpPaths = new ArrayList<>();
+            List<String> installedPaths = new ArrayList<>();
+
+            /*
+             * Заменяем данные мира.
+             *
+             * Сначала перемещаем текущие данные в резервную папку.
+             * Затем устанавливаем исходные данные из архива.
+             */
+            try {
+
+                for (String relativePath : RESET_PATHS) {
+
+                    Path currentPath =
+                            safeRoot.resolve(relativePath);
+
+                    if (!Files.exists(currentPath)) {
+                        continue;
+                    }
+
+                    Files.move(
+                            currentPath,
+                            backupDirectory.resolve(relativePath),
+                            StandardCopyOption.REPLACE_EXISTING
+                    );
+
+                    backedUpPaths.add(relativePath);
+                }
+
+                for (String relativePath : RESET_PATHS) {
+
+                    /*
+                     * Данные игроков не восстанавливаем из архива.
+                     * Их папки должны остаться пустыми/отсутствовать.
+                     */
+                    if (PLAYER_DATA_PATHS.contains(relativePath)) {
+                        continue;
+                    }
+
+                    Path sourcePath =
+                            templateDirectory.resolve(relativePath);
+
+                    if (!Files.exists(sourcePath)) {
+                        continue;
+                    }
+
+                    Files.move(
+                            sourcePath,
+                            safeRoot.resolve(relativePath),
+                            StandardCopyOption.REPLACE_EXISTING
+                    );
+
+                    installedPaths.add(relativePath);
+                }
+
+            } catch (IOException commitException) {
+
+                /*
+                 * Если восстановление не удалось,
+                 * возвращаем прежние файлы мира.
+                 */
+                IOException rollbackException =
+                        rollbackWorldRestore(
+                                safeRoot,
+                                backupDirectory,
+                                backedUpPaths,
+                                installedPaths
+                        );
+
+                if (rollbackException != null) {
+
+                    keepTemporaryDirectory = true;
+
+                    commitException.addSuppressed(
+                            rollbackException
+                    );
+
+                    OneBlockPlus.LOGGER.error(
+                            "World reset rollback failed. Backup retained at: {}",
+                            temporaryDirectory,
+                            rollbackException
+                    );
+                }
+
+                throw commitException;
+            }
+
+        } finally {
+
+            /*
+             * После успешного восстановления резервная копия больше
+             * не нужна. При неудачном rollback сохраняем её на диске.
+             */
+            if (!keepTemporaryDirectory) {
+
+                try {
+
+                    deleteRecursively(
+                            temporaryDirectory
+                    );
+
+                } catch (IOException cleanupException) {
+
+                    OneBlockPlus.LOGGER.warn(
+                            "Could not remove temporary reset directory: {}",
+                            temporaryDirectory,
+                            cleanupException
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * Откатывает частично выполненное восстановление мира.
+     */
+    private static IOException rollbackWorldRestore(
+            Path worldRoot,
+            Path backupRoot,
+            List<String> backedUpPaths,
+            List<String> installedPaths
+    ) {
+
+        IOException firstFailure = null;
+
+        /*
+         * Удаляем уже установленные исходные папки.
+         */
+        for (String relativePath : installedPaths) {
+
+            try {
+
+                deleteRecursively(
+                        worldRoot.resolve(relativePath)
+                );
+
+            } catch (IOException exception) {
+
+                if (firstFailure == null) {
+                    firstFailure = exception;
+                } else {
+                    firstFailure.addSuppressed(exception);
+                }
+            }
+        }
+
+        /*
+         * Возвращаем прежние данные.
+         */
+        for (String relativePath : backedUpPaths) {
+
+            Path backupPath =
+                    backupRoot.resolve(relativePath);
+
+            if (!Files.exists(backupPath)) {
+                continue;
+            }
+
+            try {
+
+                Files.move(
+                        backupPath,
+                        worldRoot.resolve(relativePath),
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+
+            } catch (IOException exception) {
+
+                if (firstFailure == null) {
+                    firstFailure = exception;
+                } else {
+                    firstFailure.addSuppressed(exception);
+                }
+            }
+        }
+
+        return firstFailure;
+    }
+
+    /**
+     * Удаляет файл или папку вместе со всем содержимым.
+     */
+    private static void deleteRecursively(
+            Path path
+    ) throws IOException {
+
+        if (!Files.exists(path)) {
+            return;
+        }
+
+        try (Stream<Path> paths = Files.walk(path)) {
+
+            for (Path current : paths
+                    .sorted(Comparator.reverseOrder())
+                    .toList()) {
+
+                Files.deleteIfExists(current);
+            }
+        }
+    }
 
     private OneBlockWorldInstaller() {
     }
