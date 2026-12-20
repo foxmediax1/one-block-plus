@@ -20,6 +20,7 @@ import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
 import java.util.Comparator;
 import java.util.List;
+import net.foxmediax.oneblockplus.world.OneBlockWorldInstaller;
 
 public final class AdminPanelManager {
 
@@ -63,6 +64,13 @@ public final class AdminPanelManager {
      * Регистрирует сетевые пакеты панели.
      */
     public static void register() {
+
+        OneBlockWorldInstaller.registerFullResetLifecycle();
+
+        PayloadTypeRegistry.serverboundPlay().register(
+                AdminPanelActionPayload.TYPE,
+                AdminPanelActionPayload.STREAM_CODEC
+        );
 
         PayloadTypeRegistry.serverboundPlay().register(
                 AdminPanelActionPayload.TYPE,
@@ -258,8 +266,7 @@ public final class AdminPanelManager {
 
                 case "restart" -> restartMode(
                         player,
-                        source,
-                        state
+                        server
                 );
 
                 default -> sendState(
@@ -502,33 +509,42 @@ public final class AdminPanelManager {
     }
 
     /**
-     * Перезапуск режима с первой фазы.
-     *
-     * Постройки и персональная статистика не сбрасываются.
+     * Выполняет полный перезапуск карты.
      */
     private static void restartMode(
             ServerPlayer player,
-            CommandSourceStack source,
-            OneBlockState state
+            MinecraftServer server
     ) {
 
-        setPhaseCounter(
-                source,
-                state,
-                0
-        );
+        if (server.isDedicatedServer()
+                || !server.isSingleplayer()) {
 
-        setMode(
-                source,
-                state,
-                OneBlockState.MODE_RUNNING
-        );
+            sendState(
+                    player,
+                    true,
+                    "Полный рестарт карты доступен только в одиночном мире."
+            );
+
+            return;
+        }
 
         sendState(
                 player,
                 true,
-                "Режим перезапущен с фазы 00. Постройки и статистика сохранены."
+                "Подготовка полного рестарта. Мир будет закрыт. После возвращения в меню открой его снова."
         );
+
+        boolean scheduled =
+                OneBlockWorldInstaller.requestFullRestart(server);
+
+        if (!scheduled) {
+
+            sendState(
+                    player,
+                    true,
+                    "Не удалось запустить полный рестарт. Мир не был изменён."
+            );
+        }
     }
 
     /**
