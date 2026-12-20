@@ -9,7 +9,8 @@
 	"client": [
 		"CreateWorldScreenMixin",
 		"WorldCreationUiStateMixin",
-		"CinematicCameraMixin"
+		"CinematicCameraMixin",
+		"CameraAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 1
