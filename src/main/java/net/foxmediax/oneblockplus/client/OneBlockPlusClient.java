@@ -18,7 +18,6 @@ import org.lwjgl.glfw.GLFW;
 import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
-import net.foxmediax.oneblockplus.core.CinematicCameraController;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
