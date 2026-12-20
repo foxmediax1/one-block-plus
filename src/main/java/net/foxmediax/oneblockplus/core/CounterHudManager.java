@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import net.minecraft.ChatFormatting;
@@ -14,14 +15,31 @@ public final class CounterHudManager
         implements OneBlockTickManager.TickHandler {
 
     private static final String BLOCK_TAG = "ija-a4-block";
-    private static final String COUNTER_OBJECTIVE = "ija-a4-counter";
+
+    private static final String COUNTER_OBJECTIVE =
+            "ija-a4-counter";
 
     private static final int UPDATE_INTERVAL = 20;
 
     private int updateTicks = 0;
 
     @Override
-    public void tick(ServerLevel level, OneBlockState state) {
+    public void tick(
+            ServerLevel level,
+            OneBlockState state
+    ) {
+
+        /*
+         * Счётчик отключён — не показываем его.
+         * Уже отображённый текст очищается непосредственно
+         * при переключении в AdminPanelManager.
+         */
+        if (!state.isBlockCounterVisible()) {
+
+            updateTicks = 0;
+
+            return;
+        }
 
         updateTicks++;
 
@@ -40,7 +58,9 @@ public final class CounterHudManager
             return;
         }
 
-        // Ищем маркер бесконечного блока.
+        /*
+         * Ищем маркер бесконечного блока.
+         */
         for (Entity entity : level.getAllEntities()) {
 
             if (entity == null) {
@@ -65,7 +85,9 @@ public final class CounterHudManager
                     ? 0
                     : scoreInfo.value();
 
-            // Создаём текст счётчика.
+            /*
+             * Создаём текст счётчика.
+             */
             Component message =
                     Component.literal("Блоки: ")
                             .withStyle(ChatFormatting.GOLD)
@@ -75,7 +97,9 @@ public final class CounterHudManager
                                     ).withStyle(ChatFormatting.WHITE)
                             );
 
-            // Показываем счётчик всем игрокам.
+            /*
+             * Показываем счётчик всем игрокам.
+             */
             for (ServerPlayer player : level.players()) {
                 player.sendOverlayMessage(message);
             }
@@ -83,7 +107,9 @@ public final class CounterHudManager
             return;
         }
 
-        // Если маркер отсутствует, очищаем отображение.
+        /*
+         * Если маркер отсутствует, очищаем отображение.
+         */
         for (ServerPlayer player : level.players()) {
             player.sendOverlayMessage(Component.empty());
         }
