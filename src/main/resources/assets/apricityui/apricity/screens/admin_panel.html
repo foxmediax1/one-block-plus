@@ -699,6 +699,296 @@
                 padding: 8px 15px;
             }
         }
+
+        /* =====================================
+   ТЕМА ПРИВЕТСТВЕННОГО UI
+   ===================================== */
+
+        html,
+        body,
+        .stage {
+            background: transparent !important;
+        }
+
+        body {
+            color: #e9edda;
+        }
+
+        /* Основная панель */
+
+        .admin-panel {
+            border: 2px solid #687c40;
+            border-radius: 0;
+
+            background: #263d20;
+
+            box-shadow:
+                    0 0 0 2px rgba(18, 30, 15, 0.95),
+                    0 12px 45px rgba(0, 0, 0, 0.65),
+                    inset 0 0 0 4px rgba(0, 0, 0, 0.18);
+        }
+
+        .admin-panel::before {
+            content: "";
+
+            position: absolute;
+            top: 0;
+            left: 13px;
+            right: 13px;
+
+            height: 4px;
+
+            background: #718b43;
+
+            pointer-events: none;
+        }
+
+        /* Верхняя панель */
+
+        .topbar {
+            background: #1f311b;
+            border-bottom: 2px solid #35452a;
+        }
+
+        .brand-icon {
+            border: 2px solid #879c52;
+            border-radius: 0;
+
+            color: #e9edda;
+
+            background: linear-gradient(
+                    180deg,
+                    #526b32,
+                    #354b27
+            );
+
+            box-shadow:
+                    inset 0 2px 0 rgba(255, 255, 255, 0.12),
+                    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+                    2px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .brand-name {
+            color: #e8ebd9;
+        }
+
+        .brand-subtitle {
+            color: #a0ad79;
+        }
+
+        .close-button {
+            border: 1px solid #718747;
+            border-radius: 0;
+
+            color: #dce5bd;
+            background: #2b3c23;
+        }
+
+        .close-button:hover {
+            color: #ffffff;
+            background: #435b30;
+            border-color: #a1ae65;
+        }
+
+        /* Статус */
+
+        .status-caption,
+        .section-label {
+            color: #a0ad79;
+        }
+
+        .mode-status {
+            border: 1px solid #718747;
+            border-radius: 0;
+
+            color: #dce5bd;
+            background: #172417;
+        }
+
+        .mode-status.running {
+            color: #c9e8a4;
+            border-color: #879c52;
+            background: #354b27;
+        }
+
+        .mode-status.paused {
+            color: #f0dfab;
+            border-color: #879c52;
+            background: #49562d;
+        }
+
+        .mode-status.stopped {
+            color: #ffb7a9;
+            border-color: #a16d52;
+            background: #4a2d24;
+        }
+
+        .mode-status.denied {
+            color: #ffaaa7;
+            border-color: #a16d52;
+            background: #4a2d24;
+        }
+
+        .status-message {
+            color: #a0ad79;
+        }
+
+        /* Кнопки управления */
+
+        .control-button {
+            border: 2px solid #879c52;
+            border-radius: 0;
+
+            color: #e9edda;
+
+            background: linear-gradient(
+                    180deg,
+                    #526b32,
+                    #354b27
+            );
+
+            box-shadow:
+                    inset 0 2px 0 rgba(255, 255, 255, 0.12),
+                    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+                    2px 2px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        .control-button:hover:not(:disabled) {
+            border-color: #a1ae65;
+
+            background: linear-gradient(
+                    180deg,
+                    #718b43,
+                    #526b32
+            );
+        }
+
+        .control-button.start {
+            color: #e9edda;
+            border-color: #a1ae65;
+
+            background: linear-gradient(
+                    180deg,
+                    #718b43,
+                    #526b32
+            );
+        }
+
+        .control-button.pause {
+            color: #f0dfab;
+            border-color: #879c52;
+
+            background: linear-gradient(
+                    180deg,
+                    #59683a,
+                    #354b27
+            );
+        }
+
+        .control-button.stop {
+            color: #ffb7a9;
+            border-color: #a16d52;
+
+            background: linear-gradient(
+                    180deg,
+                    #684334,
+                    #432b24
+            );
+        }
+
+        .control-button.restart,
+        .control-button.kick {
+            color: #dce5bd;
+            border-color: #879c52;
+        }
+
+        /* Нижняя панель */
+
+        .footer {
+            border-top: 2px solid #35452a;
+            color: #a0ad79;
+        }
+
+        .shortcut {
+            color: #dce5bd;
+        }
+
+        /* Диалоговые окна */
+
+        .dialog {
+            border: 2px solid #879c52;
+            border-radius: 0;
+
+            background: #172417;
+
+            box-shadow:
+                    0 0 0 2px rgba(0, 0, 0, 0.45),
+                    0 12px 35px rgba(0, 0, 0, 0.65),
+                    inset 0 0 0 3px rgba(0, 0, 0, 0.16);
+        }
+
+        .dialog-header {
+            border-bottom: 2px solid #3c4d2d;
+        }
+
+        .dialog-title {
+            color: #dce5bd;
+        }
+
+        .dialog-description {
+            color: #a0ad79;
+        }
+
+        .dialog-close {
+            border: 1px solid #718747;
+            border-radius: 0;
+
+            color: #dce5bd;
+            background: #2b3c23;
+        }
+
+        .dialog-close:hover {
+            color: #ffffff;
+            background: #435b30;
+        }
+
+        .player-entry {
+            border: 1px solid #718747;
+            border-radius: 0;
+
+            color: #e9edda;
+            background: #263d20;
+        }
+
+        .player-entry:hover {
+            border-color: #a16d52;
+
+            color: #ffb7a9;
+            background: #4a2d24;
+        }
+
+        .dialog-action {
+            border: 1px solid #718747;
+            border-radius: 0;
+
+            color: #dce5bd;
+            background: #2b3c23;
+        }
+
+        .dialog-action.confirm {
+            border-color: #879c52;
+
+            color: #dce5bd;
+            background: #354b27;
+        }
+
+        .dialog-action.cancel {
+            border-color: #a16d52;
+
+            color: #ffb7a9;
+            background: #4a2d24;
+        }
+
     </style>
 </head>
 
@@ -885,7 +1175,7 @@
                     <button
                             type="button"
                             class="dialog-close"
-                            id="kick-close"
+                            id="kick-close-header"
                             title="Закрыть"
                     >
                         ×
@@ -918,7 +1208,7 @@
                     <button
                             type="button"
                             class="dialog-action cancel"
-                            id="kick-close"
+                            id="kick-close-footer"
                             title="Закрыть"
                     >
                         ×
@@ -948,9 +1238,11 @@
                 </div>
 
                 <div class="dialog-description">
-                    Счётчик будет возвращён к началу первой фазы.
-                    Постройки и статистика игроков сохранятся.
-                    Продолжить?
+                    Полный возврат карты к исходному состоянию.
+                    Постройки, контейнеры, инвентари, данные игроков
+                    и прогресс будут сброшены.
+                    Мир закроется, после возвращения в меню
+                    откройте этот мир снова.
                 </div>
 
                 <div class="dialog-actions">
