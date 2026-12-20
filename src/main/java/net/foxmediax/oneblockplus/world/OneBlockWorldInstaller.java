@@ -1,22 +1,23 @@
+
 package net.foxmediax.oneblockplus.world;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+
 import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.core.WelcomeManager;
 
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
-
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,6 +26,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public final class OneBlockWorldInstaller {
 
@@ -34,24 +37,24 @@ public final class OneBlockWorldInstaller {
     private static final String ARCHIVE_ROOT =
             "OneBlock by IJAMinecraft (26.1)/";
 
-    private static final List<String> RESET_PATHS = List.of(
-            "region",
-            "entities",
-            "poi",
-            "DIM-1",
-            "DIM1",
-            "dimensions",
-            "data",
-            "playerdata",
-            "advancements",
-            "stats"
-    );
-
-    private static final Set<String> PLAYER_DATA_PATHS = Set.of(
-            "playerdata",
-            "advancements",
-            "stats"
-    );
+    /*
+     * Файлы и папки, которые нельзя удалять
+     * при полном перезапуске карты.
+     *
+     * Остальное содержимое папки мира будет заменено
+     * содержимым исходного архива.
+     */
+    private static final Set<String> PRESERVED_ROOT_ENTRIES =
+            Set.of(
+                    "level.dat",
+                    "level.dat_old",
+                    "session.lock",
+                    "uid.dat",
+                    "datapacks",
+                    "resourcepacks",
+                    "serverconfig",
+                    WelcomeManager.WORLD_MARKER_FILE
+            );
 
     private static final Map<MinecraftServer, Path> PENDING_FULL_RESTARTS =
             new ConcurrentHashMap<>();
@@ -65,11 +68,14 @@ public final class OneBlockWorldInstaller {
             "/data/minecraft/tags/function/tick.json"
     };
 
+    private OneBlockWorldInstaller() {
+    }
+
     /**
      * Регистрирует обработчик завершения сервера.
      *
-     * Восстановление файлов выполняется только после закрытия мира,
-     * когда Minecraft уже выгрузил все чанки.
+     * Восстановление файлов происходит только после того,
+     * как Minecraft завершил сохранение и выгрузку мира.
      */
     public static void registerFullResetLifecycle() {
 
@@ -104,8 +110,6 @@ public final class OneBlockWorldInstaller {
 
     /**
      * Запрашивает полный рестарт одиночного мира.
-     *
-     * Возвращает false, если полный рестарт выполнить нельзя.
      */
     public static boolean requestFullRestart(
             MinecraftServer server
@@ -132,7 +136,7 @@ public final class OneBlockWorldInstaller {
         try {
 
             /*
-             * Сначала сохраняем весь мир.
+             * Сохраняем мир перед закрытием.
              */
             server.saveEverything(
                     true,
@@ -141,7 +145,7 @@ public final class OneBlockWorldInstaller {
             );
 
             /*
-             * Запоминаем путь до закрытия сервера.
+             * Запоминаем путь до остановки сервера.
              */
             PENDING_FULL_RESTARTS.put(
                     server,
@@ -149,8 +153,7 @@ public final class OneBlockWorldInstaller {
             );
 
             /*
-             * Закрываем интегрированный сервер.
-             * После закрытия сработает SERVER_STOPPED.
+             * После остановки сработает SERVER_STOPPED.
              */
             server.halt(false);
 
@@ -170,10 +173,18 @@ public final class OneBlockWorldInstaller {
     }
 
     /**
-     * Восстанавливает исходное содержимое мира из встроенного архива.
+     * Полностью восстанавливает содержимое мира.
      *
-     * level.dat и datapacks сохраняются.
-     * Чанки, scoreboard и данные прогресса заменяются исходными.
+     * Сохраняются:
+     * - level.dat;
+     * - настройки генерации;
+     * - datapacks;
+     * - resourcepacks;
+     * - настройки сервера;
+     * - идентификатор мира;
+     * - состояние приветственного экрана.
+     *
+     * Все остальные данные заменяются исходными.
      */
     private static void restoreExistingWorld(
             Path worldDirectory
@@ -203,8 +214,8 @@ public final class OneBlockWorldInstaller {
         validateBundledResources();
 
         /*
-         * Подготавливаем исходный мир отдельно.
-         * Текущие файлы ещё не затрагиваются.
+         * Подготавливаем временную папку.
+         * До завершения распаковки текущий мир не меняется.
          */
         Path temporaryDirectory = Files.createTempDirectory(
                 parent,
@@ -225,7 +236,7 @@ public final class OneBlockWorldInstaller {
         try {
 
             /*
-             * Распаковываем исходную карту во временную папку.
+             * Распаковываем исходную карту.
              */
             try (InputStream archive =
                          OneBlockWorldInstaller.class
@@ -246,20 +257,26 @@ public final class OneBlockWorldInstaller {
             }
 
             /*
-             * Архив OneBlock+ намеренно не содержит файлов регионов.
-             * Он содержит исходную структуру измерений и их метаданные.
+             * Проверяем структуру исходных измерений.
              *
-             * При полном рестарте старые чанки удаляются, а исходные
-             * чанки создаются заново при загрузке мира.
+             * Архив намеренно не содержит региональных файлов.
+             * Исходный мир использует пустую плоскую генерацию,
+             * а стартовый блок создаётся datapack-функциями.
              */
             Path templateOverworld =
-                    templateDirectory.resolve("dimensions/minecraft/overworld");
+                    templateDirectory.resolve(
+                            "dimensions/minecraft/overworld"
+                    );
 
             Path templateNether =
-                    templateDirectory.resolve("dimensions/minecraft/the_nether");
+                    templateDirectory.resolve(
+                            "dimensions/minecraft/the_nether"
+                    );
 
             Path templateEnd =
-                    templateDirectory.resolve("dimensions/minecraft/the_end");
+                    templateDirectory.resolve(
+                            "dimensions/minecraft/the_end"
+                    );
 
             if (!Files.isDirectory(templateOverworld)
                     || !Files.isDirectory(templateNether)
@@ -270,112 +287,160 @@ public final class OneBlockWorldInstaller {
                 );
             }
 
-            List<String> backedUpPaths = new ArrayList<>();
-            List<String> installedPaths = new ArrayList<>();
+            /*
+             * Сохраняем настройки генерации.
+             * Архив не содержит этот файл.
+             */
+            Path originalWorldGenSettings =
+                    safeRoot.resolve(
+                            "data/minecraft/world_gen_settings.dat"
+                    );
+
+            Path preservedWorldGenSettings =
+                    temporaryDirectory.resolve(
+                            "world_gen_settings.dat"
+                    );
+
+            if (Files.isRegularFile(originalWorldGenSettings)) {
+
+                Files.copy(
+                        originalWorldGenSettings,
+                        preservedWorldGenSettings,
+                        StandardCopyOption.REPLACE_EXISTING
+                );
+            }
+
+            List<String> backedUpEntries =
+                    new ArrayList<>();
+
+            List<String> installedEntries =
+                    new ArrayList<>();
 
             /*
-             * Заменяем данные мира.
+             * Этап 1.
              *
-             * Сначала перемещаем текущие данные в резервную папку.
-             * Затем устанавливаем исходные данные из архива.
+             * Убираем ВСЁ содержимое папки мира,
+             * кроме явно сохранённых файлов и папок.
+             *
+             * Это гарантирует удаление регионов, чанков,
+             * построек, сущностей, контейнеров и старых данных
+             * независимо от расположения этих файлов.
              */
             try {
 
-                /*
-                 * world_gen_settings.dat намеренно исключён из распаковки архива.
-                 * Сохраняем текущие настройки генерации, чтобы не потерять
-                 * параметры исходного мира.
-                 */
-                Path originalWorldGenSettings =
-                        safeRoot.resolve("data/minecraft/world_gen_settings.dat");
+                List<Path> currentEntries;
 
-                Path preservedWorldGenSettings =
-                        temporaryDirectory.resolve("world_gen_settings.dat");
-
-                if (Files.isRegularFile(originalWorldGenSettings)) {
-
-                    Files.copy(
-                            originalWorldGenSettings,
-                            preservedWorldGenSettings,
-                            StandardCopyOption.REPLACE_EXISTING
-                    );
+                try (Stream<Path> entries = Files.list(safeRoot)) {
+                    currentEntries = entries.toList();
                 }
 
-                for (String relativePath : RESET_PATHS) {
+                for (Path currentPath : currentEntries) {
 
-                    Path currentPath =
-                            safeRoot.resolve(relativePath);
+                    String name = currentPath
+                            .getFileName()
+                            .toString();
 
-                    if (!Files.exists(currentPath)) {
+                    if (PRESERVED_ROOT_ENTRIES.contains(name)) {
                         continue;
                     }
+
+                    Path backupPath =
+                            backupDirectory.resolve(name);
 
                     Files.move(
                             currentPath,
-                            backupDirectory.resolve(relativePath),
+                            backupPath,
                             StandardCopyOption.REPLACE_EXISTING
                     );
 
-                    backedUpPaths.add(relativePath);
+                    backedUpEntries.add(name);
                 }
 
-                for (String relativePath : RESET_PATHS) {
+                /*
+                 * Этап 2.
+                 *
+                 * Устанавливаем все исходные файлы карты.
+                 */
+                List<Path> templateEntries;
 
-                    /*
-                     * Данные игроков не восстанавливаем из архива.
-                     * Их папки должны остаться пустыми/отсутствовать.
-                     */
-                    if (PLAYER_DATA_PATHS.contains(relativePath)) {
-                        continue;
-                    }
+                try (Stream<Path> entries =
+                             Files.list(templateDirectory)) {
 
-                    Path sourcePath =
-                            templateDirectory.resolve(relativePath);
+                    templateEntries = entries.toList();
+                }
 
-                    if (!Files.exists(sourcePath)) {
-                        continue;
-                    }
+                for (Path sourcePath : templateEntries) {
+
+                    String name = sourcePath
+                            .getFileName()
+                            .toString();
+
+                    Path destinationPath =
+                            safeRoot.resolve(name);
 
                     Files.move(
                             sourcePath,
-                            safeRoot.resolve(relativePath),
+                            destinationPath,
                             StandardCopyOption.REPLACE_EXISTING
                     );
 
-                    installedPaths.add(relativePath);
-
-                    /*
-                     * Возвращаем сохранённые настройки генерации мира.
-                     */
-                    if (Files.isRegularFile(preservedWorldGenSettings)) {
-
-                        Path restoredWorldGenSettings =
-                                safeRoot.resolve("data/minecraft/world_gen_settings.dat");
-
-                        Files.createDirectories(
-                                restoredWorldGenSettings.getParent()
-                        );
-
-                        Files.copy(
-                                preservedWorldGenSettings,
-                                restoredWorldGenSettings,
-                                StandardCopyOption.REPLACE_EXISTING
-                        );
-                    }
+                    installedEntries.add(name);
                 }
+
+                /*
+                 * Этап 3.
+                 *
+                 * Возвращаем настройки генерации мира.
+                 */
+                if (Files.isRegularFile(
+                        preservedWorldGenSettings
+                )) {
+
+                    Path restoredWorldGenSettings =
+                            safeRoot.resolve(
+                                    "data/minecraft/world_gen_settings.dat"
+                            );
+
+                    Files.createDirectories(
+                            restoredWorldGenSettings.getParent()
+                    );
+
+                    Files.copy(
+                            preservedWorldGenSettings,
+                            restoredWorldGenSettings,
+                            StandardCopyOption.REPLACE_EXISTING
+                    );
+                }
+
+                /*
+                 * Проверяем, что основные данные карты на месте.
+                 */
+                if (!Files.isDirectory(
+                        safeRoot.resolve("dimensions")
+                ) || !Files.isDirectory(
+                        safeRoot.resolve("data")
+                )) {
+
+                    throw new IOException(
+                            "The restored world is missing required map data."
+                    );
+                }
+
+                OneBlockPlus.LOGGER.info(
+                        "One Block+ original world files restored."
+                );
 
             } catch (IOException commitException) {
 
                 /*
-                 * Если восстановление не удалось,
-                 * возвращаем прежние файлы мира.
+                 * В случае ошибки возвращаем прежнее содержимое мира.
                  */
                 IOException rollbackException =
                         rollbackWorldRestore(
                                 safeRoot,
                                 backupDirectory,
-                                backedUpPaths,
-                                installedPaths
+                                backedUpEntries,
+                                installedEntries
                         );
 
                 if (rollbackException != null) {
@@ -399,8 +464,8 @@ public final class OneBlockWorldInstaller {
         } finally {
 
             /*
-             * После успешного восстановления резервная копия больше
-             * не нужна. При неудачном rollback сохраняем её на диске.
+             * При успешном восстановлении резервная копия удаляется.
+             * Если откат не удался, она остаётся на диске.
              */
             if (!keepTemporaryDirectory) {
 
@@ -428,21 +493,21 @@ public final class OneBlockWorldInstaller {
     private static IOException rollbackWorldRestore(
             Path worldRoot,
             Path backupRoot,
-            List<String> backedUpPaths,
-            List<String> installedPaths
+            List<String> backedUpEntries,
+            List<String> installedEntries
     ) {
 
         IOException firstFailure = null;
 
         /*
-         * Удаляем уже установленные исходные папки.
+         * Удаляем уже установленные исходные файлы.
          */
-        for (String relativePath : installedPaths) {
+        for (String name : installedEntries) {
 
             try {
 
                 deleteRecursively(
-                        worldRoot.resolve(relativePath)
+                        worldRoot.resolve(name)
                 );
 
             } catch (IOException exception) {
@@ -456,12 +521,12 @@ public final class OneBlockWorldInstaller {
         }
 
         /*
-         * Возвращаем прежние данные.
+         * Возвращаем прежнее содержимое.
          */
-        for (String relativePath : backedUpPaths) {
+        for (String name : backedUpEntries) {
 
             Path backupPath =
-                    backupRoot.resolve(relativePath);
+                    backupRoot.resolve(name);
 
             if (!Files.exists(backupPath)) {
                 continue;
@@ -471,7 +536,7 @@ public final class OneBlockWorldInstaller {
 
                 Files.move(
                         backupPath,
-                        worldRoot.resolve(relativePath),
+                        worldRoot.resolve(name),
                         StandardCopyOption.REPLACE_EXISTING
                 );
 
@@ -489,7 +554,7 @@ public final class OneBlockWorldInstaller {
     }
 
     /**
-     * Удаляет файл или папку вместе со всем содержимым.
+     * Рекурсивное удаление файла или папки.
      */
     private static void deleteRecursively(
             Path path
@@ -510,9 +575,9 @@ public final class OneBlockWorldInstaller {
         }
     }
 
-    private OneBlockWorldInstaller() {
-    }
-
+    /**
+     * Подготавливает файлы OneBlock+ при создании нового мира.
+     */
     public static void prepareNewWorld(
             String worldFolderName
     ) throws IOException {
@@ -546,6 +611,7 @@ public final class OneBlockWorldInstaller {
         }
 
         if (Files.exists(worldDirectory.resolve("level.dat"))) {
+
             throw new IOException(
                     "Target world already exists: " + worldDirectory
             );
@@ -560,6 +626,7 @@ public final class OneBlockWorldInstaller {
                              .getResourceAsStream(ARCHIVE_RESOURCE)) {
 
             if (archive == null) {
+
                 throw new IOException(
                         "Missing original OneBlock archive: "
                                 + ARCHIVE_RESOURCE
@@ -573,14 +640,16 @@ public final class OneBlockWorldInstaller {
         }
 
         /*
-         * Этот файл существует только в мирах,
-         * созданных после добавления приветственного экрана.
+         * Новый формат маркера.
+         *
+         * Он означает, что приветственный экран ещё ожидает
+         * первого показа в только что созданном мире.
          */
         Files.writeString(
                 worldDirectory.resolve(
                         WelcomeManager.WORLD_MARKER_FILE
                 ),
-                "welcome-v1",
+                "welcome-pending-v2",
                 StandardCharsets.UTF_8
         );
 
@@ -590,6 +659,9 @@ public final class OneBlockWorldInstaller {
         );
     }
 
+    /**
+     * Проверяет наличие исходных ресурсов.
+     */
     private static void validateBundledResources()
             throws IOException {
 
@@ -617,6 +689,7 @@ public final class OneBlockWorldInstaller {
     ) throws IOException {
 
         if (OneBlockWorldInstaller.class.getResource(resource) == null) {
+
             throw new IOException(
                     "Missing bundled OneBlock resource: " + resource
             );
@@ -633,6 +706,7 @@ public final class OneBlockWorldInstaller {
                              .getResourceAsStream(resource)) {
 
             if (input == null) {
+
                 throw new IOException(
                         "Missing bundled OneBlock resource: " + resource
                 );
@@ -644,6 +718,7 @@ public final class OneBlockWorldInstaller {
             );
 
             if (!content.contains(expectedText)) {
+
                 throw new IOException(
                         "Invalid bundled resource: " + resource
                 );
@@ -651,6 +726,9 @@ public final class OneBlockWorldInstaller {
         }
     }
 
+    /**
+     * Распаковывает исходный мир из ZIP-архива.
+     */
     private static void extractWorldArchive(
             InputStream archive,
             Path destinationRoot
@@ -698,6 +776,7 @@ public final class OneBlockWorldInstaller {
                         .normalize();
 
                 if (!output.startsWith(safeRoot)) {
+
                     throw new IOException(
                             "Invalid archive entry: " + entryName
                     );
@@ -709,7 +788,9 @@ public final class OneBlockWorldInstaller {
 
                 } else {
 
-                    Files.createDirectories(output.getParent());
+                    Files.createDirectories(
+                            output.getParent()
+                    );
 
                     Files.copy(
                             zip,
