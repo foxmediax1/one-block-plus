@@ -3,6 +3,7 @@ package net.foxmediax.oneblockplus;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
+import net.foxmediax.oneblockplus.core.AdminPanelManager;
 import net.foxmediax.oneblockplus.core.InfiniteBlockManager;
 import net.foxmediax.oneblockplus.core.MobSpawnEffectManager;
 import net.foxmediax.oneblockplus.core.MonsterPartyGuardManager;
@@ -65,6 +66,7 @@ public class OneBlockPlus implements ModInitializer {
 		PlayerMenuManager.register();
 
 		WelcomeManager.register();
+		AdminPanelManager.register();
 
 		PlayerSessionManager.register();
 		PhaseSequenceManager.register();
