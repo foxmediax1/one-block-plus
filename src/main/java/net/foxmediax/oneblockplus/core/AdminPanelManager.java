@@ -67,16 +67,13 @@ public final class AdminPanelManager {
 
         OneBlockWorldInstaller.registerFullResetLifecycle();
 
+        // Регистрация пакета действий — только один раз.
         PayloadTypeRegistry.serverboundPlay().register(
                 AdminPanelActionPayload.TYPE,
                 AdminPanelActionPayload.STREAM_CODEC
         );
 
-        PayloadTypeRegistry.serverboundPlay().register(
-                AdminPanelActionPayload.TYPE,
-                AdminPanelActionPayload.STREAM_CODEC
-        );
-
+        // Регистрация пакета состояния — только один раз.
         PayloadTypeRegistry.clientboundPlay().register(
                 AdminPanelStatePayload.TYPE,
                 AdminPanelStatePayload.STREAM_CODEC
