@@ -1,11 +1,11 @@
-package net.foxmediax1.oneblockplus.core;
+package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
-import net.foxmediax1.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import java.util.List;
 
