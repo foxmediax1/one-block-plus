@@ -3,7 +3,6 @@ package net.foxmediax.oneblockplus.client;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
@@ -42,11 +41,11 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Контрольная точка маршрута камеры.
+     * Контрольная точка маршрута.
      *
-     * position — положение камеры (глаз игрока).
-     * lookAt — точка, на которую смотрит камера.
-     * durationTicks — время движения от предыдущей точки.
+     * position — координаты камеры.
+     * lookAt — направление взгляда через целевую точку.
+     * durationTicks — продолжительность перехода.
      */
     public record Keyframe(
             Vec3 position,
@@ -75,11 +74,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запускает демонстрацию камеры.
-     *
-     * Игрок переходит в режим наблюдателя,
-     * а его собственная позиция и поворот
-     * изменяются согласно маршруту.
+     * Запускает демонстрационный маршрут.
      */
     public static void playDemo(
             Minecraft client
@@ -87,16 +82,18 @@ public final class CinematicCameraController {
 
         if (client.player == null
                 || client.level == null
+                || client.gameMode == null
                 || isActive()) {
 
             return;
         }
 
         /*
-         * Для текущего теста используем
-         * встроенный сервер одиночного мира.
+         * Используем локальный интегрированный сервер.
+         * var позволяет не зависеть от пакета
+         * конкретного класса IntegratedServer.
          */
-        IntegratedServer server =
+        var server =
                 client.getSingleplayerServer();
 
         if (server == null) {
@@ -110,10 +107,11 @@ public final class CinematicCameraController {
 
         var player = client.player;
 
-        UUID playerId = player.getUUID();
+        UUID playerId =
+                player.getUUID();
 
         /*
-         * Запоминаем первоначальные настройки.
+         * Сохраняем исходные настройки игрока.
          */
         previousGameType =
                 client.gameMode.getPlayerMode();
@@ -128,9 +126,7 @@ public final class CinematicCameraController {
                 playerId;
 
         /*
-         * Переключаем вид от первого лица,
-         * чтобы камера находилась непосредственно
-         * в точке обзора игрока.
+         * Переключаемся на вид от первого лица.
          */
         client.options.setCameraType(
                 CameraType.FIRST_PERSON
@@ -169,7 +165,7 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Создаём маршрут продолжительностью 10 секунд.
+         * Маршрут движения продолжительностью 10 секунд.
          */
         keyframes = List.of(
 
@@ -248,7 +244,7 @@ public final class CinematicCameraController {
                 System.nanoTime();
 
         /*
-         * Серверная сторона переводит игрока
+         * Переводим настоящего серверного игрока
          * в режим наблюдателя.
          */
         server.execute(() -> {
@@ -283,11 +279,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Вызывается каждый клиентский тик.
-     *
-     * Движется настоящий игрок, поэтому
-     * основная камера Minecraft автоматически
-     * следует за ним.
+     * Обновляется каждый клиентский тик.
      */
     public static void tick(
             Minecraft client
@@ -298,20 +290,18 @@ public final class CinematicCameraController {
         }
 
         if (client.player == null
+                || client.gameMode == null
                 || activePlayerId == null
                 || !activePlayerId.equals(
                 client.player.getUUID()
         )) {
 
             cancel(client);
-
             return;
         }
 
         /*
-         * Ждём подтверждения от сервера,
-         * что игрок действительно перешёл
-         * в режим наблюдателя.
+         * Ждём подтверждения смены игрового режима.
          */
         if (waitingForSpectator) {
 
@@ -338,7 +328,6 @@ public final class CinematicCameraController {
                 );
 
                 cancel(client);
-
                 return;
             }
         }
@@ -359,43 +348,35 @@ public final class CinematicCameraController {
 
         /*
          * Если маршрут завершён,
-         * применяем последнюю точку и возвращаем
-         * первоначальный режим игры.
+         * возвращаем игрока в исходный режим.
          */
         if (pose == null) {
 
-            CameraPose lastPose =
-                    keyframes.get(
-                            keyframes.size() - 1
-                    );
-
-            applyPose(
-                    client.player,
-                    lastPose
-            );
-
             finish(
                     client,
-                    lastPose
+                    toPose(
+                            keyframes.get(
+                                    keyframes.size() - 1
+                            )
+                    )
             );
 
             return;
         }
 
         applyPose(
+                client,
                 client.player,
                 pose
         );
     }
 
     /**
-     * Перемещает самого игрока.
-     *
-     * Поскольку игрок находится в режиме
-     * наблюдателя, камера следует за его позицией
-     * без столкновений с блоками.
+     * Перемещает клиента и серверного игрока
+     * в одну и ту же точку маршрута.
      */
     private static void applyPose(
+            Minecraft client,
             net.minecraft.client.player.LocalPlayer player,
             CameraPose pose
     ) {
@@ -435,40 +416,70 @@ public final class CinematicCameraController {
                         )
                 );
 
-        /*
-         * Координата маршрута задаёт положение глаз.
-         * Для сущности игрока переводим её в координату ног.
-         */
-        double playerY =
+        double feetY =
                 position.y - eyeHeight;
 
         /*
-         * Сбрасываем остаточную скорость.
+         * Немедленно обновляем клиентского игрока.
+         *
+         * Его настоящая камера Minecraft автоматически
+         * следует за ним.
          */
         player.setDeltaMovement(
                 Vec3.ZERO
         );
 
-        /*
-         * Перемещаем самого игрока.
-         */
         player.setPos(
                 position.x,
-                playerY,
+                feetY,
                 position.z
         );
 
+        player.setYRot(yaw);
+        player.setXRot(pitch);
+
         /*
-         * Изменяем направление взгляда игрока.
+         * Синхронизируем положение серверной сущности.
+         * Используем setPos, а не телепортацию каждый тик,
+         * чтобы не создавать постоянные сетевые сбросы.
          */
-        player.setRot(
-                yaw,
-                pitch
-        );
+        var server =
+                client.getSingleplayerServer();
+
+        UUID playerId =
+                activePlayerId;
+
+        if (server != null && playerId != null) {
+
+            server.execute(() -> {
+
+                ServerPlayer serverPlayer =
+                        server.getPlayerList().getPlayer(
+                                playerId
+                        );
+
+                if (serverPlayer == null) {
+                    return;
+                }
+
+                serverPlayer.setDeltaMovement(
+                        Vec3.ZERO
+                );
+
+                serverPlayer.setPos(
+                        position.x,
+                        feetY,
+                        position.z
+                );
+
+                serverPlayer.setYRot(yaw);
+                serverPlayer.setXRot(pitch);
+            });
+        }
     }
 
     /**
-     * Интерполяция между контрольными точками.
+     * Плавная интерполяция между точками маршрута.
      */
     private static CameraPose sample(
             List<Keyframe> path,
@@ -535,8 +546,22 @@ public final class CinematicCameraController {
     }
 
     /**
+     * Преобразует контрольную точку маршрута
+     * в состояние камеры.
+     */
+    private static CameraPose toPose(
+            Keyframe keyframe
+    ) {
+
+        return new CameraPose(
+                keyframe.position(),
+                keyframe.lookAt()
+        );
+    }
+
+    /**
      * Завершает катсцену и восстанавливает
-     * первоначальный режим игрока.
+     * первоначальный режим игрока и ракурс.
      */
     private static void finish(
             Minecraft client,
@@ -552,7 +577,11 @@ public final class CinematicCameraController {
         if (direction.lengthSqr() < 0.000001D) {
 
             direction =
-                    new Vec3(0.0D, 0.0D, 1.0D);
+                    new Vec3(
+                            0.0D,
+                            0.0D,
+                            1.0D
+                    );
         }
 
         direction =
@@ -580,12 +609,8 @@ public final class CinematicCameraController {
                         )
                 );
 
-        Vec3 finalPlayerPosition =
-                new Vec3(
-                        position.x,
-                        position.y - eyeHeight,
-                        position.z
-                );
+        double feetY =
+                position.y - eyeHeight;
 
         UUID playerId =
                 activePlayerId;
@@ -596,13 +621,13 @@ public final class CinematicCameraController {
         CameraType cameraTypeToRestore =
                 previousCameraType;
 
-        IntegratedServer server =
+        var server =
                 client.getSingleplayerServer();
 
         /*
-         * Финальная синхронизация позиции с сервером.
+         * Финальная синхронизация и возврат режима.
          */
-        if (server != null) {
+        if (server != null && playerId != null) {
 
             server.execute(() -> {
 
@@ -620,9 +645,9 @@ public final class CinematicCameraController {
                 );
 
                 serverPlayer.connection.teleport(
-                        finalPlayerPosition.x,
-                        finalPlayerPosition.y,
-                        finalPlayerPosition.z,
+                        position.x,
+                        feetY,
+                        position.z,
                         yaw,
                         pitch
                 );
@@ -637,7 +662,7 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Восстанавливаем камеру клиента.
+         * Восстанавливаем исходный вид камеры.
          */
         if (cameraTypeToRestore != null) {
 
@@ -654,22 +679,36 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Отменяет демонстрацию.
+     * Останавливает тест в текущей точке.
      */
     public static void cancel(
             Minecraft client
     ) {
 
-        if (keyframes.isEmpty()) {
+        if (keyframes.isEmpty()
+                || client.player == null) {
 
             clearState();
-
             return;
         }
 
+        Vec3 position =
+                client.player.getEyePosition();
+
+        Vec3 direction =
+                client.player.getViewVector(1.0F);
+
+        CameraPose currentPose =
+                new CameraPose(
+                        position,
+                        position.add(
+                                direction.scale(12.0D)
+                        )
+                );
+
         finish(
                 client,
-                keyframes.get(0)
+                currentPose
         );
     }
 
@@ -678,6 +717,9 @@ public final class CinematicCameraController {
         return active || waitingForSpectator;
     }
 
+    /**
+     * Очищает временные данные маршрута.
+     */
     private static void clearState() {
 
         keyframes = List.of();
