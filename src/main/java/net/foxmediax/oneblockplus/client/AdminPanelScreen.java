@@ -122,8 +122,11 @@ public final class AdminPanelScreen extends ApricityScreen {
         Element restartButton =
                 document.getElementById("action-restart");
 
-        Element kickClose =
-                document.getElementById("kick-close");
+        Element kickCloseHeader =
+                document.getElementById("kick-close-header");
+
+        Element kickCloseFooter =
+                document.getElementById("kick-close-footer");
 
         Element kickRefresh =
                 document.getElementById("kick-refresh");
@@ -142,7 +145,8 @@ public final class AdminPanelScreen extends ApricityScreen {
                 || nextButton == null
                 || kickButton == null
                 || restartButton == null
-                || kickClose == null
+                || kickCloseHeader == null
+                || kickCloseFooter == null
                 || kickRefresh == null
                 || restartConfirm == null
                 || restartCancel == null) {
@@ -190,7 +194,12 @@ public final class AdminPanelScreen extends ApricityScreen {
                 this::handleRestartOpen
         );
 
-        kickClose.addEventListener(
+        kickCloseHeader.addEventListener(
+                "click",
+                this::handleKickClose
+        );
+
+        kickCloseFooter.addEventListener(
                 "click",
                 this::handleKickClose
         );
