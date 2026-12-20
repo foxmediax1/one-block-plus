@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -17,10 +18,10 @@ import net.minecraft.world.scores.Scoreboard;
 import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.network.AdminPanelActionPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
+import net.foxmediax.oneblockplus.world.OneBlockWorldInstaller;
 
 import java.util.Comparator;
 import java.util.List;
-import net.foxmediax.oneblockplus.world.OneBlockWorldInstaller;
 
 public final class AdminPanelManager {
 
@@ -37,11 +38,6 @@ public final class AdminPanelManager {
 
     private static final int MODE_UNAVAILABLE = -2;
 
-    /*
-     * Начальные значения фаз.
-     *
-     * Соответствуют уже существующему меню пропуска фаз.
-     */
     private static final int[] PHASE_START_COUNTERS = {
             0,
             48,
@@ -67,13 +63,11 @@ public final class AdminPanelManager {
 
         OneBlockWorldInstaller.registerFullResetLifecycle();
 
-        // Регистрация пакета действий — только один раз.
         PayloadTypeRegistry.serverboundPlay().register(
                 AdminPanelActionPayload.TYPE,
                 AdminPanelActionPayload.STREAM_CODEC
         );
 
-        // Регистрация пакета состояния — только один раз.
         PayloadTypeRegistry.clientboundPlay().register(
                 AdminPanelStatePayload.TYPE,
                 AdminPanelStatePayload.STREAM_CODEC
@@ -113,10 +107,6 @@ public final class AdminPanelManager {
             CommandSourceStack source =
                     player.createCommandSourceStack();
 
-            /*
-             * В одиночной игре разрешаем управление владельцу мира.
-             * В сетевой игре — только операторам.
-             */
             boolean isAdmin =
                     server.isSingleplayerOwner(player.nameAndId())
                             || server.getPlayerList().isOp(player.nameAndId());
@@ -260,6 +250,61 @@ public final class AdminPanelManager {
                         state,
                         false
                 );
+
+                case "toggle_blocks_hud" -> {
+
+                    boolean enabled =
+                            !state.isBlockCounterVisible();
+
+                    state.setBlockCounterVisible(enabled);
+
+                    /*
+                     * Убираем уже отображённый текст сразу,
+                     * не дожидаясь следующего обновления HUD.
+                     */
+                    if (!enabled) {
+
+                        for (ServerPlayer onlinePlayer : level.players()) {
+                            onlinePlayer.sendOverlayMessage(
+                                    Component.empty()
+                            );
+                        }
+                    }
+
+                    sendState(
+                            player,
+                            true,
+                            enabled
+                                    ? "Отображение счётчика блоков включено."
+                                    : "Отображение счётчика блоков отключено."
+                    );
+                }
+
+                case "toggle_command_feedback" -> {
+
+                    boolean enabled =
+                            !state.isCommandFeedbackEnabled();
+
+                    state.setCommandFeedbackEnabled(enabled);
+
+                    /*
+                     * Управляем сообщениями о выполнении команд
+                     * и функций в игровом чате.
+                     */
+                    runCommand(
+                            source,
+                            "gamerule minecraft:send_command_feedback "
+                                    + enabled
+                    );
+
+                    sendState(
+                            player,
+                            true,
+                            enabled
+                                    ? "Отладка выполнения команд включена."
+                                    : "Отладка выполнения команд отключена."
+                    );
+                }
 
                 case "restart" -> restartMode(
                         player,
@@ -482,8 +527,6 @@ public final class AdminPanelManager {
 
     /**
      * Переводит режим на указанное значение счётчика.
-     *
-     * Используется исходная функция пропуска фаз.
      */
     private static void setPhaseCounter(
             CommandSourceStack source,
@@ -647,10 +690,21 @@ public final class AdminPanelManager {
 
         int mode = MODE_UNAVAILABLE;
 
+        boolean blockCounterVisible = true;
+        boolean commandFeedbackEnabled = true;
+
         if (oneBlockWorld) {
 
-            mode = OneBlockState.get(level)
-                    .getModeStatus();
+            OneBlockState state =
+                    OneBlockState.get(level);
+
+            mode = state.getModeStatus();
+
+            blockCounterVisible =
+                    state.isBlockCounterVisible();
+
+            commandFeedbackEnabled =
+                    state.isCommandFeedbackEnabled();
         }
 
         List<String> onlinePlayers =
@@ -672,7 +726,9 @@ public final class AdminPanelManager {
                         authorized,
                         mode,
                         players,
-                        message == null ? "" : message
+                        message == null ? "" : message,
+                        blockCounterVisible,
+                        commandFeedbackEnabled
                 )
         );
     }
