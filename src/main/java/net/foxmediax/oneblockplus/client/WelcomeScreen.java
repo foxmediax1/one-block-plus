@@ -948,10 +948,11 @@ public final class WelcomeScreen extends ApricityScreen {
         int nextStep = progress + 1;
 
         progress = nextStep;
-
         pending = true;
 
-        updateDocument();
+        // Обновляем только прогресс и основную кнопку.
+        // Остальные элементы интерфейса не трогаем.
+        updateProgressDisplay();
 
         ClientPlayNetworking.send(
                 new WelcomeProgressPayload(nextStep)
@@ -1059,12 +1060,15 @@ public final class WelcomeScreen extends ApricityScreen {
             String newLanguage
     ) {
 
+        boolean languageChanged = newLanguage != null
+                && !newLanguage.equals(language);
+
         progress = Math.max(
                 0,
                 Math.min(MAX_STEP, newProgress)
         );
 
-        if (newLanguage != null) {
+        if (languageChanged) {
             language = newLanguage;
         }
 
@@ -1081,7 +1085,13 @@ public final class WelcomeScreen extends ApricityScreen {
             completedAt = -1L;
         }
 
-        updateDocument();
+        // Полный интерфейс обновляем только при реальной смене языка.
+        // Обычное обновление прогресса не должно перерисовывать экран.
+        if (languageChanged) {
+            updateDocument();
+        } else {
+            updateProgressDisplay();
+        }
     }
 
     /**
@@ -1139,40 +1149,11 @@ public final class WelcomeScreen extends ApricityScreen {
 
         setText(document, "progress-heading", text.progressHeading());
 
-        setText(document, "progress-description", progressDescription());
-
-        setText(document, "step-count", progress + "/10");
-
         setText(document, "loading-title", text.loadingTitle());
 
         setText(document, "loading-subtitle", text.loadingSubtitle());
 
         setText(document, "footer-note", text.footerNote());
-
-        /*
-         * Обновляем кнопку продолжения.
-         */
-        Element button =
-                document.getElementById("continue-button");
-
-        if (button != null) {
-
-            button.setTextContent(buttonText());
-
-            if (pending || progress >= MAX_STEP) {
-
-                button.setAttribute("disabled", "");
-
-            } else {
-
-                button.removeAttribute("disabled");
-            }
-
-            button.setAttribute(
-                    "class",
-                    buttonClass()
-            );
-        }
 
         /*
          * Обновляем кнопку выбора языка.
@@ -1222,7 +1203,80 @@ public final class WelcomeScreen extends ApricityScreen {
         );
 
         /*
-         * Обновляем полосу прогресса.
+         * Отдельно обновляем только элементы прогресса.
+         */
+        updateProgressDisplay(document);
+
+        /*
+         * Восстанавливаем состояние после Hot Reload.
+         */
+        updateLanguageMenuState(document);
+
+        updateReadyState();
+    }
+
+    /**
+     * Обновляет только элементы, связанные с прогрессом.
+     * Не затрагивает кнопку языка, меню и остальную панель.
+     */
+    private void updateProgressDisplay() {
+
+        Document document = getLinkedDocument();
+
+        if (document == null || !document.isActive()) {
+            return;
+        }
+
+        updateProgressDisplay(document);
+    }
+
+    private void updateProgressDisplay(Document document) {
+
+        if (document == null || !document.isActive()) {
+            return;
+        }
+
+        Translation text = texts();
+
+        setText(
+                document,
+                "progress-description",
+                progressDescription()
+        );
+
+        setText(
+                document,
+                "step-count",
+                progress + "/10"
+        );
+
+        /*
+         * Обновляем основную кнопку.
+         */
+        Element button =
+                document.getElementById("continue-button");
+
+        if (button != null) {
+
+            button.setTextContent(buttonText());
+
+            if (pending || progress >= MAX_STEP) {
+
+                button.setAttribute("disabled", "");
+
+            } else {
+
+                button.removeAttribute("disabled");
+            }
+
+            button.setAttribute(
+                    "class",
+                    buttonClass()
+            );
+        }
+
+        /*
+         * Обновляем ширину полосы прогресса.
          */
         Element progressBar =
                 document.getElementById("progress-bar");
@@ -1234,13 +1288,6 @@ public final class WelcomeScreen extends ApricityScreen {
                     "width: " + (progress * 10) + "%;"
             );
         }
-
-        /*
-         * Восстанавливаем состояние после Hot Reload.
-         */
-        updateLanguageMenuState(document);
-
-        updateReadyState();
     }
 
     /**
