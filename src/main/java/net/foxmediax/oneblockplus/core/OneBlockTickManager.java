@@ -1,7 +1,6 @@
+package net.foxmediax1.oneblockplus.core;
 
-package net.foxmediax.oneblockplus.core;
-
-import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax1.oneblockplus.OneBlockPlus;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
@@ -87,6 +86,14 @@ public final class OneBlockTickManager {
             OneBlockPlus.LOGGER.info(
                     "One Block+ Java engine enabled for this world."
             );
+        }
+
+        /*
+         * Пауза или остановка режима:
+         * не выполняем игровые Java-обработчики.
+         */
+        if (!state.isModeRunning()) {
+            return;
         }
 
         if (HANDLERS.isEmpty()) {
