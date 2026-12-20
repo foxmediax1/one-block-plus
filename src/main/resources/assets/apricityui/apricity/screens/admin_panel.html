@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="aui-viewport" content="mode=browser">
+    <meta name="aui-font-mode" content="web">
+    <meta name="aui-mouse-events" content="intercept">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: sans-serif;
+            color: #edf4ff;
+            background: #070d15;
+        }
+
+        button {
+            font-family: inherit;
+        }
+
+        .stage {
+            position: relative;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 100vw;
+            height: 100vh;
+
+            padding: 22px;
+            overflow: hidden;
+
+            background:
+                    radial-gradient(
+                            circle at 15% 15%,
+                            rgba(43, 105, 147, 0.19),
+                            transparent 40%
+                    ),
+                    radial-gradient(
+                            circle at 85% 85%,
+                            rgba(38, 129, 104, 0.15),
+                            transparent 42%
+                    ),
+                    rgba(0, 0, 0, 0.76);
+        }
+
+        /* =====================================
+           ГЛАВНАЯ ПАНЕЛЬ
+           ===================================== */
+
+        .admin-panel {
+            position: relative;
+            z-index: 2;
+
+            display: flex;
+            flex-direction: column;
+
+            width: 100%;
+            max-width: 650px;
+
+            max-height: calc(100% - 24px);
+
+            overflow: hidden;
+
+            border: 1px solid rgba(151, 190, 219, 0.25);
+            border-radius: 14px;
+
+            background: linear-gradient(
+                    145deg,
+                    #192839,
+                    #0d1724 65%,
+                    #101d29
+            );
+
+            box-shadow:
+                    0 24px 80px rgba(0, 0, 0, 0.65),
+                    0 0 45px rgba(48, 132, 157, 0.1);
+        }
+
+        /* =====================================
+           ВЕРХНЯЯ ПАНЕЛЬ
+           ===================================== */
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 15px;
+
+            padding: 19px 22px;
+
+            border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+
+            background: rgba(255, 255, 255, 0.025);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+
+            min-width: 0;
+        }
+
+        .brand-icon {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 43px;
+            height: 43px;
+            flex-shrink: 0;
+
+            border: 1px solid rgba(117, 204, 182, 0.5);
+            border-radius: 11px;
+
+            color: #b6f5df;
+            font-size: 24px;
+            font-weight: 900;
+
+            background: linear-gradient(
+                    135deg,
+                    #236e69,
+                    #244e67
+            );
+
+            box-shadow:
+                    0 0 24px rgba(62, 184, 159, 0.16),
+                    inset 0 0 13px rgba(255, 255, 255, 0.08);
+        }
+
+        .brand-name {
+            color: #f0f6ff;
+
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 1.4px;
+        }
+
+        .brand-subtitle {
+            margin-top: 5px;
+
+            color: #8da3b7;
+
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+
+        .close-button {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 34px;
+            height: 34px;
+            flex-shrink: 0;
+
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+
+            color: #a9bacb;
+            font-size: 21px;
+
+            background: rgba(255, 255, 255, 0.045);
+
+            cursor: pointer;
+        }
+
+        .close-button:hover {
+            color: white;
+            background: rgba(255, 92, 92, 0.18);
+            border-color: rgba(255, 120, 120, 0.45);
+        }
+
+        /* =====================================
+           СТАТУС
+           ===================================== */
+
+        .status-section {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+
+            padding: 18px 22px 15px;
+        }
+
+        .status-caption {
+            color: #8196aa;
+
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 2px;
+        }
+
+        .mode-status {
+            display: inline-flex;
+            align-items: center;
+
+            align-self: flex-start;
+
+            min-height: 31px;
+
+            padding: 7px 12px;
+
+            border: 1px solid rgba(151, 180, 207, 0.22);
+            border-radius: 7px;
+
+            color: #c4d2df;
+
+            font-size: 10px;
+            font-weight: 900;
+            letter-spacing: 1.2px;
+
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .mode-status.running {
+            color: #9af0c1;
+
+            border-color: rgba(88, 225, 156, 0.3);
+
+            background: rgba(48, 173, 112, 0.1);
+        }
+
+        .mode-status.paused {
+            color: #f4d18c;
+
+            border-color: rgba(235, 190, 94, 0.3);
+
+            background: rgba(203, 151, 54, 0.1);
+        }
+
+        .mode-status.stopped {
+            color: #ffaaa7;
+
+            border-color: rgba(255, 116, 116, 0.3);
+
+            background: rgba(202, 64, 64, 0.1);
+        }
+
+        .mode-status.denied {
+            color: #ff9999;
+
+            border-color: rgba(255, 100, 100, 0.35);
+
+            background: rgba(210, 45, 45, 0.12);
+        }
+
+        .status-message {
+            min-height: 16px;
+
+            color: #8297aa;
+
+            font-size: 10px;
+            line-height: 1.5;
+        }
+
+        /* =====================================
+           КНОПКИ УПРАВЛЕНИЯ
+           ===================================== */
+
+        .controls-section {
+            padding: 6px 22px 21px;
+        }
+
+        .section-label {
+            margin-bottom: 13px;
+
+            color: #8196aa;
+
+            font-size: 9px;
+            font-weight: 800;
+            letter-spacing: 2px;
+        }
+
+        .controls-grid {
+            display: grid;
+
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+
+            gap: 12px;
+        }
+
+        .control-button {
+            position: relative;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 100%;
+            min-width: 0;
+            height: 77px;
+
+            border: 1px solid rgba(159, 191, 216, 0.2);
+            border-radius: 11px;
+
+            color: #e5f1fb;
+            font-size: 29px;
+            font-weight: 800;
+
+            background: linear-gradient(
+                    145deg,
+                    rgba(79, 111, 143, 0.19),
+                    rgba(30, 50, 70, 0.42)
+            );
+
+            box-shadow:
+                    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+                    0 6px 15px rgba(0, 0, 0, 0.16);
+
+            cursor: pointer;
+
+            transition:
+                    background 150ms ease,
+                    border-color 150ms ease,
+                    filter 150ms ease,
+                    transform 150ms ease;
+        }
+
+        .control-button:hover:not(:disabled) {
+            filter: brightness(1.2);
+
+            transform: translateY(-2px);
+
+            border-color: rgba(126, 207, 199, 0.55);
+
+            background: linear-gradient(
+                    145deg,
+                    rgba(62, 139, 130, 0.3),
+                    rgba(35, 75, 88, 0.5)
+            );
+        }
+
+        .control-button:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+
+        .control-button:disabled {
+            cursor: default;
+            opacity: 0.3;
+        }
+
+        .control-button.start {
+            color: #9df0c4;
+
+            border-color: rgba(78, 208, 139, 0.32);
+
+            background: linear-gradient(
+                    145deg,
+                    rgba(44, 153, 102, 0.23),
+                    rgba(24, 76, 63, 0.4)
+            );
+        }
+
+        .control-button.pause {
+            color: #f3d18e;
+
+            border-color: rgba(228, 185, 90, 0.32);
+
+            background: linear-gradient(
+                    145deg,
+                    rgba(163, 123, 42, 0.2),
+                    rgba(87, 67, 34, 0.35)
+            );
+        }
+
+        .control-button.stop {
+            color: #ffaaa7;
+
+            border-color: rgba(228, 101, 101, 0.32);
+
+            background: linear-gradient(
+                    145deg,
+                    rgba(168, 60, 60, 0.2),
+                    rgba(91, 39, 43, 0.35)
+            );
+        }
+
+        .control-button.restart {
+            color: #9bd9ff;
+
+            border-color: rgba(99, 175, 229, 0.3);
+        }
+
+        .control-button.kick {
+            color: #ffc0c0;
+
+            border-color: rgba(213, 106, 106, 0.3);
+        }
+
+        /* =====================================
+           НИЖНЯЯ ПАНЕЛЬ
+           ===================================== */
+
+        .footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 12px;
+
+            padding: 14px 22px;
+
+            border-top: 1px solid rgba(255, 255, 255, 0.075);
+
+            color: #73889e;
+
+            font-size: 9px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+
+        .shortcut {
+            color: #a5d8d1;
+        }
+
+        /* =====================================
+           ДИАЛОГИ
+           ===================================== */
+
+        .dialog-overlay {
+            position: absolute;
+            z-index: 20;
+
+            inset: 0;
+
+            display: none;
+            align-items: center;
+            justify-content: center;
+
+            padding: 20px;
+
+            background: rgba(0, 0, 0, 0.72);
+        }
+
+        .dialog-overlay.open {
+            display: flex;
+        }
+
+        .dialog {
+            display: flex;
+            flex-direction: column;
+
+            width: 100%;
+            max-width: 430px;
+            max-height: 85%;
+
+            padding: 20px;
+
+            overflow: hidden;
+
+            border: 1px solid rgba(142, 194, 206, 0.35);
+            border-radius: 12px;
+
+            background: linear-gradient(
+                    145deg,
+                    #20354a,
+                    #111e2c
+            );
+
+            box-shadow:
+                    0 20px 65px rgba(0, 0, 0, 0.55);
+        }
+
+        .dialog-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            gap: 12px;
+
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+
+            border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+        }
+
+        .dialog-title {
+            color: #ecf5ff;
+
+            font-size: 12px;
+            font-weight: 900;
+            letter-spacing: 1.5px;
+        }
+
+        .dialog-close {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            width: 30px;
+            height: 30px;
+
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 7px;
+
+            color: #b5c5d5;
+            font-size: 19px;
+
+            background: rgba(255, 255, 255, 0.04);
+
+            cursor: pointer;
+        }
+
+        .dialog-description {
+            margin-bottom: 13px;
+
+            color: #99aec1;
+
+            font-size: 11px;
+            line-height: 1.6;
+        }
+
+        .player-list {
+            display: flex;
+            flex-direction: column;
+
+            gap: 7px;
+
+            min-height: 45px;
+            max-height: 280px;
+
+            overflow-y: auto;
+        }
+
+        .player-entry {
+            display: flex;
+            align-items: center;
+
+            width: 100%;
+            min-height: 39px;
+
+            padding: 9px 12px;
+
+            border: 1px solid rgba(147, 186, 212, 0.17);
+            border-radius: 7px;
+
+            color: #e1edf8;
+
+            font-size: 11px;
+            font-weight: 700;
+
+            background: rgba(255, 255, 255, 0.045);
+
+            cursor: pointer;
+        }
+
+        .player-entry:hover {
+            border-color: rgba(245, 114, 114, 0.5);
+
+            color: #ffb7b7;
+
+            background: rgba(183, 63, 63, 0.13);
+        }
+
+        .dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+
+            gap: 9px;
+
+            margin-top: 16px;
+        }
+
+        .dialog-action {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            min-width: 43px;
+            min-height: 36px;
+
+            padding: 7px 13px;
+
+            border: 1px solid rgba(255, 255, 255, 0.17);
+            border-radius: 7px;
+
+            color: #dceaf8;
+            font-size: 17px;
+
+            background: rgba(255, 255, 255, 0.055);
+
+            cursor: pointer;
+        }
+
+        .dialog-action:hover {
+            filter: brightness(1.2);
+        }
+
+        .dialog-action.confirm {
+            color: #a0f0c4;
+
+            border-color: rgba(88, 211, 144, 0.4);
+
+            background: rgba(45, 145, 93, 0.18);
+        }
+
+        .dialog-action.cancel {
+            color: #ffb7b4;
+
+            border-color: rgba(235, 111, 111, 0.35);
+
+            background: rgba(172, 58, 58, 0.14);
+        }
+
+        /* =====================================
+           АДАПТИВНОСТЬ
+           ===================================== */
+
+        @media (max-width: 560px) {
+
+            .stage {
+                padding: 10px;
+            }
+
+            .admin-panel {
+                max-height: calc(100% - 10px);
+            }
+
+            .topbar {
+                padding: 14px;
+            }
+
+            .status-section {
+                padding: 14px 15px 11px;
+            }
+
+            .controls-section {
+                padding: 6px 15px 15px;
+            }
+
+            .controls-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 9px;
+            }
+
+            .control-button {
+                height: 66px;
+                font-size: 25px;
+            }
+
+            .footer {
+                padding: 12px 15px;
+                font-size: 8px;
+            }
+        }
+
+        @media (max-height: 520px) {
+
+            .admin-panel {
+                max-height: calc(100% - 8px);
+            }
+
+            .topbar {
+                padding: 10px 15px;
+            }
+
+            .brand-icon {
+                width: 34px;
+                height: 34px;
+            }
+
+            .status-section {
+                padding: 9px 15px;
+                gap: 5px;
+            }
+
+            .controls-section {
+                padding-top: 3px;
+                padding-bottom: 9px;
+            }
+
+            .controls-grid {
+                gap: 7px;
+            }
+
+            .control-button {
+                height: 54px;
+                font-size: 23px;
+            }
+
+            .footer {
+                padding: 8px 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="stage">
+
+    <main class="admin-panel">
+
+        <!-- Верхняя панель -->
+
+        <header class="topbar">
+
+            <div class="brand">
+
+                <div class="brand-icon">
+                    ⬡
+                </div>
+
+                <div>
+                    <div class="brand-name">
+                        ONE BLOCK+
+                    </div>
+
+                    <div class="brand-subtitle">
+                        ADMIN CONTROL PANEL
+                    </div>
+                </div>
+
+            </div>
+
+            <button
+                    type="button"
+                    class="close-button"
+                    id="close-button"
+                    title="Закрыть"
+                    aria-label="Закрыть"
+            >
+                ×
+            </button>
+
+        </header>
+
+        <!-- Статус режима -->
+
+        <section class="status-section">
+
+            <div class="status-caption">
+                СОСТОЯНИЕ РЕЖИМА
+            </div>
+
+            <div
+                    class="mode-status"
+                    id="mode-status"
+            >
+                ПОДКЛЮЧЕНИЕ...
+            </div>
+
+            <div
+                    class="status-message"
+                    id="status-message"
+            >
+                Подключение к серверу...
+            </div>
+
+        </section>
+
+        <!-- Кнопки -->
+
+        <section class="controls-section">
+
+            <div class="section-label">
+                УПРАВЛЕНИЕ РЕЖИМОМ
+            </div>
+
+            <div class="controls-grid">
+
+                <button
+                        type="button"
+                        class="control-button start"
+                        id="action-start"
+                        title="Старт"
+                        aria-label="Старт"
+                >
+                    ▶
+                </button>
+
+                <button
+                        type="button"
+                        class="control-button pause"
+                        id="action-pause"
+                        title="Пауза"
+                        aria-label="Пауза"
+                >
+                    Ⅱ
+                </button>
+
+                <button
+                        type="button"
+                        class="control-button stop"
+                        id="action-stop"
+                        title="Стоп"
+                        aria-label="Стоп"
+                >
+                    ■
+                </button>
+
+                <button
+                        type="button"
+                        class="control-button"
+                        id="action-previous"
+                        title="Предыдущая фаза"
+                        aria-label="Предыдущая фаза"
+                >
+                    ⏮
+                </button>
+
+                <button
+                        type="button"
+                        class="control-button"
+                        id="action-next"
+                        title="Следующая фаза"
+                        aria-label="Следующая фаза"
+                >
+                    ⏭
+                </button>
+
+                <button
+                        type="button"
+                        class="control-button kick"
+                        id="action-kick"
+                        title="Кикнуть игрока"
+                        aria-label="Кикнуть игрока"
+                >
+                    ♟
+                </button>
+
+                <button
+                        type="button"
+                        class="control-button restart"
+                        id="action-restart"
+                        title="Рестарт режима"
+                        aria-label="Рестарт режима"
+                >
+                    ↻
+                </button>
+
+            </div>
+
+        </section>
+
+        <!-- Нижняя панель -->
+
+        <footer class="footer">
+
+            <span>
+                ONE BLOCK+ / ADMIN
+            </span>
+
+            <span>
+                <span class="shortcut">SHIFT + F6</span>
+                — открыть
+                <span class="shortcut">ESC</span>
+                — закрыть
+            </span>
+
+        </footer>
+
+        <!-- Диалог выбора игрока -->
+
+        <div
+                class="dialog-overlay"
+                id="kick-dialog"
+        >
+
+            <div class="dialog">
+
+                <div class="dialog-header">
+
+                    <div class="dialog-title">
+                        ВЫБЕРИТЕ ИГРОКА
+                    </div>
+
+                    <button
+                            type="button"
+                            class="dialog-close"
+                            id="kick-close"
+                            title="Закрыть"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+                <div class="dialog-description">
+                    Выберите игрока, которого необходимо отключить.
+                </div>
+
+                <div
+                        class="player-list"
+                        id="player-list"
+                >
+                    Загрузка списка игроков...
+                </div>
+
+                <div class="dialog-actions">
+
+                    <button
+                            type="button"
+                            class="dialog-action"
+                            id="kick-refresh"
+                            title="Обновить список"
+                    >
+                        ↻
+                    </button>
+
+                    <button
+                            type="button"
+                            class="dialog-action cancel"
+                            id="kick-close"
+                            title="Закрыть"
+                    >
+                        ×
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Подтверждение рестарта -->
+
+        <div
+                class="dialog-overlay"
+                id="restart-dialog"
+        >
+
+            <div class="dialog">
+
+                <div class="dialog-header">
+
+                    <div class="dialog-title">
+                        ПЕРЕЗАПУСК РЕЖИМА
+                    </div>
+
+                </div>
+
+                <div class="dialog-description">
+                    Счётчик будет возвращён к началу первой фазы.
+                    Постройки и статистика игроков сохранятся.
+                    Продолжить?
+                </div>
+
+                <div class="dialog-actions">
+
+                    <button
+                            type="button"
+                            class="dialog-action cancel"
+                            id="restart-cancel"
+                            title="Отмена"
+                    >
+                        ×
+                    </button>
+
+                    <button
+                            type="button"
+                            class="dialog-action confirm"
+                            id="restart-confirm"
+                            title="Подтвердить рестарт"
+                    >
+                        ↻
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+</body>
+</html>
