@@ -55,8 +55,10 @@ public final class CinematicVfxTestManager {
                             Commands.literal("oneblockplus_internal")
                                     .then(
                                             Commands.literal("cinematic_vfx_test")
-                                                    .requires(source ->
-                                                            source.hasPermission(2)
+                                                    .requires(
+                                                            Commands.hasPermission(
+                                                                    Commands.LEVEL_GAMEMASTERS
+                                                            )
                                                     )
                                                     .executes(context ->
                                                             runTest(
@@ -92,10 +94,8 @@ public final class CinematicVfxTestManager {
         );
 
         /*
-         * VFX Weaver.
-         *
-         * Все три эффекта запускаются только
-         * для игрока, выполнившего команду.
+         * VFX Weaver:
+         * вспышка, тряска камеры и размытие.
          */
         playScreenEffect(
                 player,
@@ -113,9 +113,8 @@ public final class CinematicVfxTestManager {
         );
 
         /*
-         * Cascade.
-         *
-         * Создаём голубо-фиолетовый энергетический взрыв.
+         * Cascade:
+         * голубо-фиолетовый энергетический взрыв.
          */
         Vfx.emitter()
                 .shape(
@@ -159,7 +158,7 @@ public final class CinematicVfxTestManager {
         );
 
         /*
-         * Временное динамическое освещение.
+         * Динамическое освещение.
          */
         Vfx.light(
                 level,
