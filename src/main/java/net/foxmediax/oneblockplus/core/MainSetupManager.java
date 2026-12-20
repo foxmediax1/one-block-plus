@@ -1,11 +1,11 @@
-package net.foxmediax.oneblockplus.core;
+package net.foxmediax1.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
-import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax1.oneblockplus.OneBlockPlus;
 
 import java.util.List;
 
@@ -62,6 +62,9 @@ public final class MainSetupManager {
 
                     // Прогресс прохождения приветственного экрана.
                     "scoreboard objectives add oneblockplus-welcome-step dummy",
+
+                    // Состояние режима для административной панели.
+                    "scoreboard objectives add oneblockplus-mode dummy",
 
                     "function ija-one-block:infinite-block/set-default-settings",
 
@@ -123,6 +126,33 @@ public final class MainSetupManager {
                         exception
                 );
             }
+        }
+
+        /*
+         * Восстанавливаем состояние режима из сохранённых данных мира.
+         */
+        try {
+
+            OneBlockState state =
+                    OneBlockState.get(source.getLevel());
+
+            int modeValue =
+                    state.isModeRunning() ? 1 : 0;
+
+            source.getServer()
+                    .getCommands()
+                    .performPrefixedCommand(
+                            source,
+                            "scoreboard players set #mode oneblockplus-mode "
+                                    + modeValue
+                    );
+
+        } catch (RuntimeException exception) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Failed to restore One Block+ mode status.",
+                    exception
+            );
         }
 
         OneBlockPlus.LOGGER.info(
