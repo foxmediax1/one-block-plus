@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -23,9 +24,6 @@ public final class OneBlockTickManager {
     private OneBlockTickManager() {
     }
 
-    /**
-     * Регистрация серверного обработчика.
-     */
     public static void register() {
 
         if (registered) {
@@ -43,9 +41,6 @@ public final class OneBlockTickManager {
         );
     }
 
-    /**
-     * Регистрация игровой системы.
-     */
     public static void registerHandler(TickHandler handler) {
 
         Objects.requireNonNull(handler, "handler");
@@ -62,9 +57,6 @@ public final class OneBlockTickManager {
         );
     }
 
-    /**
-     * Основной серверный цикл.
-     */
     private static void onStartServerTick(
             MinecraftServer server
     ) {
@@ -74,7 +66,6 @@ public final class OneBlockTickManager {
         OneBlockState state =
                 OneBlockState.get(overworld);
 
-        // Автоматически определяем One Block-мир.
         if (!state.isJavaEngineEnabled()) {
 
             if (!containsOneBlockMarker(overworld)) {
@@ -89,10 +80,30 @@ public final class OneBlockTickManager {
         }
 
         /*
-         * Пауза или остановка режима:
-         * не выполняем игровые Java-обработчики.
+         * При паузе игровые системы не работают.
+         * Но HUD должен продолжать обновляться.
          */
         if (!state.isModeRunning()) {
+
+            for (TickHandler handler : HANDLERS) {
+
+                if (!(handler instanceof CounterHudManager)) {
+                    continue;
+                }
+
+                try {
+
+                    handler.tick(overworld, state);
+
+                } catch (RuntimeException exception) {
+
+                    OneBlockPlus.LOGGER.error(
+                            "One Block+ HUD handler failed.",
+                            exception
+                    );
+                }
+            }
+
             return;
         }
 
@@ -119,9 +130,6 @@ public final class OneBlockTickManager {
         }
     }
 
-    /**
-     * Проверка наличия маркера бесконечного блока.
-     */
     private static boolean containsOneBlockMarker(
             ServerLevel level
     ) {
