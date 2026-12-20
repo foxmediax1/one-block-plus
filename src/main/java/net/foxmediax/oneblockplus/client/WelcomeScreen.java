@@ -947,13 +947,11 @@ public final class WelcomeScreen extends ApricityScreen {
 
         int nextStep = progress + 1;
 
-        progress = nextStep;
+        // Блокируем повторные нажатия до ответа сервера.
         pending = true;
 
-        // Обновляем только прогресс и основную кнопку.
-        // Остальные элементы интерфейса не трогаем.
-        updateProgressDisplay();
-
+        // Не изменяем прогресс и DOM оптимистично.
+        // Интерфейс обновится один раз после ответа сервера.
         ClientPlayNetworking.send(
                 new WelcomeProgressPayload(nextStep)
         );
@@ -1236,8 +1234,6 @@ public final class WelcomeScreen extends ApricityScreen {
             return;
         }
 
-        Translation text = texts();
-
         setText(
                 document,
                 "progress-description",
@@ -1250,9 +1246,6 @@ public final class WelcomeScreen extends ApricityScreen {
                 progress + "/10"
         );
 
-        /*
-         * Обновляем основную кнопку.
-         */
         Element button =
                 document.getElementById("continue-button");
 
@@ -1275,17 +1268,17 @@ public final class WelcomeScreen extends ApricityScreen {
             );
         }
 
-        /*
-         * Обновляем ширину полосы прогресса.
-         */
         Element progressBar =
                 document.getElementById("progress-bar");
 
         if (progressBar != null) {
 
+            double progressScale =
+                    progress / (double) MAX_STEP;
+
             progressBar.setAttribute(
                     "style",
-                    "width: " + (progress * 10) + "%;"
+                    "transform: scaleX(" + progressScale + ");"
             );
         }
     }
