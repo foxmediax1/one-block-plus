@@ -8,16 +8,37 @@
     <meta name="aui-mouse-events" content="intercept">
 
     <style>
+        /* =====================================
+           БАЗОВЫЕ НАСТРОЙКИ
+           ===================================== */
+
         * {
             box-sizing: border-box;
+            scrollbar-width: none !important;
+            overscroll-behavior: none !important;
         }
 
-        html, body {
+        *::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
+        html,
+        body {
             width: 100%;
             height: 100%;
+            min-width: 0;
+            min-height: 0;
+
             margin: 0;
-            overflow: hidden;
+            padding: 0;
+
+            overflow: hidden !important;
             background: transparent;
+
+            scrollbar-width: none;
+            overscroll-behavior: none;
         }
 
         body {
@@ -25,28 +46,34 @@
             font-family: sans-serif;
         }
 
-        /* ==========================
-           ИГРОВОЙ МИР ЗА ОКНОМ
-           ========================== */
+        /* =====================================
+           ИГРОВОЙ МИР
+           ===================================== */
 
         .scene {
             position: relative;
+
             display: flex;
             align-items: center;
             justify-content: center;
 
-            width: 100vw;
-            height: 100vh;
-            padding: 20px;
+            width: 100%;
+            height: 100%;
 
-            overflow: hidden;
+            min-width: 0;
+            min-height: 0;
+
+            padding: 12px;
+
+            overflow: hidden !important;
             background: transparent;
         }
 
-        /* Затемняем игровой мир, но не саму панель. */
+        /* Затемнение игрового мира */
 
         .scene::before {
             content: "";
+
             position: absolute;
             z-index: 0;
             inset: 0;
@@ -56,9 +83,9 @@
             pointer-events: none;
         }
 
-        /* ==========================
-           ГЛАВНАЯ ПАНЕЛЬ
-           ========================== */
+        /* =====================================
+           ОСНОВНАЯ ПАНЕЛЬ
+           ===================================== */
 
         .welcome-card {
             position: relative;
@@ -67,13 +94,19 @@
             display: flex;
             flex-direction: column;
 
+            flex-shrink: 1;
+
             width: 100%;
             max-width: 840px;
-            max-height: calc(100vh - 40px);
 
-            padding: 27px 32px 23px;
+            max-height: calc(100% - 24px);
 
-            overflow-y: auto;
+            min-width: 0;
+            min-height: 0;
+
+            padding: 20px 28px 17px;
+
+            overflow: hidden !important;
 
             background: #111a11;
 
@@ -87,25 +120,31 @@
 
             opacity: 0;
             transform: translateY(13px);
+
             pointer-events: none;
         }
 
         .welcome-card::before {
             content: "";
+
             position: absolute;
             top: 0;
             left: 12px;
             right: 12px;
+
             height: 4px;
 
             background: #718b43;
-            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+
+            box-shadow:
+                    0 2px 0 rgba(0, 0, 0, 0.25);
 
             pointer-events: none;
         }
 
         .welcome-card::after {
             content: "";
+
             position: absolute;
             inset: 8px;
 
@@ -119,9 +158,9 @@
             pointer-events: auto;
         }
 
-        /* ==========================
+        /* =====================================
            ПИКСЕЛЬНЫЕ УГОЛКИ
-           ========================== */
+           ===================================== */
 
         .corner {
             position: absolute;
@@ -165,9 +204,9 @@
             border-right: 5px solid #a1ae65;
         }
 
-        /* ==========================
+        /* =====================================
            ВЕРХНЯЯ ПАНЕЛЬ
-           ========================== */
+           ===================================== */
 
         .topbar {
             position: relative;
@@ -176,6 +215,8 @@
             display: flex;
             align-items: center;
             justify-content: flex-start;
+
+            flex-shrink: 0;
 
             padding-bottom: 19px;
 
@@ -189,11 +230,11 @@
         }
 
         .brand-icon {
-            position: relative;
-
             display: flex;
             align-items: center;
             justify-content: center;
+
+            flex-shrink: 0;
 
             width: 46px;
             height: 46px;
@@ -238,32 +279,41 @@
             letter-spacing: 2px;
         }
 
-        /* ==========================
+        /* =====================================
            ОСНОВНАЯ ИНФОРМАЦИЯ
-           ========================== */
+           ===================================== */
 
         .content {
             position: relative;
             z-index: 2;
 
+            display: block;
+
             width: 100%;
+            min-width: 0;
+
             padding: 27px 2px 22px;
+
+            overflow: hidden;
         }
 
         .main-info {
             width: 100%;
+            min-width: 0;
         }
 
         .heading {
             margin: 0;
 
             color: #eff0df;
+
             font-size: 29px;
             line-height: 1.28;
             font-weight: 900;
             letter-spacing: -0.5px;
 
-            text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+            text-shadow:
+                    2px 2px 0 rgba(0, 0, 0, 0.35);
         }
 
         .heading-accent {
@@ -272,25 +322,29 @@
 
         .description {
             max-width: 720px;
+
             margin-top: 14px;
 
             color: #c1c9ad;
+
             font-size: 12px;
             line-height: 1.8;
         }
 
         .description-secondary {
             max-width: 720px;
+
             margin-top: 8px;
 
             color: #929e80;
+
             font-size: 11px;
             line-height: 1.8;
         }
 
-        /* ==========================
+        /* =====================================
            ВОЗМОЖНОСТИ ПРОЕКТА
-           ========================== */
+           ===================================== */
 
         .features {
             margin-top: 22px;
@@ -300,6 +354,7 @@
             margin-bottom: 12px;
 
             color: #bdc895;
+
             font-size: 9px;
             font-weight: 900;
             letter-spacing: 2px;
@@ -307,20 +362,28 @@
 
         .feature-list {
             display: grid;
+
             grid-template-columns: repeat(2, minmax(0, 1fr));
+
             gap: 9px;
+
+            width: 100%;
         }
 
         .feature {
             display: flex;
             align-items: center;
+
             gap: 11px;
 
+            min-width: 0;
             min-height: 43px;
+
             padding: 9px 11px;
 
             border: 1px solid #39482d;
             border-left: 4px solid #718b43;
+
             border-radius: 0;
 
             background: #1b2819;
@@ -343,23 +406,28 @@
             flex-shrink: 0;
 
             color: #b5c77e;
+
             font-size: 10px;
             font-weight: 900;
         }
 
         .feature-text {
+            min-width: 0;
+
             color: #d0d5bd;
+
             font-size: 11px;
             line-height: 1.5;
         }
 
-        /* ==========================
+        /* =====================================
            СОЗДАТЕЛЬ ПРОЕКТА
-           ========================== */
+           ===================================== */
 
         .author-block {
             display: flex;
             align-items: center;
+
             gap: 11px;
 
             margin-top: 19px;
@@ -369,6 +437,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
+
+            flex-shrink: 0;
 
             width: 32px;
             height: 32px;
@@ -392,6 +462,7 @@
 
         .author-heading {
             color: #9da985;
+
             font-size: 8px;
             font-weight: 900;
             letter-spacing: 1.5px;
@@ -399,8 +470,10 @@
 
         .author-link {
             color: #c1d58a;
+
             font-size: 11px;
             font-weight: 800;
+
             text-decoration: none;
             cursor: pointer;
         }
@@ -410,9 +483,9 @@
             text-decoration: underline;
         }
 
-        /* ==========================
+        /* =====================================
            НИЖНЯЯ ПАНЕЛЬ
-           ========================== */
+           ===================================== */
 
         .bottom-section {
             position: relative;
@@ -420,6 +493,9 @@
 
             display: flex;
             align-items: center;
+
+            flex-shrink: 0;
+
             gap: 24px;
 
             padding-top: 19px;
@@ -436,6 +512,7 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
+
             gap: 12px;
 
             margin-bottom: 9px;
@@ -443,13 +520,17 @@
 
         .progress-heading {
             color: #b8c393;
+
             font-size: 9px;
             font-weight: 900;
             letter-spacing: 1.7px;
         }
 
         .step-count {
+            flex-shrink: 0;
+
             color: #d0dd9e;
+
             font-size: 12px;
             font-weight: 900;
         }
@@ -464,7 +545,9 @@
             border-radius: 0;
 
             background: #202a1b;
-            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.5);
+
+            box-shadow:
+                    inset 0 1px 3px rgba(0, 0, 0, 0.5);
         }
 
         .progress-bar {
@@ -477,26 +560,30 @@
                     #9db85e
             );
 
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            box-shadow:
+                    inset 0 1px 0 rgba(255, 255, 255, 0.15);
 
             transition: width 300ms ease;
         }
 
         .progress-description {
             min-height: 15px;
+
             margin-top: 8px;
 
             color: #929d7c;
+
             font-size: 10px;
         }
 
-        /* ==========================
+        /* =====================================
            КНОПКА
-           ========================== */
+           ===================================== */
 
         .action-area {
-            width: 225px;
             flex-shrink: 0;
+
+            width: 225px;
         }
 
         .action-button {
@@ -504,6 +591,7 @@
 
             width: 100%;
             min-height: 45px;
+
             padding: 12px 15px;
 
             border: 2px solid #879c52;
@@ -523,6 +611,7 @@
                     3px 3px 0 rgba(0, 0, 0, 0.35);
 
             font-family: sans-serif;
+
             font-size: 10px;
             font-weight: 900;
             letter-spacing: 1.4px;
@@ -542,6 +631,7 @@
 
         .action-button:active:not(:disabled) {
             transform: translateY(1px);
+
             box-shadow:
                     inset 0 2px 0 rgba(0, 0, 0, 0.16),
                     1px 1px 0 rgba(0, 0, 0, 0.35);
@@ -566,24 +656,29 @@
             margin-top: 9px;
 
             color: #8d9872;
+
             font-size: 8px;
             font-weight: 900;
             letter-spacing: 1.5px;
+
             text-align: center;
         }
 
-        /* ==========================
-           ПОДГОТОВКА
-           ========================== */
+        /* =====================================
+           ЭКРАН ПОДГОТОВКИ
+           ===================================== */
 
         .loading-layer {
             position: absolute;
             z-index: 10;
+
             inset: 0;
 
             display: flex;
             align-items: center;
             justify-content: center;
+
+            overflow: hidden;
 
             background: transparent;
 
@@ -606,9 +701,11 @@
             display: flex;
             flex-direction: column;
             align-items: center;
+
             gap: 12px;
 
             min-width: 235px;
+
             padding: 22px 27px;
 
             border: 2px solid #718747;
@@ -653,6 +750,7 @@
 
         .loading-title {
             color: #dbe6b9;
+
             font-size: 9px;
             font-weight: 900;
             letter-spacing: 2px;
@@ -663,9 +761,9 @@
             font-size: 10px;
         }
 
-        /* ==========================
+        /* =====================================
            АНИМАЦИИ
-           ========================== */
+           ===================================== */
 
         @keyframes panel-appear {
             from {
@@ -699,32 +797,231 @@
             }
         }
 
-        /* ==========================
-           АДАПТИВНОСТЬ
-           ========================== */
+        /* =====================================
+           КОМПАКТНЫЙ РЕЖИМ
+           ===================================== */
 
-        @media (max-width: 650px) {
-            .scene {
-                padding: 10px;
+        @media (max-height: 750px) {
+            .welcome-card {
+                padding-top: 15px;
+                padding-bottom: 13px;
             }
 
-            .welcome-card {
-                max-height: calc(100vh - 20px);
-                padding: 22px 17px;
+            .topbar {
+                padding-bottom: 12px;
+            }
+
+            .brand-icon {
+                width: 38px;
+                height: 38px;
+                font-size: 19px;
+            }
+
+            .content {
+                padding-top: 14px;
+                padding-bottom: 12px;
             }
 
             .heading {
-                font-size: 24px;
+                font-size: 25px;
+                line-height: 1.2;
+            }
+
+            .description {
+                margin-top: 9px;
+                line-height: 1.55;
+            }
+
+            .description-secondary {
+                margin-top: 5px;
+                line-height: 1.5;
+            }
+
+            .features {
+                margin-top: 13px;
+            }
+
+            .features-heading {
+                margin-bottom: 7px;
+            }
+
+            .feature-list {
+                gap: 5px;
+            }
+
+            .feature {
+                min-height: 34px;
+                padding: 6px 9px;
+            }
+
+            .author-block {
+                margin-top: 11px;
+            }
+
+            .bottom-section {
+                padding-top: 12px;
+                gap: 16px;
+            }
+
+            .progress-description {
+                margin-top: 5px;
+            }
+
+            .action-button {
+                min-height: 39px;
+                padding: 9px 12px;
+            }
+
+            .footer {
+                margin-top: 5px;
+            }
+        }
+
+        /* =====================================
+           МАЛЕНЬКАЯ ВЫСОТА ЭКРАНА
+           ===================================== */
+
+        @media (max-height: 550px) {
+            .scene {
+                padding: 5px;
+            }
+
+            .welcome-card {
+                max-height: calc(100% - 10px);
+                padding: 10px 20px;
+            }
+
+            .topbar {
+                padding-bottom: 8px;
+            }
+
+            .brand-icon {
+                width: 30px;
+                height: 30px;
+                font-size: 16px;
+            }
+
+            .brand-title {
+                font-size: 14px;
+            }
+
+            .brand-subtitle {
+                margin-top: 2px;
+                font-size: 8px;
+            }
+
+            .content {
+                padding: 9px 2px 8px;
+            }
+
+            .heading {
+                font-size: 21px;
+                line-height: 1.15;
+            }
+
+            .description {
+                margin-top: 6px;
+                font-size: 10px;
+                line-height: 1.4;
+            }
+
+            .description-secondary {
+                margin-top: 4px;
+                font-size: 9px;
+                line-height: 1.4;
+            }
+
+            .features {
+                margin-top: 8px;
+            }
+
+            .features-heading {
+                margin-bottom: 5px;
+            }
+
+            .feature-list {
+                gap: 4px;
+            }
+
+            .feature {
+                min-height: 27px;
+                padding: 4px 7px;
+            }
+
+            .feature-text {
+                font-size: 10px;
+            }
+
+            .feature-mark {
+                font-size: 9px;
+            }
+
+            .author-block {
+                margin-top: 7px;
+            }
+
+            .author-icon {
+                width: 25px;
+                height: 25px;
+            }
+
+            .bottom-section {
+                padding-top: 8px;
+                gap: 12px;
+            }
+
+            .progress-description {
+                margin-top: 4px;
+                font-size: 9px;
+            }
+
+            .action-area {
+                width: 190px;
+            }
+
+            .action-button {
+                min-height: 33px;
+                padding: 7px 10px;
+                font-size: 9px;
+            }
+
+            .footer {
+                margin-top: 4px;
+                font-size: 7px;
+            }
+        }
+
+        /* =====================================
+           УЗКОЕ ОКНО
+           ===================================== */
+
+        @media (max-width: 650px) {
+            .scene {
+                padding: 8px;
+            }
+
+            .welcome-card {
+                max-height: calc(100% - 16px);
+                padding: 18px 15px;
+            }
+
+            .heading {
+                font-size: 23px;
             }
 
             .feature-list {
                 grid-template-columns: 1fr;
+                gap: 6px;
+            }
+
+            .feature {
+                min-height: 32px;
             }
 
             .bottom-section {
                 flex-direction: column;
                 align-items: stretch;
-                gap: 14px;
+                gap: 12px;
             }
 
             .action-area {
@@ -732,27 +1029,66 @@
             }
         }
 
-        @media (max-height: 650px) {
+        /* =====================================
+           УЗКОЕ И НИЗКОЕ ОКНО
+           ===================================== */
+
+        @media (max-width: 650px) and (max-height: 650px) {
             .welcome-card {
-                padding-top: 17px;
-                padding-bottom: 17px;
+                padding: 10px 13px;
+            }
+
+            .topbar {
+                padding-bottom: 8px;
             }
 
             .content {
-                padding-top: 17px;
-                padding-bottom: 16px;
+                padding: 9px 2px;
+            }
+
+            .heading {
+                font-size: 20px;
+            }
+
+            .description {
+                margin-top: 5px;
+                font-size: 10px;
+                line-height: 1.4;
+            }
+
+            .description-secondary {
+                margin-top: 3px;
+                font-size: 9px;
+                line-height: 1.4;
             }
 
             .features {
-                margin-top: 14px;
+                margin-top: 7px;
+            }
+
+            .features-heading {
+                margin-bottom: 5px;
+            }
+
+            .feature {
+                min-height: 25px;
+                padding: 3px 6px;
+            }
+
+            .feature-text {
+                font-size: 9px;
             }
 
             .author-block {
-                margin-top: 12px;
+                margin-top: 6px;
             }
 
             .bottom-section {
-                padding-top: 13px;
+                padding-top: 7px;
+            }
+
+            .action-button {
+                min-height: 32px;
             }
         }
     </style>
@@ -763,6 +1099,8 @@
 <div class="scene">
 
     <main class="welcome-card">
+
+        <!-- Углы панели -->
 
         <div class="corner corner-tl"></div>
         <div class="corner corner-tr"></div>
@@ -821,6 +1159,7 @@
 
                         <div class="feature">
                             <div class="feature-mark">01 //</div>
+
                             <div class="feature-text" id="feature-1">
                                 Adventures and world exploration
                             </div>
@@ -828,6 +1167,7 @@
 
                         <div class="feature">
                             <div class="feature-mark">02 //</div>
+
                             <div class="feature-text" id="feature-2">
                                 A story and new gameplay phases
                             </div>
@@ -835,6 +1175,7 @@
 
                         <div class="feature">
                             <div class="feature-mark">03 //</div>
+
                             <div class="feature-text" id="feature-3">
                                 Interesting gameplay mechanics
                             </div>
@@ -842,6 +1183,7 @@
 
                         <div class="feature">
                             <div class="feature-mark">04 //</div>
+
                             <div class="feature-text" id="feature-4">
                                 An improved experience and much more
                             </div>
@@ -879,7 +1221,7 @@
 
         </section>
 
-        <!-- Нижняя панель -->
+        <!-- Прогресс и кнопка -->
 
         <section class="bottom-section">
 
@@ -887,7 +1229,10 @@
 
                 <div class="progress-top">
 
-                    <div class="progress-heading" id="progress-heading">
+                    <div
+                            class="progress-heading"
+                            id="progress-heading"
+                    >
                         YOUR PROGRESS
                     </div>
 
@@ -935,7 +1280,7 @@
 
     </main>
 
-    <!-- Подготовка -->
+    <!-- Окно подготовки -->
 
     <div class="loading-layer">
 
