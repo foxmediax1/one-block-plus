@@ -8,10 +8,7 @@
 	],
 	"client": [
 		"CreateWorldScreenMixin",
-		"WorldCreationUiStateMixin",
-		"CinematicCameraMixin",
-		"CameraAccessor",
-		"CinematicPlayerRenderMixin"
+		"WorldCreationUiStateMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
