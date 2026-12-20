@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import com.mojang.serialization.Codec;
@@ -12,6 +11,10 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 public final class OneBlockState extends SavedData {
+
+    public static final int MODE_STOPPED = -1;
+    public static final int MODE_PAUSED = 0;
+    public static final int MODE_RUNNING = 1;
 
     private static final Codec<OneBlockState> CODEC =
             RecordCodecBuilder.create(instance -> instance.group(
@@ -64,7 +67,12 @@ public final class OneBlockState extends SavedData {
                     Codec.INT.optionalFieldOf(
                             "end_portal_effects",
                             0
-                    ).forGetter(OneBlockState::getEndPortalEffects)
+                    ).forGetter(OneBlockState::getEndPortalEffects),
+
+                    Codec.INT.optionalFieldOf(
+                            "mode_status",
+                            MODE_RUNNING
+                    ).forGetter(OneBlockState::getModeStatus)
 
             ).apply(instance, OneBlockState::new));
 
@@ -95,6 +103,8 @@ public final class OneBlockState extends SavedData {
 
     private int endPortalEffects;
 
+    private int modeStatus;
+
     public OneBlockState() {
         this(
                 false,
@@ -106,7 +116,8 @@ public final class OneBlockState extends SavedData {
                 0,
                 0,
                 0,
-                0
+                0,
+                MODE_RUNNING
         );
     }
 
@@ -120,7 +131,8 @@ public final class OneBlockState extends SavedData {
             int upgradeSecondClock,
             int persistentBarrierTicks,
             int monsterPartyCountdown,
-            int endPortalEffects
+            int endPortalEffects,
+            int modeStatus
     ) {
         this.initialized = initialized;
         this.javaEngineEnabled = javaEngineEnabled;
@@ -137,6 +149,8 @@ public final class OneBlockState extends SavedData {
         this.monsterPartyCountdown = monsterPartyCountdown;
 
         this.endPortalEffects = endPortalEffects;
+
+        this.modeStatus = normalizeModeStatus(modeStatus);
     }
 
     /**
@@ -287,5 +301,38 @@ public final class OneBlockState extends SavedData {
 
         this.endPortalEffects = value;
         setDirty();
+    }
+
+    public int getModeStatus() {
+        return modeStatus;
+    }
+
+    public boolean isModeRunning() {
+        return modeStatus == MODE_RUNNING;
+    }
+
+    public void setModeStatus(int value) {
+
+        int normalized = normalizeModeStatus(value);
+
+        if (this.modeStatus == normalized) {
+            return;
+        }
+
+        this.modeStatus = normalized;
+        setDirty();
+    }
+
+    private static int normalizeModeStatus(int value) {
+
+        if (value == MODE_RUNNING) {
+            return MODE_RUNNING;
+        }
+
+        if (value == MODE_PAUSED) {
+            return MODE_PAUSED;
+        }
+
+        return MODE_STOPPED;
     }
 }
