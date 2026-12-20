@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.network;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -12,7 +13,9 @@ public record AdminPanelStatePayload(
         boolean authorized,
         int mode,
         String players,
-        String message
+        String message,
+        boolean blockCounterVisible,
+        boolean commandFeedbackEnabled
 ) implements CustomPacketPayload {
 
     public static final Type<AdminPanelStatePayload> TYPE =
@@ -29,12 +32,22 @@ public record AdminPanelStatePayload(
             > STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BOOL,
             AdminPanelStatePayload::authorized,
+
             ByteBufCodecs.VAR_INT,
             AdminPanelStatePayload::mode,
+
             ByteBufCodecs.STRING_UTF8,
             AdminPanelStatePayload::players,
+
             ByteBufCodecs.STRING_UTF8,
             AdminPanelStatePayload::message,
+
+            ByteBufCodecs.BOOL,
+            AdminPanelStatePayload::blockCounterVisible,
+
+            ByteBufCodecs.BOOL,
+            AdminPanelStatePayload::commandFeedbackEnabled,
+
             AdminPanelStatePayload::new
     );
 
