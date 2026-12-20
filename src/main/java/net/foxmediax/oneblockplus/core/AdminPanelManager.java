@@ -15,8 +15,8 @@ import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.Scoreboard;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
-import net.foxmediax1.oneblockplus.network.AdminPanelActionPayload;
-import net.foxmediax1.oneblockplus.network.AdminPanelStatePayload;
+import net.foxmediax.oneblockplus.network.AdminPanelActionPayload;
+import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
 import java.util.Comparator;
 import java.util.List;
@@ -99,7 +99,7 @@ public final class AdminPanelManager {
 
         try {
 
-            MinecraftServer server = player.getServer();
+            MinecraftServer server = player.level().getServer();
 
             if (server == null) {
                 return;
@@ -109,10 +109,14 @@ public final class AdminPanelManager {
                     player.createCommandSourceStack();
 
             /*
-             * Проверка прав оператора.
-             * Все административные действия проверяются на сервере.
+             * В одиночной игре разрешаем управление владельцу мира.
+             * В сетевой игре — только операторам.
              */
-            if (!source.hasPermission(2)) {
+            boolean isAdmin =
+                    server.isSingleplayerOwner(player.nameAndId())
+                            || server.getPlayerList().isOp(player.nameAndId());
+
+            if (!isAdmin) {
 
                 sendState(
                         player,
@@ -546,7 +550,7 @@ public final class AdminPanelManager {
             return;
         }
 
-        MinecraftServer server = admin.getServer();
+        MinecraftServer server = admin.level().getServer();
 
         if (server == null) {
             return;
@@ -617,7 +621,7 @@ public final class AdminPanelManager {
             String message
     ) {
 
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
 
         if (server == null) {
             return;
@@ -640,7 +644,7 @@ public final class AdminPanelManager {
                 server.getPlayerList()
                         .getPlayers()
                         .stream()
-                        .map(p -> p.getGameProfile().getName())
+                        .map(p -> p.getGameProfile().name())
                         .sorted(Comparator.naturalOrder())
                         .toList();
 
