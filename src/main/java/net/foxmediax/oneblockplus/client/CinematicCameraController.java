@@ -301,8 +301,7 @@ public final class CinematicCameraController {
 
         accessor.oneblockplus$setRotation(
                 yaw,
-                pitch,
-                0.0F
+                pitch
         );
 
         /*
