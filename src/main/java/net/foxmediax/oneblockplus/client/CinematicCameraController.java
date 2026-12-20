@@ -1,37 +1,52 @@
 
 package net.foxmediax.oneblockplus.client;
 
-import net.foxmediax.oneblockplus.mixin.CameraAccessor;
-
-import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.culling.Frustum;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.core.BlockPos;
+import net.minecraft.server.integrated.IntegratedServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
-import org.joml.Matrix4f;
-import org.joml.Quaternionf;
-import org.joml.Vector3fc;
+import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 public final class CinematicCameraController {
 
     private static final double NANOS_PER_TICK =
             50_000_000.0D;
 
-    private static volatile List<Keyframe> keyframes =
+    private static final long SPECTATOR_TIMEOUT_NANOS =
+            5_000_000_000L;
+
+    private static List<Keyframe> keyframes =
             List.of();
 
-    private static volatile long startTimeNanos;
+    private static boolean waitingForSpectator;
+    private static boolean active;
+
+    private static long startTimeNanos;
+    private static long requestTimeNanos;
+
+    private static UUID activePlayerId;
+
+    private static GameType previousGameType;
+    private static CameraType previousCameraType;
+
+    private static double eyeHeight;
 
     private CinematicCameraController() {
     }
 
     /**
-     * Одна контрольная точка маршрута камеры.
+     * Контрольная точка маршрута камеры.
+     *
+     * position — положение камеры (глаз игрока).
+     * lookAt — точка, на которую смотрит камера.
+     * durationTicks — время движения от предыдущей точки.
      */
     public record Keyframe(
             Vec3 position,
@@ -60,70 +75,72 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запускает заданную последовательность движения камеры.
-     */
-    public static void play(
-            List<Keyframe> path
-    ) {
-
-        Objects.requireNonNull(path);
-
-        if (path.size() < 2) {
-
-            throw new IllegalArgumentException(
-                    "A camera path must contain at least two keyframes."
-            );
-        }
-
-        if (path.get(0).durationTicks() != 0) {
-
-            throw new IllegalArgumentException(
-                    "The first camera keyframe must have zero duration."
-            );
-        }
-
-        for (int i = 1; i < path.size(); i++) {
-
-            if (path.get(i).durationTicks() <= 0) {
-
-                throw new IllegalArgumentException(
-                        "Every camera path segment must have positive duration."
-                );
-            }
-        }
-
-        keyframes = List.copyOf(path);
-
-        startTimeNanos = System.nanoTime();
-    }
-
-    /**
-     * Демонстрационный маршрут.
+     * Запускает демонстрацию камеры.
+     *
+     * Игрок переходит в режим наблюдателя,
+     * а его собственная позиция и поворот
+     * изменяются согласно маршруту.
      */
     public static void playDemo(
             Minecraft client
     ) {
 
         if (client.player == null
-                || client.level == null) {
+                || client.level == null
+                || isActive()) {
 
             return;
         }
 
-        Camera camera =
-                client.gameRenderer.getMainCamera();
+        /*
+         * Для текущего теста используем
+         * встроенный сервер одиночного мира.
+         */
+        IntegratedServer server =
+                client.getSingleplayerServer();
+
+        if (server == null) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cinematic camera test requires a singleplayer world."
+            );
+
+            return;
+        }
+
+        var player = client.player;
+
+        UUID playerId = player.getUUID();
+
+        /*
+         * Запоминаем первоначальные настройки.
+         */
+        previousGameType =
+                client.gameMode.getPlayerMode();
+
+        previousCameraType =
+                client.options.getCameraType();
+
+        eyeHeight =
+                player.getEyeHeight();
+
+        activePlayerId =
+                playerId;
+
+        /*
+         * Переключаем вид от первого лица,
+         * чтобы камера находилась непосредственно
+         * в точке обзора игрока.
+         */
+        client.options.setCameraType(
+                CameraType.FIRST_PERSON
+        );
 
         Vec3 initialPosition =
-                camera.position();
+                player.getEyePosition();
 
-        Vector3fc forward =
-                camera.forwardVector();
-
-        Vec3 lookDirection = new Vec3(
-                forward.x(),
-                forward.y(),
-                forward.z()
-        );
+        Vec3 lookDirection =
+                player.getViewVector(1.0F);
 
         if (lookDirection.lengthSqr() < 0.000001D) {
 
@@ -135,7 +152,8 @@ public final class CinematicCameraController {
 
         } else {
 
-            lookDirection = lookDirection.normalize();
+            lookDirection =
+                    lookDirection.normalize();
         }
 
         Vec3 initialLookAt =
@@ -144,95 +162,188 @@ public final class CinematicCameraController {
                 );
 
         Vec3 focus =
-                client.player.position().add(
+                player.position().add(
                         0.0D,
                         1.0D,
                         0.0D
                 );
 
-        play(
-                List.of(
+        /*
+         * Создаём маршрут продолжительностью 10 секунд.
+         */
+        keyframes = List.of(
 
-                        new Keyframe(
-                                initialPosition,
-                                initialLookAt,
-                                0
+                new Keyframe(
+                        initialPosition,
+                        initialLookAt,
+                        0
+                ),
+
+                /*
+                 * Камера отлетает назад и вверх.
+                 */
+                new Keyframe(
+                        focus.add(
+                                0.0D,
+                                3.0D,
+                                -8.0D
                         ),
+                        focus,
+                        40
+                ),
 
-                        new Keyframe(
-                                focus.add(
-                                        0.0D,
-                                        3.0D,
-                                        -8.0D
-                                ),
-                                focus,
-                                40
+                /*
+                 * Облёт справа.
+                 */
+                new Keyframe(
+                        focus.add(
+                                8.0D,
+                                3.0D,
+                                0.0D
                         ),
+                        focus,
+                        40
+                ),
 
-                        new Keyframe(
-                                focus.add(
-                                        8.0D,
-                                        3.0D,
-                                        0.0D
-                                ),
-                                focus,
-                                40
+                /*
+                 * Облёт сзади.
+                 */
+                new Keyframe(
+                        focus.add(
+                                0.0D,
+                                4.0D,
+                                8.0D
                         ),
+                        focus,
+                        40
+                ),
 
-                        new Keyframe(
-                                focus.add(
-                                        0.0D,
-                                        4.0D,
-                                        8.0D
-                                ),
-                                focus,
-                                40
+                /*
+                 * Облёт слева.
+                 */
+                new Keyframe(
+                        focus.add(
+                                -8.0D,
+                                3.0D,
+                                0.0D
                         ),
+                        focus,
+                        40
+                ),
 
-                        new Keyframe(
-                                focus.add(
-                                        -8.0D,
-                                        3.0D,
-                                        0.0D
-                                ),
-                                focus,
-                                40
-                        ),
-
-                        new Keyframe(
-                                initialPosition,
-                                initialLookAt,
-                                40
-                        )
+                /*
+                 * Возвращение к исходной позиции.
+                 */
+                new Keyframe(
+                        initialPosition,
+                        initialLookAt,
+                        40
                 )
+        );
+
+        waitingForSpectator = true;
+        active = false;
+
+        requestTimeNanos =
+                System.nanoTime();
+
+        /*
+         * Серверная сторона переводит игрока
+         * в режим наблюдателя.
+         */
+        server.execute(() -> {
+
+            ServerPlayer serverPlayer =
+                    server.getPlayerList().getPlayer(
+                            playerId
+                    );
+
+            if (serverPlayer == null) {
+
+                client.execute(() ->
+                        cancel(client)
+                );
+
+                return;
+            }
+
+            serverPlayer.setDeltaMovement(
+                    Vec3.ZERO
+            );
+
+            serverPlayer.setGameMode(
+                    GameType.SPECTATOR
+            );
+        });
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic spectator camera test requested for {}.",
+                player.getName().getString()
         );
     }
 
     /**
-     * Останавливает управление кинематографической камерой.
+     * Вызывается каждый клиентский тик.
+     *
+     * Движется настоящий игрок, поэтому
+     * основная камера Minecraft автоматически
+     * следует за ним.
      */
-    public static void stop() {
-
-        keyframes = List.of();
-    }
-
-    public static boolean isActive() {
-
-        return !keyframes.isEmpty();
-    }
-
-    /**
-     * Синхронизирует настоящую камеру Minecraft
-     * и состояние камеры рендеринга.
-     */
-    public static void apply(
-            CameraRenderState cameraState,
-            Camera camera
+    public static void tick(
+            Minecraft client
     ) {
 
-        List<Keyframe> path = keyframes;
+        if (!waitingForSpectator && !active) {
+            return;
+        }
 
-        if (path.size() < 2) {
+        if (client.player == null
+                || activePlayerId == null
+                || !activePlayerId.equals(
+                client.player.getUUID()
+        )) {
+
+            cancel(client);
+
+            return;
+        }
+
+        /*
+         * Ждём подтверждения от сервера,
+         * что игрок действительно перешёл
+         * в режим наблюдателя.
+         */
+        if (waitingForSpectator) {
+
+            if (client.gameMode.getPlayerMode()
+                    == GameType.SPECTATOR) {
+
+                waitingForSpectator = false;
+                active = true;
+
+                startTimeNanos =
+                        System.nanoTime();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic spectator camera started."
+                );
+
+            } else if (
+                    System.nanoTime() - requestTimeNanos
+                            > SPECTATOR_TIMEOUT_NANOS
+            ) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Could not switch player to spectator mode."
+                );
+
+                cancel(client);
+
+                return;
+            }
+        }
+
+        if (!active) {
             return;
         }
 
@@ -240,17 +351,54 @@ public final class CinematicCameraController {
                 (System.nanoTime() - startTimeNanos)
                         / NANOS_PER_TICK;
 
-        CameraPose pose = sample(
-                path,
-                elapsedTicks
-        );
+        CameraPose pose =
+                sample(
+                        keyframes,
+                        elapsedTicks
+                );
 
+        /*
+         * Если маршрут завершён,
+         * применяем последнюю точку и возвращаем
+         * первоначальный режим игры.
+         */
         if (pose == null) {
 
-            stop();
+            CameraPose lastPose =
+                    keyframes.get(
+                            keyframes.size() - 1
+                    );
+
+            applyPose(
+                    client.player,
+                    lastPose
+            );
+
+            finish(
+                    client,
+                    lastPose
+            );
 
             return;
         }
+
+        applyPose(
+                client.player,
+                pose
+        );
+    }
+
+    /**
+     * Перемещает самого игрока.
+     *
+     * Поскольку игрок находится в режиме
+     * наблюдателя, камера следует за его позицией
+     * без столкновений с блоками.
+     */
+    private static void applyPose(
+            net.minecraft.client.player.LocalPlayer player,
+            CameraPose pose
+    ) {
 
         Vec3 position =
                 pose.position();
@@ -262,121 +410,65 @@ public final class CinematicCameraController {
             return;
         }
 
-        direction = direction.normalize();
+        direction =
+                direction.normalize();
 
-        /*
-         * Вычисляем углы настоящей камеры Minecraft.
-         */
-        double horizontalLength = Math.sqrt(
-                direction.x * direction.x
-                        + direction.z * direction.z
-        );
+        double horizontalLength =
+                Math.sqrt(
+                        direction.x * direction.x
+                                + direction.z * direction.z
+                );
 
-        float pitch = (float) -Math.toDegrees(
-                Math.atan2(
-                        direction.y,
-                        horizontalLength
-                )
-        );
+        float pitch =
+                (float) -Math.toDegrees(
+                        Math.atan2(
+                                direction.y,
+                                horizontalLength
+                        )
+                );
 
-        float yaw = (float) Math.toDegrees(
-                Math.atan2(
-                        -direction.x,
-                        direction.z
-                )
-        );
-
-        /*
-         * Сначала обновляем настоящую камеру.
-         *
-         * Благодаря этому остальные системы Minecraft
-         * также будут получать правильную позицию.
-         */
-        CameraAccessor accessor =
-                (CameraAccessor) (Object) camera;
-
-        accessor.oneblockplus$setPosition(
-                position
-        );
-
-        accessor.oneblockplus$setRotation(
-                yaw,
-                pitch
-        );
-
-        /*
-         * Получаем окончательные значения непосредственно
-         * из настоящего объекта Camera.
-         */
-        Vec3 actualPosition =
-                camera.position();
-
-        BlockPos actualBlockPosition =
-                camera.blockPosition();
-
-        Quaternionf actualOrientation =
-                new Quaternionf(camera.rotation());
-
-        Matrix4f actualViewRotation =
-                camera.getViewRotationMatrix(
-                        new Matrix4f()
+        float yaw =
+                (float) Math.toDegrees(
+                        Math.atan2(
+                                -direction.x,
+                                direction.z
+                        )
                 );
 
         /*
-         * Синхронизируем состояние рендеринга.
+         * Координата маршрута задаёт положение глаз.
+         * Для сущности игрока переводим её в координату ног.
          */
-        cameraState.pos =
-                actualPosition;
+        double playerY =
+                position.y - eyeHeight;
 
-        cameraState.blockPos =
-                actualBlockPosition;
-
-        cameraState.xRot =
-                camera.xRot();
-
-        cameraState.yRot =
-                camera.yRot();
-
-        cameraState.orientation.set(
-                actualOrientation
-        );
-
-        cameraState.viewRotationMatrix.set(
-                actualViewRotation
+        /*
+         * Сбрасываем остаточную скорость.
+         */
+        player.setDeltaMovement(
+                Vec3.ZERO
         );
 
         /*
-         * Получаем актуальную область видимости
-         * из той же камеры, которую использует игра.
+         * Перемещаем самого игрока.
          */
-        Frustum frustum =
-                camera.getCullFrustum();
-
-        cameraState.cullFrustum =
-                frustum;
+        player.setPos(
+                position.x,
+                playerY,
+                position.z
+        );
 
         /*
-         * Обновляем информацию о жидкости вокруг камеры.
+         * Изменяем направление взгляда игрока.
          */
-        cameraState.fogType =
-                camera.getFluidInCamera();
-
-        /*
-         * Отключаем остаточные покачивания,
-         * связанные с движением игрока.
-         */
-        if (cameraState.entityRenderState != null) {
-
-            cameraState.entityRenderState.bob =
-                    0.0F;
-
-            cameraState.entityRenderState.backwardsInterpolatedWalkDistance =
-                    0.0F;
-        }
+        player.setRot(
+                yaw,
+                pitch
+        );
     }
 
     /**
-     * Вычисляет положение камеры между ключевыми точками.
+     * Интерполяция между контрольными точками.
      */
     private static CameraPose sample(
             List<Keyframe> path,
@@ -393,17 +485,17 @@ public final class CinematicCameraController {
             Keyframe to =
                     path.get(i);
 
-            double segmentDuration =
+            double duration =
                     to.durationTicks();
 
             double segmentEnd =
-                    segmentStart + segmentDuration;
+                    segmentStart + duration;
 
             if (elapsedTicks <= segmentEnd) {
 
                 double progress =
                         (elapsedTicks - segmentStart)
-                                / segmentDuration;
+                                / duration;
 
                 progress = Math.clamp(
                         progress,
@@ -412,7 +504,7 @@ public final class CinematicCameraController {
                 );
 
                 /*
-                 * Плавное начало и завершение движения.
+                 * Плавное ускорение и замедление.
                  */
                 double easedProgress =
                         progress * progress
@@ -440,5 +532,167 @@ public final class CinematicCameraController {
         }
 
         return null;
+    }
+
+    /**
+     * Завершает катсцену и восстанавливает
+     * первоначальный режим игрока.
+     */
+    private static void finish(
+            Minecraft client,
+            CameraPose finalPose
+    ) {
+
+        Vec3 position =
+                finalPose.position();
+
+        Vec3 direction =
+                finalPose.lookAt().subtract(position);
+
+        if (direction.lengthSqr() < 0.000001D) {
+
+            direction =
+                    new Vec3(0.0D, 0.0D, 1.0D);
+        }
+
+        direction =
+                direction.normalize();
+
+        double horizontalLength =
+                Math.sqrt(
+                        direction.x * direction.x
+                                + direction.z * direction.z
+                );
+
+        float pitch =
+                (float) -Math.toDegrees(
+                        Math.atan2(
+                                direction.y,
+                                horizontalLength
+                        )
+                );
+
+        float yaw =
+                (float) Math.toDegrees(
+                        Math.atan2(
+                                -direction.x,
+                                direction.z
+                        )
+                );
+
+        Vec3 finalPlayerPosition =
+                new Vec3(
+                        position.x,
+                        position.y - eyeHeight,
+                        position.z
+                );
+
+        UUID playerId =
+                activePlayerId;
+
+        GameType gameTypeToRestore =
+                previousGameType;
+
+        CameraType cameraTypeToRestore =
+                previousCameraType;
+
+        IntegratedServer server =
+                client.getSingleplayerServer();
+
+        /*
+         * Финальная синхронизация позиции с сервером.
+         */
+        if (server != null) {
+
+            server.execute(() -> {
+
+                ServerPlayer serverPlayer =
+                        server.getPlayerList().getPlayer(
+                                playerId
+                        );
+
+                if (serverPlayer == null) {
+                    return;
+                }
+
+                serverPlayer.setDeltaMovement(
+                        Vec3.ZERO
+                );
+
+                serverPlayer.connection.teleport(
+                        finalPlayerPosition.x,
+                        finalPlayerPosition.y,
+                        finalPlayerPosition.z,
+                        yaw,
+                        pitch
+                );
+
+                if (gameTypeToRestore != null) {
+
+                    serverPlayer.setGameMode(
+                            gameTypeToRestore
+                    );
+                }
+            });
+        }
+
+        /*
+         * Восстанавливаем камеру клиента.
+         */
+        if (cameraTypeToRestore != null) {
+
+            client.options.setCameraType(
+                    cameraTypeToRestore
+            );
+        }
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic spectator camera finished."
+        );
+
+        clearState();
+    }
+
+    /**
+     * Отменяет демонстрацию.
+     */
+    public static void cancel(
+            Minecraft client
+    ) {
+
+        if (keyframes.isEmpty()) {
+
+            clearState();
+
+            return;
+        }
+
+        finish(
+                client,
+                keyframes.get(0)
+        );
+    }
+
+    public static boolean isActive() {
+
+        return active || waitingForSpectator;
+    }
+
+    private static void clearState() {
+
+        keyframes = List.of();
+
+        waitingForSpectator = false;
+        active = false;
+
+        activePlayerId = null;
+
+        previousGameType = null;
+        previousCameraType = null;
+
+        eyeHeight = 0.0D;
+
+        startTimeNanos = 0L;
+        requestTimeNanos = 0L;
     }
 }
