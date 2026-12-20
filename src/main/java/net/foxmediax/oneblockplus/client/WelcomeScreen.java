@@ -1,64 +1,60 @@
 package net.foxmediax.oneblockplus.client;
 
+import com.sighs.apricityui.event.Event;
+import com.sighs.apricityui.init.Document;
+import com.sighs.apricityui.init.Element;
+import com.sighs.apricityui.screen.ApricityScreen;
+
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.input.KeyEvent;
-import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Util;
 
 import net.foxmediax.oneblockplus.network.WelcomeProgressPayload;
 
 import java.net.URI;
-import java.util.List;
 import java.util.Locale;
 
-public final class WelcomeScreen extends Screen {
+public final class WelcomeScreen extends ApricityScreen {
+
+    private static final String HTML_PATH =
+            "screens/welcome.html";
 
     private static final String YOUTUBE_URL =
             "https://www.youtube.com/@FoxMediaX_prod";
 
-    private static final int APPEAR_DELAY_MS = 5000;
-    private static final int FINISH_DELAY_MS = 700;
-
     private static final int MAX_STEP = 10;
 
-    private static final int PANEL_BACKGROUND = 0xF0101624;
-    private static final int WHITE = 0xFFFFFFFF;
-    private static final int LIGHT_TEXT = 0xFFE5E9F0;
-    private static final int MUTED_TEXT = 0xFFADB7C5;
-    private static final int GOLD = 0xFFFFD879;
-    private static final int LINK_COLOR = 0xFF83D8FF;
+    private static final long APPEAR_DELAY_MS = 5000L;
+    private static final long FINISH_DELAY_MS = 700L;
 
     private int progress;
+
     private String language;
 
     private final long openedAt;
 
-    private boolean pending;
+    private boolean ready = false;
+    private boolean pending = false;
+
     private long completedAt = -1L;
 
-    private int buttonLeft;
-    private int buttonTop;
-    private int buttonRight;
-    private int buttonBottom;
+    /*
+     * Документ и поколение DOM, к которым подключены обработчики.
+     * Это позволяет не регистрировать обработчики повторно
+     * при обычном изменении размера экрана.
+     */
+    private Document boundDocument;
 
-    private int linkLeft;
-    private int linkTop;
-    private int linkRight;
-    private int linkBottom;
+    private long boundGeneration = -1L;
 
     public WelcomeScreen(
             int initialStep,
             String language
     ) {
 
-        super(Component.literal("One Block+"));
+        super(HTML_PATH);
 
         this.progress = Math.max(
                 0,
@@ -70,31 +66,198 @@ public final class WelcomeScreen extends Screen {
                 : language;
 
         this.openedAt = System.currentTimeMillis();
+
+        /*
+         * Останавливаем одиночную игру,
+         * пока игрок знакомится с проектом.
+         */
+        setPauseGame(true);
+
+        /*
+         * Фоновое оформление полностью принадлежит HTML.
+         */
+        setShowDefaultBackground(false);
     }
 
     /**
-     * Экран блокирует управление и ставит одиночную игру на паузу.
-     */
-    @Override
-    public boolean isPauseScreen() {
-        return true;
-    }
-
-    /**
-     * Запрещаем закрывать приветствие клавишей Escape.
+     * Запрещаем закрывать приветствие через Escape.
      */
     @Override
     public boolean shouldCloseOnEsc() {
         return false;
     }
 
+    /**
+     * После создания HTML-документа
+     * подключаем Java-обработчики к его элементам.
+     */
     @Override
-    public void onClose() {
-        // Закрытие разрешается только после подтверждения 10/10.
+    protected void init() {
+
+        super.init();
+
+        bindDocumentEvents();
+
+        updateDocument();
     }
 
     /**
-     * Получаем подтверждённый сервером прогресс.
+     * Контролируем появление интерфейса
+     * и закрытие после завершения 10 шагов.
+     */
+    @Override
+    public void tick() {
+
+        super.tick();
+
+        long now = System.currentTimeMillis();
+
+        /*
+         * Проверяем, не был ли HTML-документ
+         * обновлён средствами ApricityUI.
+         */
+        bindDocumentEvents();
+
+        /*
+         * Первые пять секунд показываем подготовку.
+         * После этого плавно открываем основное окно.
+         */
+        if (!ready
+                && now - openedAt >= APPEAR_DELAY_MS) {
+
+            ready = true;
+
+            updateReadyState();
+        }
+
+        /*
+         * После подтверждённого сервером шага 10/10
+         * закрываем экран и возвращаем управление.
+         */
+        if (completedAt >= 0L
+                && now - completedAt >= FINISH_DELAY_MS) {
+
+            Minecraft minecraft = Minecraft.getInstance();
+
+            if (minecraft.screen == this) {
+                minecraft.setScreen(null);
+            }
+        }
+    }
+
+    /**
+     * Регистрирует обработчики только один раз
+     * для каждого поколения DOM.
+     */
+    private void bindDocumentEvents() {
+
+        Document document = getLinkedDocument();
+
+        if (document == null || !document.isActive()) {
+            return;
+        }
+
+        long generation = document.getRefreshGeneration();
+
+        if (boundDocument == document
+                && boundGeneration == generation) {
+
+            return;
+        }
+
+        Element continueButton =
+                document.getElementById("continue-button");
+
+        Element authorLink =
+                document.getElementById("author-link");
+
+        /*
+         * Если HTML не загрузился полностью,
+         * попробуем ещё раз при следующем tick.
+         */
+        if (continueButton == null || authorLink == null) {
+
+            return;
+        }
+
+        /*
+         * Основная кнопка приветствия.
+         */
+        continueButton.addEventListener(
+                "click",
+                this::handleContinue
+        );
+
+        /*
+         * Ссылка на YouTube.
+         */
+        authorLink.addEventListener(
+                "click",
+                this::handleAuthorLink
+        );
+
+        boundDocument = document;
+        boundGeneration = generation;
+    }
+
+    /**
+     * Обрабатывает очередное нажатие.
+     */
+    private void handleContinue(Event event) {
+
+        if (!ready || pending || progress >= MAX_STEP) {
+            return;
+        }
+
+        /*
+         * Не допускаем повторных нажатий,
+         * пока сервер не подтвердил текущий шаг.
+         */
+        int nextStep = progress + 1;
+
+        progress = nextStep;
+
+        pending = true;
+
+        updateDocument();
+
+        /*
+         * Серверная проверка и сохранение остаются
+         * в существующем WelcomeManager.
+         */
+        ClientPlayNetworking.send(
+                new WelcomeProgressPayload(nextStep)
+        );
+    }
+
+    /**
+     * Открывает авторский канал проекта.
+     */
+    private void handleAuthorLink(Event event) {
+
+        event.preventDefault();
+
+        if (!ready) {
+            return;
+        }
+
+        try {
+
+            Util.getPlatform().openUri(
+                    URI.create(YOUTUBE_URL)
+            );
+
+        } catch (RuntimeException exception) {
+
+            // Ошибка браузера не должна закрывать приветствие.
+        }
+    }
+
+    /**
+     * Получает ответ от сервера.
+     *
+     * Этот метод вызывается существующим
+     * обработчиком WelcomeScreenPayload.
      */
     public void updateProgress(
             int newProgress,
@@ -106,13 +269,13 @@ public final class WelcomeScreen extends Screen {
                 Math.min(MAX_STEP, newProgress)
         );
 
-        language = newLanguage == null
-                ? language
-                : newLanguage;
+        if (newLanguage != null) {
+            language = newLanguage;
+        }
 
         pending = false;
 
-        if (progress == MAX_STEP) {
+        if (progress >= MAX_STEP) {
 
             if (completedAt < 0L) {
                 completedAt = System.currentTimeMillis();
@@ -122,509 +285,205 @@ public final class WelcomeScreen extends Screen {
 
             completedAt = -1L;
         }
-    }
 
-    @Override
-    public void tick() {
-
-        super.tick();
-
-        if (progress == MAX_STEP
-                && completedAt >= 0L
-                && System.currentTimeMillis() - completedAt >= FINISH_DELAY_MS) {
-
-            Minecraft.getInstance().setScreen(null);
-        }
+        updateDocument();
     }
 
     /**
-     * Фон блокирует обзор и управление в течение приветствия.
+     * Обновляет содержимое HTML-документа.
      */
-    @Override
-    public void extractBackground(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float partialTick
-    ) {
+    private void updateDocument() {
 
-        graphics.fill(
-                0,
-                0,
-                width,
-                height,
-                0xEF080C13
-        );
-    }
+        Document document = getLinkedDocument();
 
-    @Override
-    public void extractRenderState(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float partialTick
-    ) {
-
-        super.extractRenderState(
-                graphics,
-                mouseX,
-                mouseY,
-                partialTick
-        );
-
-        if (!welcomeVisible()) {
-
-            graphics.centeredText(
-                    font,
-                    loadingText(),
-                    width / 2,
-                    height / 2,
-                    MUTED_TEXT
-            );
-
+        if (document == null || !document.isActive()) {
             return;
         }
 
-        drawPanel(
-                graphics,
-                mouseX,
-                mouseY
-        );
-    }
+        setText(document, "screen-title", titleText());
 
-    private boolean welcomeVisible() {
+        setText(document, "header-subtitle", headerSubtitle());
 
-        return System.currentTimeMillis() - openedAt
-                >= APPEAR_DELAY_MS;
-    }
+        setText(document, "welcome-kicker", welcomeKicker());
 
-    /**
-     * Полная отрисовка приветственного окна.
-     */
-    private void drawPanel(
-            GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY
-    ) {
+        setText(document, "welcome-heading", welcomeHeading());
 
-        int panelWidth = Math.min(
-                860,
-                width - 32
-        );
+        setText(document, "paragraph-one", paragraphOne());
 
-        int panelHeight = Math.min(
-                620,
-                height - 24
-        );
+        setText(document, "paragraph-two", paragraphTwo());
 
-        int panelX = (width - panelWidth) / 2;
-        int panelY = (height - panelHeight) / 2;
+        setText(document, "features-heading", featuresHeading());
 
-        /*
-         * Основная поверхность.
-         */
-        graphics.fill(
-                panelX,
-                panelY,
-                panelX + panelWidth,
-                panelY + panelHeight,
-                PANEL_BACKGROUND
-        );
+        String[] featureTexts = features();
 
-        /*
-         * Двойная белая рамка.
-         */
-        graphics.outline(
-                panelX,
-                panelY,
-                panelWidth,
-                panelHeight,
-                WHITE
-        );
+        for (int i = 0; i < featureTexts.length; i++) {
 
-        graphics.outline(
-                panelX + 5,
-                panelY + 5,
-                panelWidth - 10,
-                panelHeight - 10,
-                0xFF8995A5
-        );
-
-        /*
-         * Декоративные штрихи сверху и снизу.
-         */
-        drawDashLine(
-                graphics,
-                panelX + 24,
-                panelY + 12,
-                panelWidth - 48
-        );
-
-        drawDashLine(
-                graphics,
-                panelX + 24,
-                panelY + panelHeight - 13,
-                panelWidth - 48
-        );
-
-        /*
-         * Заголовок.
-         */
-        graphics.centeredText(
-                font,
-                titleText(),
-                width / 2,
-                panelY + 24,
-                MUTED_TEXT
-        );
-
-        graphics.horizontalLine(
-                panelX + 28,
-                panelX + panelWidth - 28,
-                panelY + 52,
-                0xFFB8C2D0
-        );
-
-        /*
-         * Содержимое.
-         */
-        int bodyX = panelX + 38;
-        int bodyWidth = panelWidth - 76;
-
-        int y = panelY + 70;
-
-        y = drawWrapped(
-                graphics,
-                welcomeHeading(),
-                bodyX,
-                y,
-                bodyWidth,
-                GOLD,
-                true
-        );
-
-        y += 7;
-
-        y = drawWrapped(
-                graphics,
-                paragraphOne(),
-                bodyX,
-                y,
-                bodyWidth,
-                LIGHT_TEXT,
-                false
-        );
-
-        y += 6;
-
-        y = drawWrapped(
-                graphics,
-                paragraphTwo(),
-                bodyX,
-                y,
-                bodyWidth,
-                MUTED_TEXT,
-                false
-        );
-
-        y += 9;
-
-        graphics.text(
-                font,
-                featuresHeading(),
-                bodyX,
-                y,
-                GOLD
-        );
-
-        y += 13;
-
-        for (String feature : features()) {
-
-            graphics.text(
-                    font,
-                    feature,
-                    bodyX + 8,
-                    y,
-                    LIGHT_TEXT
-            );
-
-            y += 12;
-        }
-
-        y += 6;
-
-        graphics.centeredText(
-                font,
-                authorHeading(),
-                width / 2,
-                y,
-                MUTED_TEXT
-        );
-
-        y += 13;
-
-        /*
-         * Ссылка FoxMediaX.
-         */
-        String authorLink = "FoxMediaX — YouTube";
-
-        int linkWidth = font.width(authorLink);
-
-        linkLeft = width / 2 - linkWidth / 2;
-        linkTop = y;
-        linkRight = linkLeft + linkWidth;
-        linkBottom = y + font.lineHeight;
-
-        boolean hoveringLink =
-                mouseX >= linkLeft
-                        && mouseX <= linkRight
-                        && mouseY >= linkTop
-                        && mouseY <= linkBottom;
-
-        graphics.text(
-                font,
-                Component.literal(authorLink)
-                        .withStyle(
-                                Style.EMPTY
-                                        .withUnderlined(true)
-                        ),
-                linkLeft,
-                y,
-                hoveringLink
-                        ? WHITE
-                        : LINK_COLOR
-        );
-
-        /*
-         * Разделитель перед кнопкой.
-         */
-        int separatorY =
-                panelY + panelHeight - 91;
-
-        drawDashLine(
-                graphics,
-                panelX + 40,
-                separatorY,
-                panelWidth - 80
-        );
-
-        /*
-         * Кнопка.
-         */
-        int buttonWidth = Math.min(
-                310,
-                panelWidth - 100
-        );
-
-        int buttonHeight = 38;
-
-        buttonLeft = width / 2 - buttonWidth / 2;
-        buttonRight = buttonLeft + buttonWidth;
-
-        buttonTop = panelY + panelHeight - 70;
-        buttonBottom = buttonTop + buttonHeight;
-
-        boolean hoveringButton =
-                mouseX >= buttonLeft
-                        && mouseX <= buttonRight
-                        && mouseY >= buttonTop
-                        && mouseY <= buttonBottom;
-
-        int buttonColor;
-
-        if (pending) {
-
-            buttonColor = 0xFF323B49;
-
-        } else if (hoveringButton) {
-
-            buttonColor = 0xFF34445A;
-
-        } else {
-
-            buttonColor = 0xFF263344;
-        }
-
-        graphics.fill(
-                buttonLeft,
-                buttonTop,
-                buttonRight,
-                buttonBottom,
-                buttonColor
-        );
-
-        graphics.outline(
-                buttonLeft,
-                buttonTop,
-                buttonWidth,
-                buttonHeight,
-                WHITE
-        );
-
-        graphics.centeredText(
-                font,
-                buttonText(),
-                width / 2,
-                buttonTop + 14,
-                WHITE
-        );
-    }
-
-    /**
-     * Рисует короткие декоративные штрихи.
-     */
-    private void drawDashLine(
-            GuiGraphicsExtractor graphics,
-            int x,
-            int y,
-            int lineWidth
-    ) {
-
-        int end = x + lineWidth;
-
-        for (int currentX = x;
-             currentX < end;
-             currentX += 13) {
-
-            graphics.fill(
-                    currentX,
-                    y,
-                    Math.min(currentX + 7, end),
-                    y + 2,
-                    WHITE
+            setText(
+                    document,
+                    "feature-" + (i + 1),
+                    featureTexts[i]
             );
         }
-    }
 
-    /**
-     * Рисует текст с переносом по ширине.
-     */
-    private int drawWrapped(
-            GuiGraphicsExtractor graphics,
-            String text,
-            int x,
-            int y,
-            int maxWidth,
-            int color,
-            boolean centered
-    ) {
+        setText(document, "author-heading", authorHeading());
 
-        List<FormattedCharSequence> lines =
-                font.split(
-                        Component.literal(text),
-                        maxWidth
-                );
+        setText(document, "author-link", "FoxMediaX — YouTube");
 
-        for (FormattedCharSequence line : lines) {
+        setText(document, "progress-heading", progressHeading());
 
-            if (centered) {
+        setText(document, "progress-description", progressDescription());
 
-                graphics.centeredText(
-                        font,
-                        line,
-                        width / 2,
-                        y,
-                        color
-                );
+        setText(document, "step-count", progress + "/10");
+
+        setText(document, "loading-title", loadingTitle());
+
+        setText(document, "loading-subtitle", loadingSubtitle());
+
+        setText(document, "footer-note", footerNote());
+
+        /*
+         * Обновляем кнопку и её состояние.
+         */
+        Element button =
+                document.getElementById("continue-button");
+
+        if (button != null) {
+
+            button.setTextContent(buttonText());
+
+            if (pending || progress >= MAX_STEP) {
+
+                button.setAttribute("disabled", "");
 
             } else {
 
-                graphics.text(
-                        font,
-                        line,
-                        x,
-                        y,
-                        color
-                );
+                button.removeAttribute("disabled");
             }
 
-            y += 12;
-        }
-
-        return y;
-    }
-
-    /**
-     * Обрабатывает клики только по ссылке и кнопке.
-     * Остальные действия мыши поглощаются экраном.
-     */
-    @Override
-    public boolean mouseClicked(
-            MouseButtonEvent event,
-            boolean doubleClick
-    ) {
-
-        if (event.button() != 0 || !welcomeVisible()) {
-            return true;
-        }
-
-        int mouseX = (int) event.x();
-        int mouseY = (int) event.y();
-
-        /*
-         * Открытие YouTube.
-         */
-        if (mouseX >= linkLeft
-                && mouseX <= linkRight
-                && mouseY >= linkTop
-                && mouseY <= linkBottom) {
-
-            try {
-
-                Util.getPlatform().openUri(
-                        URI.create(YOUTUBE_URL)
-                );
-
-            } catch (RuntimeException exception) {
-
-                // Не закрываем экран, если браузер не открылся.
-            }
-
-            return true;
-        }
-
-        /*
-         * Нажатие «Начать игру» или следующий шаг.
-         */
-        if (mouseX >= buttonLeft
-                && mouseX <= buttonRight
-                && mouseY >= buttonTop
-                && mouseY <= buttonBottom
-                && !pending
-                && progress < MAX_STEP) {
-
-            int nextStep = progress + 1;
-
-            /*
-             * Оптимистично меняем надпись кнопки.
-             * Сервер подтвердит шаг отдельным пакетом.
-             */
-            progress = nextStep;
-            pending = true;
-
-            ClientPlayNetworking.send(
-                    new WelcomeProgressPayload(nextStep)
+            button.setAttribute(
+                    "class",
+                    buttonClass()
             );
         }
 
-        return true;
+        /*
+         * Обновляем заполнение полосы прогресса.
+         */
+        Element progressBar =
+                document.getElementById("progress-bar");
+
+        if (progressBar != null) {
+
+            int percentage = progress * 10;
+
+            progressBar.setAttribute(
+                    "style",
+                    "width: " + percentage + "%;"
+            );
+        }
+
+        updateReadyState();
     }
 
     /**
-     * Блокируем клавиатурное управление до завершения приветствия.
+     * Обновляет состояние появления страницы.
      */
-    @Override
-    public boolean keyPressed(KeyEvent event) {
-        return true;
+    private void updateReadyState() {
+
+        Document document = getLinkedDocument();
+
+        if (document == null || document.body == null) {
+            return;
+        }
+
+        document.body.setAttribute(
+                "class",
+                ready
+                        ? "welcome-body ready"
+                        : "welcome-body"
+        );
     }
 
-    /**
-     * Заголовок меняется по языку мира.
-     */
+    private void setText(
+            Document document,
+            String id,
+            String value
+    ) {
+
+        Element element = document.getElementById(id);
+
+        if (element != null) {
+            element.setTextContent(value);
+        }
+    }
+
+    private String buttonClass() {
+
+        if (pending) {
+            return "action-button pending";
+        }
+
+        if (progress >= MAX_STEP) {
+            return "action-button completed";
+        }
+
+        return "action-button";
+    }
+
+    private String buttonText() {
+
+        if (pending) {
+
+            return isRussian()
+                    ? "СОХРАНЕНИЕ..."
+                    : "SAVING...";
+        }
+
+        if (progress >= MAX_STEP) {
+
+            return isRussian()
+                    ? "ЗАВЕРШЕНО · 10/10"
+                    : "COMPLETED · 10/10";
+        }
+
+        if (progress > 0) {
+
+            return isRussian()
+                    ? "ПРОДОЛЖИТЬ · " + progress + "/10"
+                    : "CONTINUE · " + progress + "/10";
+        }
+
+        return switch (resolvedLanguage()) {
+
+            case "cs" -> "ZAČÍT HRU";
+            case "da" -> "START SPILLET";
+            case "de" -> "SPIEL STARTEN";
+            case "es" -> "EMPEZAR";
+            case "fa" -> "شروع بازی";
+            case "fr" -> "COMMENCER";
+            case "he" -> "התחל משחק";
+            case "hu" -> "JÁTÉK INDÍTÁSA";
+            case "it" -> "INIZIA";
+            case "ja" -> "ゲームを始める";
+            case "ko" -> "게임 시작";
+            case "nl" -> "START SPEL";
+            case "pl" -> "ROZPOCZNIJ";
+            case "pt" -> "COMEÇAR";
+            case "ru" -> "НАЧАТЬ ИГРУ";
+            case "sk" -> "ZAČAŤ HRU";
+            case "tr" -> "OYUNA BAŞLA";
+            case "uk" -> "ПОЧАТИ ГРУ";
+            case "zhs" -> "开始游戏";
+            case "zht" -> "開始遊戲";
+
+            default -> "START GAME";
+        };
+    }
+
     private String titleText() {
 
         return switch (resolvedLanguage()) {
+
             case "cs" -> "Jeden blok+";
             case "da" -> "Én blok+";
             case "de" -> "Ein Block+";
@@ -646,39 +505,23 @@ public final class WelcomeScreen extends Screen {
             case "uk" -> "Один Блок+";
             case "zhs" -> "一个方块+";
             case "zht" -> "一個方塊+";
+
             default -> "One Block+";
         };
     }
 
-    private String buttonText() {
+    private String headerSubtitle() {
 
-        if (progress > 0) {
-            return progress + "/10";
-        }
+        return isRussian()
+                ? "НОВОЕ ПРИКЛЮЧЕНИЕ"
+                : "A NEW ADVENTURE";
+    }
 
-        return switch (resolvedLanguage()) {
-            case "cs" -> "Začít hru";
-            case "da" -> "Start spillet";
-            case "de" -> "Spiel starten";
-            case "es" -> "Empezar a jugar";
-            case "fa" -> "شروع بازی";
-            case "fr" -> "Commencer";
-            case "he" -> "התחל משחק";
-            case "hu" -> "Játék indítása";
-            case "it" -> "Inizia il gioco";
-            case "ja" -> "ゲームを始める";
-            case "ko" -> "게임 시작";
-            case "nl" -> "Start spel";
-            case "pl" -> "Rozpocznij grę";
-            case "pt" -> "Começar jogo";
-            case "ru" -> "Начать игру";
-            case "sk" -> "Začať hru";
-            case "tr" -> "Oyuna başla";
-            case "uk" -> "Почати гру";
-            case "zhs" -> "开始游戏";
-            case "zht" -> "開始遊戲";
-            default -> "Start game";
-        };
+    private String welcomeKicker() {
+
+        return isRussian()
+                ? "ПЕРВОЕ ЗНАКОМСТВО"
+                : "YOUR FIRST LOOK";
     }
 
     private String welcomeHeading() {
@@ -708,8 +551,8 @@ public final class WelcomeScreen extends Screen {
     private String featuresHeading() {
 
         return isRussian()
-                ? "Что вас ждёт:"
-                : "What awaits you:";
+                ? "ЧТО ВАС ЖДЁТ"
+                : "WHAT AWAITS YOU";
     }
 
     private String[] features() {
@@ -717,42 +560,84 @@ public final class WelcomeScreen extends Screen {
         if (isRussian()) {
 
             return new String[]{
-                    "1. Крутые приключения",
-                    "2. Сюжет",
-                    "3. Интересные механики",
-                    "4. Улучшенное ощущение от игры и многое другое"
+                    "Приключения и исследование мира",
+                    "Сюжет и новые игровые фазы",
+                    "Интересные игровые механики",
+                    "Улучшенный игровой опыт и многое другое"
             };
         }
 
         return new String[]{
-                "1. Exciting adventures",
-                "2. A story",
-                "3. Interesting mechanics",
-                "4. An improved gameplay experience and much more"
+                "Adventures and world exploration",
+                "A story and new gameplay phases",
+                "Interesting gameplay mechanics",
+                "An improved experience and much more"
         };
     }
 
     private String authorHeading() {
 
         return isRussian()
-                ? "Автор проекта:"
-                : "Project creator:";
+                ? "АВТОР ПРОЕКТА"
+                : "PROJECT CREATOR";
     }
 
-    private String loadingText() {
+    private String progressHeading() {
 
         return isRussian()
-                ? "Подготовка..."
-                : "Preparing...";
+                ? "ВАШ ПРОГРЕСС"
+                : "YOUR PROGRESS";
+    }
+
+    private String progressDescription() {
+
+        if (pending) {
+
+            return isRussian()
+                    ? "Сохраняем прогресс..."
+                    : "Saving your progress...";
+        }
+
+        if (progress >= MAX_STEP) {
+
+            return isRussian()
+                    ? "Знакомство завершено. Приятной игры!"
+                    : "Introduction completed. Enjoy the game!";
+        }
+
+        return isRussian()
+                ? "Нажмите кнопку, чтобы продолжить"
+                : "Press the button to continue";
+    }
+
+    private String loadingTitle() {
+
+        return isRussian()
+                ? "ПОДГОТОВКА"
+                : "PREPARING";
+    }
+
+    private String loadingSubtitle() {
+
+        return isRussian()
+                ? "Загружаем ваше приключение..."
+                : "Preparing your adventure...";
+    }
+
+    private String footerNote() {
+
+        return isRussian()
+                ? "ПРИЯТНОЙ ИГРЫ"
+                : "ENJOY YOUR ADVENTURE";
     }
 
     private boolean isRussian() {
+
         return "ru".equals(resolvedLanguage());
     }
 
     /**
-     * Язык datapack имеет приоритет.
-     * Для auto используется язык самого Minecraft.
+     * Разрешаем auto через язык Minecraft.
      */
     private String resolvedLanguage() {
 
