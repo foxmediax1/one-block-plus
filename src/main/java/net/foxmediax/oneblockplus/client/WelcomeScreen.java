@@ -36,7 +36,7 @@ public final class WelcomeScreen extends ApricityScreen {
 
     private final long openedAt;
 
-    private boolean ready = false;
+    private boolean ready = true;
     private boolean pending = false;
 
     private long completedAt = -1L;
