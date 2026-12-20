@@ -1,6 +1,9 @@
 
 package net.foxmediax.oneblockplus.client;
 
+import net.foxmediax.oneblockplus.mixin.CameraAccessor;
+
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -19,10 +22,6 @@ public final class CinematicCameraController {
     private static final double NANOS_PER_TICK =
             50_000_000.0D;
 
-    private static final float WORLD_UP_X = 0.0F;
-    private static final float WORLD_UP_Y = 1.0F;
-    private static final float WORLD_UP_Z = 0.0F;
-
     private static volatile List<Keyframe> keyframes =
             List.of();
 
@@ -33,9 +32,6 @@ public final class CinematicCameraController {
 
     /**
      * Одна контрольная точка маршрута камеры.
-     *
-     * durationTicks — время движения от предыдущей точки.
-     * Для первой точки durationTicks должен быть равен 0.
      */
     public record Keyframe(
             Vec3 position,
@@ -49,6 +45,7 @@ public final class CinematicCameraController {
             Objects.requireNonNull(lookAt);
 
             if (durationTicks < 0) {
+
                 throw new IllegalArgumentException(
                         "Camera keyframe duration cannot be negative."
                 );
@@ -101,9 +98,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Демонстрационный маршрут для проверки камеры.
-     *
-     * Игрок остаётся на своей исходной позиции.
+     * Демонстрационный маршрут.
      */
     public static void playDemo(
             Minecraft client
@@ -115,7 +110,7 @@ public final class CinematicCameraController {
             return;
         }
 
-        var camera =
+        Camera camera =
                 client.gameRenderer.getMainCamera();
 
         Vec3 initialPosition =
@@ -137,6 +132,7 @@ public final class CinematicCameraController {
                     0.0D,
                     1.0D
             );
+
         } else {
 
             lookDirection = lookDirection.normalize();
@@ -157,18 +153,12 @@ public final class CinematicCameraController {
         play(
                 List.of(
 
-                        /*
-                         * Начальная позиция.
-                         */
                         new Keyframe(
                                 initialPosition,
                                 initialLookAt,
                                 0
                         ),
 
-                        /*
-                         * Камера отлетает назад и вверх.
-                         */
                         new Keyframe(
                                 focus.add(
                                         0.0D,
@@ -179,9 +169,6 @@ public final class CinematicCameraController {
                                 40
                         ),
 
-                        /*
-                         * Первый поворот вокруг игрока.
-                         */
                         new Keyframe(
                                 focus.add(
                                         8.0D,
@@ -192,9 +179,6 @@ public final class CinematicCameraController {
                                 40
                         ),
 
-                        /*
-                         * Камера показывает игрока с другой стороны.
-                         */
                         new Keyframe(
                                 focus.add(
                                         0.0D,
@@ -205,9 +189,6 @@ public final class CinematicCameraController {
                                 40
                         ),
 
-                        /*
-                         * Завершение кругового движения.
-                         */
                         new Keyframe(
                                 focus.add(
                                         -8.0D,
@@ -218,9 +199,6 @@ public final class CinematicCameraController {
                                 40
                         ),
 
-                        /*
-                         * Возвращение к исходной позиции.
-                         */
                         new Keyframe(
                                 initialPosition,
                                 initialLookAt,
@@ -231,10 +209,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Останавливает камеру.
-     *
-     * После этого игра автоматически возвращается
-     * к обычной камере игрока.
+     * Останавливает управление кинематографической камерой.
      */
     public static void stop() {
 
@@ -247,11 +222,12 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Применяет рассчитанное положение камеры
-     * к текущему состоянию кадра.
+     * Синхронизирует настоящую камеру Minecraft
+     * и состояние камеры рендеринга.
      */
     public static void apply(
-            CameraRenderState cameraState
+            CameraRenderState cameraState,
+            Camera camera
     ) {
 
         List<Keyframe> path = keyframes;
@@ -289,78 +265,21 @@ public final class CinematicCameraController {
         direction = direction.normalize();
 
         /*
-         * Если камера смотрит почти вертикально,
-         * меняем верхний вектор, чтобы избежать
-         * неопределённого вращения.
-         */
-        float upX = WORLD_UP_X;
-        float upY = WORLD_UP_Y;
-        float upZ = WORLD_UP_Z;
-
-        if (Math.abs(direction.y) > 0.999D) {
-
-            upX = 0.0F;
-            upY = 0.0F;
-            upZ = 1.0F;
-        }
-
-        /*
-         * Вычисляем ориентацию камеры.
-         *
-         * lookAlong создаёт матрицу взгляда,
-         * поэтому берём сопряжённый кватернион
-         * для ориентации самой камеры.
-         */
-        Quaternionf orientation =
-                new Quaternionf()
-                        .lookAlong(
-                                (float) direction.x,
-                                (float) direction.y,
-                                (float) direction.z,
-                                upX,
-                                upY,
-                                upZ
-                        )
-                        .conjugate();
-
-        /*
-         * Матрица преобразования мирового пространства
-         * относительно направления камеры.
-         */
-        Matrix4f viewRotation =
-                new Matrix4f().rotation(
-                        new Quaternionf(orientation)
-                                .conjugate()
-                );
-
-        /*
-         * Обновляем положение.
-         */
-        cameraState.pos = position;
-
-        cameraState.blockPos =
-                BlockPos.containing(
-                        position.x,
-                        position.y,
-                        position.z
-                );
-
-        /*
-         * Обновляем углы вращения.
+         * Вычисляем углы настоящей камеры Minecraft.
          */
         double horizontalLength = Math.sqrt(
                 direction.x * direction.x
                         + direction.z * direction.z
         );
 
-        cameraState.xRot = (float) -Math.toDegrees(
+        float pitch = (float) -Math.toDegrees(
                 Math.atan2(
                         direction.y,
                         horizontalLength
                 )
         );
 
-        cameraState.yRot = (float) Math.toDegrees(
+        float yaw = (float) Math.toDegrees(
                 Math.atan2(
                         -direction.x,
                         direction.z
@@ -368,36 +287,92 @@ public final class CinematicCameraController {
         );
 
         /*
-         * Применяем ориентацию и матрицу.
+         * Сначала обновляем настоящую камеру.
+         *
+         * Благодаря этому остальные системы Minecraft
+         * также будут получать правильную позицию.
          */
-        cameraState.orientation.set(
-                orientation
+        CameraAccessor accessor =
+                (CameraAccessor) (Object) camera;
+
+        accessor.oneblockplus$setPosition(
+                position
         );
 
-        cameraState.viewRotationMatrix.set(
-                viewRotation
+        accessor.oneblockplus$setRotation(
+                yaw,
+                pitch,
+                0.0F
         );
 
         /*
-         * Пересоздаём область отсечения объектов,
-         * чтобы она соответствовала новой камере.
+         * Получаем окончательные значения непосредственно
+         * из настоящего объекта Camera.
          */
-        if (cameraState.projectionMatrix != null) {
+        Vec3 actualPosition =
+                camera.position();
 
-            Frustum frustum = new Frustum(
-                    viewRotation,
-                    cameraState.projectionMatrix
-            );
+        BlockPos actualBlockPosition =
+                camera.blockPosition();
 
-            frustum.offsetToFullyIncludeCameraCube(8);
+        Quaternionf actualOrientation =
+                new Quaternionf(camera.rotation());
 
-            frustum.prepare(
-                    position.x,
-                    position.y,
-                    position.z
-            );
+        Matrix4f actualViewRotation =
+                camera.getViewRotationMatrix(
+                        new Matrix4f()
+                );
 
-            cameraState.cullFrustum = frustum;
+        /*
+         * Синхронизируем состояние рендеринга.
+         */
+        cameraState.pos =
+                actualPosition;
+
+        cameraState.blockPos =
+                actualBlockPosition;
+
+        cameraState.xRot =
+                camera.xRot();
+
+        cameraState.yRot =
+                camera.yRot();
+
+        cameraState.orientation.set(
+                actualOrientation
+        );
+
+        cameraState.viewRotationMatrix.set(
+                actualViewRotation
+        );
+
+        /*
+         * Получаем актуальную область видимости
+         * из той же камеры, которую использует игра.
+         */
+        Frustum frustum =
+                camera.getCullFrustum();
+
+        cameraState.cullFrustum =
+                frustum;
+
+        /*
+         * Обновляем информацию о жидкости вокруг камеры.
+         */
+        cameraState.fogType =
+                camera.getFluidInCamera();
+
+        /*
+         * Отключаем остаточные покачивания,
+         * связанные с движением игрока.
+         */
+        if (cameraState.entityRenderState != null) {
+
+            cameraState.entityRenderState.bob =
+                    0.0F;
+
+            cameraState.entityRenderState.backwardsInterpolatedWalkDistance =
+                    0.0F;
         }
     }
 
@@ -413,8 +388,11 @@ public final class CinematicCameraController {
 
         for (int i = 1; i < path.size(); i++) {
 
-            Keyframe from = path.get(i - 1);
-            Keyframe to = path.get(i);
+            Keyframe from =
+                    path.get(i - 1);
+
+            Keyframe to =
+                    path.get(i);
 
             double segmentDuration =
                     to.durationTicks();
@@ -435,22 +413,23 @@ public final class CinematicCameraController {
                 );
 
                 /*
-                 * Smoothstep:
-                 * плавное начало и завершение движения.
+                 * Плавное начало и завершение движения.
                  */
                 double easedProgress =
                         progress * progress
                                 * (3.0D - 2.0D * progress);
 
-                Vec3 position = from.position().lerp(
-                        to.position(),
-                        easedProgress
-                );
+                Vec3 position =
+                        from.position().lerp(
+                                to.position(),
+                                easedProgress
+                        );
 
-                Vec3 lookAt = from.lookAt().lerp(
-                        to.lookAt(),
-                        easedProgress
-                );
+                Vec3 lookAt =
+                        from.lookAt().lerp(
+                                to.lookAt(),
+                                easedProgress
+                        );
 
                 return new CameraPose(
                         position,
