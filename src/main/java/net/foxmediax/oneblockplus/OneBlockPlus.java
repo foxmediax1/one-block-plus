@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus;
 
 import net.fabricmc.api.ModInitializer;
@@ -22,6 +21,7 @@ import net.foxmediax.oneblockplus.core.PhaseSequenceManager;
 import net.foxmediax.oneblockplus.core.AfterPhasesManager;
 import net.foxmediax.oneblockplus.core.SpawnChunkManager;
 import net.foxmediax.oneblockplus.core.MainSetupManager;
+import net.foxmediax.oneblockplus.core.WelcomeManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +63,9 @@ public class OneBlockPlus implements ModInitializer {
 		EndPortalManager.register();
 		PlayerRecoveryManager.register();
 		PlayerMenuManager.register();
+
+		WelcomeManager.register();
+
 		PlayerSessionManager.register();
 		PhaseSequenceManager.register();
 		AfterPhasesManager.register();
