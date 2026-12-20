@@ -1,5 +1,7 @@
+
 {
   "key.category.one-block-plus.ui": "One Block+",
   "key.one-block-plus.open_apricity_demo": "Открыть демонстрацию ApricityUI",
-  "key.one-block-plus.open_admin_panel": "Открыть админ-панель (Shift + F6)"
+  "key.one-block-plus.open_admin_panel": "Открыть админ-панель (Shift + F6)",
+  "key.one-block-plus.play_camera_test": "Запустить тест движения камеры (F7)"
 }
