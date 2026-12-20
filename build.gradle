@@ -1,3 +1,4 @@
+
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 	id 'maven-publish'
@@ -15,6 +16,11 @@ repositories {
 		filter {
 			includeGroup "maven.modrinth"
 		}
+	}
+
+	maven {
+		name = "Cascade"
+		url = "https://raw.githubusercontent.com/ChocoBooyy/maven/main"
 	}
 }
 
@@ -34,6 +40,12 @@ dependencies {
 
 	// ApricityUI — HTML/CSS интерфейсы и анимации
 	implementation "maven.modrinth:UfPdUeGy:XVfX4YVY"
+
+	// VFX Weaver — кинематографические эффекты и обработка изображения
+	implementation "maven.modrinth:HBhB8m4j:gw8sDAAN"
+
+	// Cascade — частицы, лучи, энергетические эффекты и освещение
+	implementation "dev.chocoboy.cascade:cascade-fabric:1.0.0+26.1"
 }
 
 processResources {
