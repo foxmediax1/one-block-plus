@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["2",{translate:"ija.oneblock.tl.z",fallback:"The Underground"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.10",fallback:"Many a monster roam through dark hollows."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 2: Podzemí!",d:"Mnoho monster se potuluje temnými chodbami."}

@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["3",{translate:"ija.oneblock.tl.12",fallback:"Icy Tundra"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.13",fallback:"Winter covers the land with its icy hands."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 3: Ledová Tundra!",d:"Zima pokrývá zem svými ledovými dlaněmi."}

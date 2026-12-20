@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 tag @s remove ija-a4-mined
 scoreboard players add @s ija-a4-upgrade-second-clock 1

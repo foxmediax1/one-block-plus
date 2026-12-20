@@ -1,6 +1,4 @@
 
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 function ija-one-block:generated/player/show-join-message
 execute if entity @e[tag=ija-a4-block,scores={ija-a4-allmined=10..}] as @s[scores={ija-a4-usermined=1..}] run function ija-one-block:generated/player/show-mining-message

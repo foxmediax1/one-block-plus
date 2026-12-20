@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 function ija-one-block:generated/random-block/10
 execute if data storage ija-one-block:lang auto run return run tellraw @a {translate:"\n %s\n",color:"gold",with:[{with:[{text:"NoBlock",color:"yellow",underlined:true,click_event:{action:"open_url",url:"https://ijaminecraft.com/map/noblock/"},hover_event:{action:"show_text",value:{translate:"ija.oneblock.tl.37",fallback:"Check out my map NoBlock!"}}}],translate:"ija.oneblock.tl.38",fallback:"Did you enjoy your journey? Maybe you're ready for a new challenge! It's time to play %s!"}]}

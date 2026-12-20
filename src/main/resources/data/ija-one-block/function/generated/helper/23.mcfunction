@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["6",{translate:"ija.oneblock.tl.1b",fallback:"Red Desert"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.1c",fallback:"You roam a hostile place of heat, dust and death."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 6: Červená poušť!",d:"Touláš se po nehostinném místě horka, prachu a smrti."}

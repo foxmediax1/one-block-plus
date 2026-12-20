@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute at @s run function ija-one-block:monster-party/destroy-blocks
 execute at @s run summon minecraft:bee ~ ~1.6 ~ {anger_end_time:3600,Tags:["ija-a4-monster-party-mob","ija-a4-angry-mob"]}

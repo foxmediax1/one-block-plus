@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["1",{translate:"ija.oneblock.tl.w",fallback:"The Plains"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.x",fallback:"Enough flowers and trees grow here to last a lifetime."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 1: Pláně!",d:"Roste tu hodně květin a stromů, aby vydrželi na celý život."}

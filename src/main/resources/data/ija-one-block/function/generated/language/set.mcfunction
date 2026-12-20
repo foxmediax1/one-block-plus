@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 data remove storage ija-one-block:lang auto
 data remove storage ija-one-block:lang cs

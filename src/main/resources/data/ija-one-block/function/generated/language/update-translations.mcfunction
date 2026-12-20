@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 function ija-one-block:generated/player/set-blocks-mined-display-name
 execute as @e[tag=ija-a4-chest] at @s run function ija-one-block:generated/chest/set-name

@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 kill @e[tag=ija-a4-text]
 execute if entity @s[scores={ija-a4-counter=47..}] run return 1

@@ -1,6 +1,4 @@
 
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 gamerule minecraft:send_command_feedback true
 gamerule minecraft:command_block_output false

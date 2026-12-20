@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run function ija-one-block:generated/helper/64
 function ija-one-block:generated/helper/66

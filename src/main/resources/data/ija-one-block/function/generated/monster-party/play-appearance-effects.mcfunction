@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 playsound minecraft:entity.evoker.prepare_wololo master @a[distance=..35] ~ ~ ~ 1 .8 1
 execute if data storage ija-one-block:lang auto run return run tellraw @a[distance=..250] {color:"red",translate:"ija.oneblock.tl.26",fallback:"Beware, a \u00A74monster party\u00A7r!"}

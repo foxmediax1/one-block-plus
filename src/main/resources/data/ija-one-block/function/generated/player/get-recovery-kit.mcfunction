@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute store result score #KEEP_INVENTORY_ENABLED ija-a4-variable run gamerule keep_inventory
 execute if score #KEEP_INVENTORY_ENABLED ija-a4-variable matches 1 run return run scoreboard players remove @s ija-a4-alldeath 1

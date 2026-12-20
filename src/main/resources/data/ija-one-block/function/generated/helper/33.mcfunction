@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["9",{translate:"ija.oneblock.tl.1k",fallback:"Desolate Land"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.1l",fallback:"A barren land lies before you."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 9: Pustá Krajina!",d:"Před tebou leží neúrodná zem."}

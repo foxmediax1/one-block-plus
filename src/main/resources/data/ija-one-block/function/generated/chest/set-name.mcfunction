@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify block ~ ~ ~ CustomName set from entity @s data.auto
 execute if data storage ija-one-block:lang cs run return run data modify block ~ ~ ~ CustomName set from entity @s data.cs

@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["5",{translate:"ija.oneblock.tl.18",fallback:"Jungle Dungeon"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.19",fallback:"Hidden by ancient trees and covered in vines lies a dungeon."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 5: Džungle Dungeon!",d:"Za starobylými stromy pokrytými liánami leží schovaný želář."}

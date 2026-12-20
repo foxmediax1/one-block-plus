@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run scoreboard objectives modify ija-a4-usermined displayname {translate:"ija.oneblock.tl.39",fallback:"blocks"}
 execute if data storage ija-one-block:lang cs run return run scoreboard objectives modify ija-a4-usermined displayname "bloky"

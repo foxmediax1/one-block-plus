@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 scoreboard players set @e[tag=ija-a4-mined] ija-a4-cooldown 5
 execute if entity @s[scores={ija-a4-counter=1..47,ija-a4-cooldown=1}] at @s run function ija-one-block:generated/phase/00

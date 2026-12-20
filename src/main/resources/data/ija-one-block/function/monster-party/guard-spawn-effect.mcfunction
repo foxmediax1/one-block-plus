@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if entity @s[tag=ija-a4-initialized-monster-guard] run return 1
 tag @s add ija-a4-initialized-monster-guard

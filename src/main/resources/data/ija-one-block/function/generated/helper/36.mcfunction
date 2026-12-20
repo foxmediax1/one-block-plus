@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify storage ija-one-block:intro t set value {t:{with:["10",{translate:"ija.oneblock.tl.1n",fallback:"The End"}],translate:"ija.oneblock.tl.7",fallback:"You reached phase %s: %s!"},d:{translate:"ija.oneblock.tl.1o",fallback:"Ancient powers rise as the dark void collides with your world."}}
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:intro t set value {t:"Dosáhl si fáze 10: End!",d:"Starověké síly povstávájí, když se temná prázdnota setkává s tvým světem."}

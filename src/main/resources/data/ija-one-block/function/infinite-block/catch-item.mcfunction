@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if entity @s[tag=ija-a4-caught-item] unless entity @e[type=minecraft:marker,tag=ija-a4-mined] run return 1
 tp @s .5 61.3 .5

@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run tellraw @s {color:"yellow",with:[{score:{name:"@s",objective:"ija-a4-usermined"},bold:true,color:"gold"},{score:{name:"@e[tag=ija-a4-block,limit=1]",objective:"ija-a4-allmined"},bold:true,color:"gold"}],translate:"ija.oneblock.tl.1y",fallback:"You mined %s of %s total blocks!"}
 execute if data storage ija-one-block:lang cs run return run function ija-one-block:generated/helper/69 {text:"Dohromady si zníčil %s z %s bloků!"}

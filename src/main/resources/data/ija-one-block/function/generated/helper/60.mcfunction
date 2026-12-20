@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if entity @s[scores={ija-a4-trigger=9}] run return run function ija-one-block:generated/helper/49
 execute if entity @s[scores={ija-a4-trigger=10}] run return run function ija-one-block:generated/helper/50

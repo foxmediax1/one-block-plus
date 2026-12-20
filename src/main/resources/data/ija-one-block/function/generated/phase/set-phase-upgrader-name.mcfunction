@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify entity @s text set value {translate:"ija.oneblock.tl.8",fallback:"Upgrade in"}
 execute if data storage ija-one-block:lang cs run return run data modify entity @s text set value "Vylepšení za"

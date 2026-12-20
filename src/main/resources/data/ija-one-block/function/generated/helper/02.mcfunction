@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run tellraw @a [" ",{storage:"ija-one-block:intro",nbt:"t.t",interpret:true,color:"gold"}," \n ",{storage:"ija-one-block:intro",nbt:"t.d",interpret:true,color:"yellow"},{translate:" \n  %s  ",italic:true,color:"gray",with:[{translate:"ija.oneblock.tl.2f",fallback:"➡ Click to open the settings."}],click_event:{action:"run_command",command:"trigger ija-a4-trigger set 1"},hover_event:{action:"show_text",value:{translate:"ija.oneblock.tl.2g",fallback:"Open the settings menu."}}}]
 execute if data storage ija-one-block:lang cs run return run tellraw @a [" ",{storage:"ija-one-block:intro",nbt:"t.t",interpret:true,color:"gold"}," \n ",{storage:"ija-one-block:intro",nbt:"t.d",interpret:true,color:"yellow"},{italic:true,color:"gray",click_event:{action:"run_command",command:"trigger ija-a4-trigger set 1"},hover_event:{action:"show_text",value:"Otevřít nabídku nastavení."},text:" \n  ➡ Klikni zde pro otevření nastavení.  "}]

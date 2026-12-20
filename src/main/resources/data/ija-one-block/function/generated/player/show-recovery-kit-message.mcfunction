@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run tellraw @s {color:"green",with:[{score:{name:"@s",objective:"ija-a4-alldeath"},color:"red"},"3"],translate:"ija.oneblock.tl.1z",fallback:"You died and received a recovery kit! (%s/%s)"}
 execute if data storage ija-one-block:lang cs run return run tellraw @s {color:"green",with:[{score:{name:"@s",objective:"ija-a4-alldeath"},color:"red"}],translate:"Zemřel si a obdržel si zotavovací balíček! (%s/3)"}

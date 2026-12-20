@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if entity @s[scores={ija-a4-trigger=1}] at @s run function ija-one-block:generated/menu/main
 execute if entity @s[scores={ija-a4-trigger=2}] at @s run function ija-one-block:generated/menu/about

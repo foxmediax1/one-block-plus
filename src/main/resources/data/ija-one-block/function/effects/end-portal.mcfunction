@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 particle minecraft:dragon_breath ~-2.5 ~-1 ~ 0 1.4 1.15 .01 8 force
 particle minecraft:dragon_breath ~2.5 ~-1 ~ 0 1.4 1.15 .01 8 force

@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run tellraw @s {color:"red",translate:"ija.oneblock.tl.28",fallback:"A Monster Guard vanished..."}
 execute if data storage ija-one-block:lang cs run return run tellraw @s {color:"red",text:"Strážce monster zmizel..."}

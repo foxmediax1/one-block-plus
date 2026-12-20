@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 scoreboard players remove @s[scores={ija-a4-party-monster-time-left=1..}] ija-a4-party-monster-time-left 1
 execute if entity @s[scores={ija-a4-party-monster-time-left=2..}] run return 1

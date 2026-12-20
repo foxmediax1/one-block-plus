@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute at @s run function ija-one-block:monster-party/destroy-blocks
 execute at @s run summon minecraft:spider ~ ~1.6 ~ {Tags:["ija-a4-monster-party-mob"]}

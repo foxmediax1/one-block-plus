@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run title @s title {color:"light_purple",translate:"ija.oneblock.tl.20",fallback:"The end is near..."}
 execute if data storage ija-one-block:lang cs run return run title @s title {color:"light_purple",text:"End je blízko..."}

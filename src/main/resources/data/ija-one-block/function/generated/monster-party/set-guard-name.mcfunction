@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run data modify entity @s CustomName set value {color:"dark_red",translate:"ija.oneblock.tl.27",fallback:"Monster Guard"}
 execute if data storage ija-one-block:lang cs run return run data modify entity @s CustomName set value {color:"dark_red",text:"Strážce monster"}

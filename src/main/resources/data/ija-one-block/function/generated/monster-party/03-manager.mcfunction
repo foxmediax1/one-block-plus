@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 scoreboard players set @s[scores={ija-a4-monster-party-countdown=0}] ija-a4-monster-party-countdown 235
 execute if entity @s[scores={ija-a4-monster-party-countdown=175}] at @s run function ija-one-block:generated/monster-party/03-00-stray

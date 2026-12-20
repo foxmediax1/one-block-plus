@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 scoreboard players add @s[scores={ija-a4-counter=1..}] ija-a4-allmined 1
 execute if entity @s[scores={ija-a4-counter=1..}] at @s run scoreboard players add @p ija-a4-usermined 1

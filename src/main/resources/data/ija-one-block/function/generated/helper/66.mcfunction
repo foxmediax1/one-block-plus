@@ -1,10 +1,8 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang cs run return run data modify storage ija-one-block:menu-lang t set value {t:"Změnit jazyk",l:"Jazyk: Čeština",h:"Czech",c:"Přeložil Streetex",a:"Automatické (Výchozí)"}
 execute if data storage ija-one-block:lang da run return run data modify storage ija-one-block:menu-lang t set value {t:"Skift sprog",l:"Sprog: Dansk (Danmark)",h:"Danish (Denmark)",c:"Oversat af Albert;)",a:"Automatisk (Standard)"}
-execute if data storage ija-one-block:lang de run return run data modify storage ija-one-block:menu-lang t set value {t:"Sprache ändern",l:"Sprache: Deutsch (Deutschland)",h:"German (Germany)",c:"Übersetzung von IJAMinecraft",a:"Automatisch (Standard)"}
-execute if data storage ija-one-block:lang en run return run data modify storage ija-one-block:menu-lang t set value {t:"Change Language",l:"Language: English (US)",h:"English (US)",c:"Translation by IJAMinecraft",a:"Automatic (Default)"}
+execute if data storage ija-one-block:lang de run return run data modify storage ija-one-block:menu-lang t set value {t:"Sprache ändern",l:"Sprache: Deutsch (Deutschland)",h:"German (Germany)",c:"",a:"Automatisch (Standard)"}
+execute if data storage ija-one-block:lang en run return run data modify storage ija-one-block:menu-lang t set value {t:"Change Language",l:"Language: English (US)",h:"English (US)",c:"",a:"Automatic (Default)"}
 execute if data storage ija-one-block:lang es run return run data modify storage ija-one-block:menu-lang t set value {t:"Cambiar idioma",l:"Idioma: Español",h:"Spanish",c:"Traducción por Chedar_asriel",a:"Automática (Por defecto)"}
 execute if data storage ija-one-block:lang fa run return run data modify storage ija-one-block:menu-lang t set value {t:"Avaz Kardan Zaban",l:"Zaban: Farsi",h:"Persian",c:"Tarjome Tava'asote AmirparsaDD",a:"Khodkar (Pishfarz)"}
 execute if data storage ija-one-block:lang fr run return run data modify storage ija-one-block:menu-lang t set value {t:"Changez de Langue",l:"Langue: Français",h:"French",c:"Traduis par Arkinos",a:"Automatique (Par défaut)"}

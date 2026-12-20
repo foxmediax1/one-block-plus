@@ -1,6 +1,4 @@
 
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if block ~ ~ ~ minecraft:farmland run setblock ~ ~ ~ minecraft:dirt{}
 execute unless block ~ ~ ~ minecraft:chest run kill @e[type=minecraft:marker,tag=ija-a4-chest]

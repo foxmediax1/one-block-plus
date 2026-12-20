@@ -1,6 +1,4 @@
 
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute as @a[tag=!ija-a4-joined] at @s run function ija-one-block:events/on-load
 scoreboard players add @a ija-a4-first-join-since-reload 0

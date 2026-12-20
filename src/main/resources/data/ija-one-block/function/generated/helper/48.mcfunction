@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if data storage ija-one-block:lang auto run return run tellraw @s {text:"",color:"green",extra:["\n ",{with:[{storage:"ija-one-block:help",nbt:"blocks",color:"white",interpret:true}],translate:"ija.oneblock.tl.2p",fallback:"New Blocks: %s"}," \n ",{with:[{storage:"ija-one-block:help",nbt:"items",color:"white",interpret:true}],translate:"ija.oneblock.tl.2q",fallback:"New Items: %s"}," \n ",{with:[{storage:"ija-one-block:help",nbt:"mobs",color:"white",interpret:true}],translate:"ija.oneblock.tl.2r",fallback:"New Mobs: %s"}," "]}
 execute if data storage ija-one-block:lang cs run return run tellraw @s {text:"",color:"green",extra:["\n Nové bloky: ",{storage:"ija-one-block:help",nbt:"blocks",color:"white",interpret:true}," \n Nové věci: ",{storage:"ija-one-block:help",nbt:"items",color:"white",interpret:true}," \n Nový mobové: ",{storage:"ija-one-block:help",nbt:"mobs",color:"white",interpret:true}," "]}

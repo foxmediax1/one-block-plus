@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 scoreboard players set @s[scores={ija-a4-monster-party-countdown=0}] ija-a4-monster-party-countdown 360
 execute if entity @s[scores={ija-a4-monster-party-countdown=300}] at @s run function ija-one-block:generated/monster-party/09-00-silverfish

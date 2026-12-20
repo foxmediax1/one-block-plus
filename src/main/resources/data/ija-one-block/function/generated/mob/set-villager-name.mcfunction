@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 tag @s remove ija-a4-named-villager
 execute store result score @s ija-a4-villager-name run random value 1..52

@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute as @e[tag=ija-a4-block] at @s run function ija-one-block:end-portal/respawn
 playsound minecraft:ui.button.click master @s ~ ~ ~ .2 .7 .2

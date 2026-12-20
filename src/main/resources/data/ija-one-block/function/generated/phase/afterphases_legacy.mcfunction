@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute if entity @s[scores={ija-a4-counter=6250}] run function ija-one-block:generated/helper/40
 execute if entity @s[scores={ija-a4-counter=6250}] as @a[distance=..200] run function ija-one-block:generated/helper/05 {music:"music.credits"}

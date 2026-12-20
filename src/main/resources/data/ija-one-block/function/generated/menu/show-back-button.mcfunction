@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 $execute if data storage ija-one-block:lang auto run return run tellraw @s ["\n ",{translate:"[%s]",color:"red",with:[{translate:"ija.oneblock.tl.22",fallback:"Back"}],click_event:{action:"run_command",command:"trigger ija-a4-trigger set $(trigger)"},hover_event:{action:"show_text",value:{translate:"ija.oneblock.tl.23",fallback:"Click to go back."}}}," \n"]
 $execute if data storage ija-one-block:lang cs run return run tellraw @s ["\n ",{color:"red",click_event:{action:"run_command",command:"trigger ija-a4-trigger set $(trigger)"},hover_event:{action:"show_text",value:"Klikni pro krok zpět."},text:"[Zpět]"}," \n"]

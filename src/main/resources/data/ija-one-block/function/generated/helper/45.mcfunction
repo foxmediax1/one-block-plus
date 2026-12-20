@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 $scoreboard players set @e[tag=ija-a4-block] ija-a4-counter $(score)
 execute as @e[tag=ija-a4-block,scores={ija-a4-counter=0}] run function ija-one-block:generated/helper/44

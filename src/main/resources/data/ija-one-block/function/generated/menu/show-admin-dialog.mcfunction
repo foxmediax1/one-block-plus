@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 $execute if data storage ija-one-block:lang auto run return run dialog show @s {type:"minecraft:confirmation",title:{translate:"ija.oneblock.tl.3d",fallback:"Allow Commands"},body:{type:"minecraft:plain_message",contents:{color:"red",translate:"ija.oneblock.tl.2k",fallback:"To proceed, you must allow commands (Singleplayer) or have operator rights (Multiplayer). Otherwise, you'll receive an error."}},yes:{label:{translate:"ija.oneblock.tl.2l",fallback:"Proceed"},action:{type:"run_command",command:"$(c)"}},no:{label:{translate:"ija.oneblock.tl.2m",fallback:"Cancel"}}}
 $execute if data storage ija-one-block:lang cs run return run function ija-one-block:generated/helper/70 {c:"$(c)",t:"Povolit příkazy",d:"Pro pokračování je třeba mít povolené příkazy (Singleplayer) nebo oprávnění operátora (Multiplayer). Jinak dojde k chybě.",y:"Pokračovat",n:"Zrušit"}

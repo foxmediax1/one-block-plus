@@ -1,5 +1,3 @@
-# Copyright: OneBlock by IJAMinecraft
-# https://ijaminecraft.com/map/oneblock/
 
 execute at @s run function ija-one-block:monster-party/destroy-blocks
 execute store result score @s ija-a4-random-mob-amount run random value 1..2
