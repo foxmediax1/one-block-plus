@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -19,6 +20,7 @@ import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
+import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
 public final class OneBlockPlusClient implements ClientModInitializer {
 
@@ -26,7 +28,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
     public void onInitializeClient() {
 
         /*
-         * Существующая обработка приветственного экрана.
+         * Обработка приветственного экрана.
          */
         ClientPlayNetworking.registerGlobalReceiver(
                 WelcomeScreenPayload.TYPE,
@@ -57,6 +59,25 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         );
 
         /*
+         * Получение состояния административной панели.
+         */
+        ClientPlayNetworking.registerGlobalReceiver(
+                AdminPanelStatePayload.TYPE,
+                (payload, context) -> {
+
+                    Minecraft client = context.client();
+
+                    client.execute(() -> {
+
+                        if (client.screen instanceof AdminPanelScreen screen) {
+
+                            screen.updateServerState(payload);
+                        }
+                    });
+                }
+        );
+
+        /*
          * Категория клавиш One Block+.
          */
         KeyMapping.Category uiCategory =
@@ -68,7 +89,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Тестовый экран ApricityUI открывается клавишей F8.
+         * Демонстрация ApricityUI — F8.
          */
         KeyMapping openApricityDemo =
                 KeyMappingHelper.registerKeyMapping(
@@ -81,10 +102,61 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Обрабатываем нажатие клавиши.
+         * Административная панель — Shift + F6.
+         *
+         * В KeyMapping назначается F6,
+         * а наличие Shift проверяется отдельно.
+         */
+        KeyMapping openAdminPanel =
+                KeyMappingHelper.registerKeyMapping(
+                        new KeyMapping(
+                                "key.one-block-plus.open_admin_panel",
+                                InputConstants.Type.KEYSYM,
+                                GLFW.GLFW_KEY_F6,
+                                uiCategory
+                        )
+                );
+
+        /*
+         * Обработка нажатий.
          */
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
+            /*
+             * Shift + F6 — открыть или закрыть админ-панель.
+             */
+            while (openAdminPanel.consumeClick()) {
+
+                if (!Screen.hasShiftDown()) {
+                    continue;
+                }
+
+                if (client.screen instanceof AdminPanelScreen) {
+
+                    client.setScreen(null);
+
+                    continue;
+                }
+
+                if (client.player == null
+                        || client.level == null
+                        || client.screen != null) {
+
+                    continue;
+                }
+
+                client.setScreen(
+                        new AdminPanelScreen()
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "One Block+ admin panel opened."
+                );
+            }
+
+            /*
+             * F8 — демонстрационный экран ApricityUI.
+             */
             while (openApricityDemo.consumeClick()) {
 
                 if (client.player == null
