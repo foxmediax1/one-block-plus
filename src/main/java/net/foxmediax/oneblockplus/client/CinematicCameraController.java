@@ -35,6 +35,12 @@ public final class CinematicCameraController {
     private static GameType previousGameType;
     private static CameraType previousCameraType;
 
+    /*
+     * Исходная настройка покачивания камеры.
+     */
+    private static boolean previousViewBobbing;
+    private static boolean viewBobbingCaptured;
+
     private static double eyeHeight;
 
     private CinematicCameraController() {
@@ -90,8 +96,6 @@ public final class CinematicCameraController {
 
         /*
          * Используем локальный интегрированный сервер.
-         * var позволяет не зависеть от пакета
-         * конкретного класса IntegratedServer.
          */
         var server =
                 client.getSingleplayerServer();
@@ -111,14 +115,33 @@ public final class CinematicCameraController {
                 player.getUUID();
 
         /*
-         * Сохраняем исходные настройки игрока.
+         * Сохраняем исходный режим игры.
          */
         previousGameType =
                 client.gameMode.getPlayerMode();
 
+        /*
+         * Сохраняем исходный вид камеры.
+         */
         previousCameraType =
                 client.options.getCameraType();
 
+        /*
+         * Сохраняем настройку покачивания камеры.
+         */
+        previousViewBobbing =
+                client.options.bobView().get();
+
+        viewBobbingCaptured = true;
+
+        /*
+         * Отключаем покачивание на время катсцены.
+         */
+        client.options.bobView().set(false);
+
+        /*
+         * Запоминаем высоту глаз игрока.
+         */
         eyeHeight =
                 player.getEyeHeight();
 
@@ -420,10 +443,8 @@ public final class CinematicCameraController {
                 position.y - eyeHeight;
 
         /*
-         * Немедленно обновляем клиентского игрока.
-         *
-         * Его настоящая камера Minecraft автоматически
-         * следует за ним.
+         * Обновляем клиентского игрока.
+         * Его камера автоматически следует за ним.
          */
         player.setDeltaMovement(
                 Vec3.ZERO
@@ -440,8 +461,6 @@ public final class CinematicCameraController {
 
         /*
          * Синхронизируем положение серверной сущности.
-         * Используем setPos, а не телепортацию каждый тик,
-         * чтобы не создавать постоянные сетевые сбросы.
          */
         var server =
                 client.getSingleplayerServer();
@@ -561,7 +580,7 @@ public final class CinematicCameraController {
 
     /**
      * Завершает катсцену и восстанавливает
-     * первоначальный режим игрока и ракурс.
+     * первоначальный режим игрока и настройки камеры.
      */
     private static void finish(
             Minecraft client,
@@ -618,9 +637,6 @@ public final class CinematicCameraController {
         GameType gameTypeToRestore =
                 previousGameType;
 
-        CameraType cameraTypeToRestore =
-                previousCameraType;
-
         var server =
                 client.getSingleplayerServer();
 
@@ -662,20 +678,47 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Восстанавливаем исходный вид камеры.
+         * Восстанавливаем исходные настройки камеры.
          */
-        if (cameraTypeToRestore != null) {
-
-            client.options.setCameraType(
-                    cameraTypeToRestore
-            );
-        }
+        restoreClientOptions(client);
 
         OneBlockPlus.LOGGER.info(
                 "Cinematic spectator camera finished."
         );
 
         clearState();
+    }
+
+    /**
+     * Восстанавливает пользовательские настройки камеры.
+     */
+    private static void restoreClientOptions(
+            Minecraft client
+    ) {
+
+        /*
+         * Восстанавливаем покачивание камеры.
+         */
+        if (viewBobbingCaptured) {
+
+            client.options.bobView().set(
+                    previousViewBobbing
+            );
+
+            viewBobbingCaptured = false;
+        }
+
+        /*
+         * Восстанавливаем исходный вид камеры.
+         */
+        if (previousCameraType != null) {
+
+            client.options.setCameraType(
+                    previousCameraType
+            );
+
+            previousCameraType = null;
+        }
     }
 
     /**
@@ -688,7 +731,10 @@ public final class CinematicCameraController {
         if (keyframes.isEmpty()
                 || client.player == null) {
 
+            restoreClientOptions(client);
+
             clearState();
+
             return;
         }
 
@@ -731,6 +777,9 @@ public final class CinematicCameraController {
 
         previousGameType = null;
         previousCameraType = null;
+
+        previousViewBobbing = false;
+        viewBobbingCaptured = false;
 
         eyeHeight = 0.0D;
 
