@@ -1,3 +1,4 @@
+
 # Жители деревни
 summon minecraft:villager -39 49 -7
 summon minecraft:villager -23 49 -18
@@ -19,3 +20,5 @@ summon minecraft:chicken 16 49 10
 summon minecraft:pig 16 49 12
 
 tellraw @a {"text":"One Block+: деревня подготовлена.","color":"green"}
+
+schedule function one-block-plus:cinematic/intro/build_details 20t replace
