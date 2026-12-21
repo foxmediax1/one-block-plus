@@ -30,24 +30,37 @@ public final class CinematicCameraController {
 
     private static final int CLIENT_INTERPOLATION_TICKS = 2;
 
-    /*
-     * Серверные маршруты.
-     * Эта карта изменяется только серверным потоком.
-     */
     private static final Map<UUID, CameraSession> SERVER_SESSIONS =
             new HashMap<>();
 
-    /*
-     * Состояние клиентской части.
-     */
     private static volatile boolean active;
     private static volatile boolean restoreClientRequested;
 
     private static volatile int cameraAnchorEntityId = -1;
 
+    /*
+     * Маршрут и время запуска доступны клиентскому потоку.
+     *
+     * В одиночной игре обе стороны работают
+     * в одном процессе и используют System.nanoTime().
+     */
+    private static volatile List<Keyframe> clientKeyframes =
+            List.of();
+
+    private static volatile long clientStartTimeNanos;
+
+    /*
+     * Предыдущие точные углы клиентской камеры.
+     */
+    private static float previousClientYaw;
+    private static float previousClientPitch;
+
+    private static boolean clientRotationInitialized;
+
     private static UUID activePlayerId;
 
     private static CameraType previousCameraType;
+
     private static boolean previousViewBobbing;
     private static boolean viewBobbingCaptured;
 
@@ -58,10 +71,6 @@ public final class CinematicCameraController {
 
     /**
      * Контрольная точка маршрута.
-     *
-     * position — координаты камеры.
-     * lookAt — точка, на которую смотрит камера.
-     * durationTicks — продолжительность перехода.
      */
     public record Keyframe(
             Vec3 position,
@@ -94,7 +103,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Данные серверной катсцены.
+     * Серверная сессия катсцены.
      */
     private record CameraSession(
             Display.BlockDisplay cameraEntity,
@@ -106,8 +115,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Регистрирует обновление маршрутов
-     * на серверном потоке.
+     * Регистрация серверного обновления.
      */
     public static void registerServerTick() {
 
@@ -173,19 +181,14 @@ public final class CinematicCameraController {
 
         viewBobbingCaptured = true;
 
-        /*
-         * Отключаем покачивание.
-         */
         client.options.bobView().set(false);
 
-        /*
-         * Включаем вид от первого лица.
-         */
         client.options.setCameraType(
                 CameraType.FIRST_PERSON
         );
 
-        activePlayerId = playerId;
+        activePlayerId =
+                playerId;
 
         active = true;
         restoreClientRequested = false;
@@ -193,7 +196,7 @@ public final class CinematicCameraController {
         cameraAnchorEntityId = -1;
 
         /*
-         * Начальная позиция камеры — глаза игрока.
+         * Начальная позиция камеры.
          */
         Vec3 initialPosition =
                 player.getEyePosition();
@@ -228,8 +231,7 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Маршрут демонстрации.
-         * Общая продолжительность — около 10 секунд.
+         * Демонстрационный маршрут.
          */
         List<Keyframe> path = List.of(
 
@@ -302,10 +304,17 @@ public final class CinematicCameraController {
         );
 
         /*
+         * Передаём маршрут клиентской системе.
+         */
+        clientKeyframes =
+                List.copyOf(path);
+
+        clientStartTimeNanos = 0L;
+
+        clientRotationInitialized = false;
+
+        /*
          * Создаём сущность камеры на сервере.
-         *
-         * Вся последующая анимация будет рассчитываться
-         * исключительно серверным обработчиком.
          */
         server.execute(() -> {
 
@@ -324,13 +333,6 @@ public final class CinematicCameraController {
             ServerLevel level =
                     (ServerLevel) serverPlayer.level();
 
-            /*
-             * BlockDisplay по умолчанию содержит AIR.
-             *
-             * Он не отображает блок, не имеет физики
-             * и предназначен для плавного обновления
-             * положения и ориентации на клиенте.
-             */
             Display.BlockDisplay cameraEntity =
                     new Display.BlockDisplay(
                             EntityType.BLOCK_DISPLAY,
@@ -366,7 +368,7 @@ public final class CinematicCameraController {
             }
 
             /*
-             * Переключаем игрока в режим наблюдателя.
+             * Переключаем игрока в наблюдателя.
              */
             serverPlayer.setDeltaMovement(
                     Vec3.ZERO
@@ -377,38 +379,41 @@ public final class CinematicCameraController {
             );
 
             /*
-             * Назначаем сущность камерой игрока.
-             *
-             * Теперь Minecraft самостоятельно
-             * связывает положение наблюдателя
-             * с положением этой сущности.
+             * Привязываем игрока к сущности камеры.
              */
             serverPlayer.setCamera(
                     cameraEntity
             );
 
             /*
-             * Сохраняем серверную сессию.
+             * Фиксируем единое время старта.
              */
+            long sessionStartTimeNanos =
+                    System.nanoTime();
+
             SERVER_SESSIONS.put(
                     playerId,
                     new CameraSession(
                             cameraEntity,
                             List.copyOf(path),
-                            System.nanoTime(),
+                            sessionStartTimeNanos,
                             originalGameType,
                             serverPlayer.getEyeHeight()
                     )
             );
 
             /*
-             * Передаём ID сущности клиенту.
+             * Клиент и сервер используют
+             * один временной отсчёт.
              */
+            clientStartTimeNanos =
+                    sessionStartTimeNanos;
+
             cameraAnchorEntityId =
                     cameraEntity.getId();
 
             OneBlockPlus.LOGGER.info(
-                    "Spectator camera entity created for {}.",
+                    "Spectator camera created for {}.",
                     serverPlayer.getName().getString()
             );
         });
@@ -420,9 +425,7 @@ public final class CinematicCameraController {
 
     /**
      * Серверный обработчик.
-     *
-     * Вызывается один раз за серверный тик.
-     * Здесь перемещается только сущность камеры.
+     * Перемещает только сущность камеры.
      */
     private static void onServerTick(
             MinecraftServer server
@@ -465,7 +468,7 @@ public final class CinematicCameraController {
             }
 
             /*
-             * Камера была удалена.
+             * Проверяем сущность камеры.
              */
             if (camera.isRemoved()
                     || player.getCamera() != camera) {
@@ -485,16 +488,10 @@ public final class CinematicCameraController {
                 continue;
             }
 
-            /*
-             * Время от начала маршрута.
-             */
             double elapsedTicks =
                     (System.nanoTime() - session.startTimeNanos())
                             / NANOS_PER_TICK;
 
-            /*
-             * Рассчитываем новую точку маршрута.
-             */
             CameraPose pose =
                     sample(
                             session.keyframes(),
@@ -502,7 +499,7 @@ public final class CinematicCameraController {
                     );
 
             /*
-             * Маршрут закончился.
+             * Завершение маршрута.
              */
             if (pose == null) {
 
@@ -525,11 +522,7 @@ public final class CinematicCameraController {
             }
 
             /*
-             * Перемещаем серверную сущность камеры.
-             *
-             * LocalPlayer здесь вообще не изменяется.
-             * Серверный игрок следует за камерой
-             * через штатную механику spectator.
+             * Обновляем сущность камеры.
              */
             camera.setPos(
                     pose.position()
@@ -543,32 +536,23 @@ public final class CinematicCameraController {
                     pose.pitch()
             );
 
-            /*
-             * Просим Minecraft синхронизировать
-             * текущее состояние сущности.
-             */
             camera.needsSync = true;
         }
     }
 
     /**
-     * Клиентский обработчик.
-     *
-     * Включает интерполяцию у полученной сущности камеры
-     * и восстанавливает пользовательские настройки.
+     * Клиентская обработка:
+     * плавная позиция и точный поворот камеры.
      */
     public static void tick(
             Minecraft client
     ) {
 
         /*
-         * Сервер сообщил о завершении катсцены.
+         * Восстанавливаем камеру после завершения.
          */
         if (restoreClientRequested) {
 
-            /*
-             * Возвращаем камеру на локального игрока.
-             */
             if (client.player != null) {
 
                 client.setCameraEntity(
@@ -586,6 +570,8 @@ public final class CinematicCameraController {
 
             activePlayerId = null;
 
+            resetClientInterpolation();
+
             OneBlockPlus.LOGGER.info(
                     "Cinematic client camera restored."
             );
@@ -593,12 +579,6 @@ public final class CinematicCameraController {
             return;
         }
 
-        /*
-         * Настраиваем интерполяцию сущности камеры.
-         *
-         * EntityType.BLOCK_DISPLAY имеет интервал
-         * сетевой синхронизации в один тик.
-         */
         int entityId =
                 cameraAnchorEntityId;
 
@@ -609,28 +589,129 @@ public final class CinematicCameraController {
         Entity entity =
                 client.level.getEntity(entityId);
 
-        if (entity instanceof Display display) {
-
-            /*
-             * Сглаживание сетевых обновлений
-             * положения и поворота камеры.
-             */
-            display.getInterpolation()
-                    .setInterpolationLength(
-                            CLIENT_INTERPOLATION_TICKS
-                    );
-
-            /*
-             * Дополнительно убеждаемся, что клиент
-             * использует именно сущность камеры.
-             */
-            if (client.getCameraEntity() != entity) {
-
-                client.setCameraEntity(
-                        entity
-                );
-            }
+        if (!(entity instanceof Display display)) {
+            return;
         }
+
+        /*
+         * Сохраняем плавную интерполяцию позиции.
+         */
+        display.getInterpolation()
+                .setInterpolationLength(
+                        CLIENT_INTERPOLATION_TICKS
+                );
+
+        /*
+         * Точный поворот рассчитываем локально.
+         * Сетевое округление yaw/pitch больше
+         * не должно влиять на видимый кадр.
+         */
+        applyPreciseClientRotation(entity);
+
+        /*
+         * Используем созданную сущность как камеру.
+         */
+        if (client.getCameraEntity() != entity) {
+
+            client.setCameraEntity(
+                    entity
+            );
+        }
+    }
+
+    /**
+     * Применяет точные углы маршрута на клиенте.
+     *
+     * yRotO и xRotO задают предыдущий угол,
+     * а текущие yaw/pitch — новый.
+     *
+     * Camera Minecraft использует эти значения
+     * для интерполяции между кадрами рендеринга.
+     */
+    private static void applyPreciseClientRotation(
+            Entity entity
+    ) {
+
+        List<Keyframe> path =
+                clientKeyframes;
+
+        long startTime =
+                clientStartTimeNanos;
+
+        if (path.size() < 2
+                || startTime <= 0L) {
+
+            return;
+        }
+
+        double elapsedTicks =
+                (System.nanoTime() - startTime)
+                        / NANOS_PER_TICK;
+
+        CameraPose pose =
+                sample(
+                        path,
+                        elapsedTicks
+                );
+
+        if (pose == null) {
+
+            pose =
+                    toPose(
+                            path.get(
+                                    path.size() - 1
+                            )
+                    );
+        }
+
+        if (!clientRotationInitialized) {
+
+            previousClientYaw =
+                    pose.yaw();
+
+            previousClientPitch =
+                    pose.pitch();
+
+            entity.yRotO =
+                    pose.yaw();
+
+            entity.xRotO =
+                    pose.pitch();
+
+            clientRotationInitialized = true;
+
+        } else {
+
+            /*
+             * Сохраняем предыдущий точный угол,
+             * рассчитанный по траектории.
+             */
+            entity.yRotO =
+                    previousClientYaw;
+
+            entity.xRotO =
+                    previousClientPitch;
+        }
+
+        /*
+         * Устанавливаем новый угол.
+         */
+        entity.setYRot(
+                pose.yaw()
+        );
+
+        entity.setXRot(
+                pose.pitch()
+        );
+
+        /*
+         * Запоминаем его для следующего кадра.
+         */
+        previousClientYaw =
+                pose.yaw();
+
+        previousClientPitch =
+                pose.pitch();
     }
 
     /**
@@ -655,7 +736,7 @@ public final class CinematicCameraController {
                 finalPose.pitch();
 
         /*
-         * Фиксируем последнее положение сущности камеры.
+         * Устанавливаем окончательное состояние камеры.
          */
         if (!camera.isRemoved()) {
 
@@ -671,10 +752,7 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Возвращаем координаты самого игрока.
-         *
-         * Положение камеры задаёт уровень глаз,
-         * поэтому вычитаем высоту глаз из координаты Y.
+         * Возвращаем игрока в последнюю точку.
          */
         player.setDeltaMovement(
                 Vec3.ZERO
@@ -689,7 +767,7 @@ public final class CinematicCameraController {
         );
 
         /*
-         * Возвращаем камеру на самого игрока.
+         * Отсоединяем игрока от сущности камеры.
          */
         if (player.getCamera() != player) {
 
@@ -697,7 +775,7 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Восстанавливаем прежний режим игры.
+         * Восстанавливаем режим игры.
          */
         if (session.previousGameType() != null) {
 
@@ -707,7 +785,7 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Удаляем невидимую сущность камеры.
+         * Удаляем невидимую камеру.
          */
         removeCameraEntity(camera);
 
@@ -735,7 +813,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запрашивает восстановление клиентских настроек.
+     * Запрашивает восстановление клиента.
      */
     private static void requestClientRestore() {
 
@@ -771,6 +849,21 @@ public final class CinematicCameraController {
     }
 
     /**
+     * Очищает клиентские данные интерполяции.
+     */
+    private static void resetClientInterpolation() {
+
+        clientKeyframes = List.of();
+
+        clientStartTimeNanos = 0L;
+
+        previousClientYaw = 0.0F;
+        previousClientPitch = 0.0F;
+
+        clientRotationInitialized = false;
+    }
+
+    /**
      * Интерполяция маршрута Catmull-Rom.
      */
     private static CameraPose sample(
@@ -789,7 +882,7 @@ public final class CinematicCameraController {
                 new float[path.size()];
 
         /*
-         * Подготавливаем углы и убираем скачки yaw.
+         * Подготавливаем углы контрольных точек.
          */
         for (int i = 0; i < path.size(); i++) {
 
@@ -862,7 +955,7 @@ public final class CinematicCameraController {
                         ).position();
 
                 /*
-                 * Плавная траектория камеры.
+                 * Позиция Catmull-Rom.
                  */
                 Vec3 position =
                         catmullRom(
@@ -874,7 +967,7 @@ public final class CinematicCameraController {
                         );
 
                 /*
-                 * Плавное вращение.
+                 * Плавная интерполяция yaw.
                  */
                 float yaw =
                         (float) catmullRom(
@@ -888,6 +981,9 @@ public final class CinematicCameraController {
                                 progress
                         );
 
+                /*
+                 * Плавная интерполяция pitch.
+                 */
                 float pitch =
                         (float) catmullRom(
                                 pitchAngles[Math.max(0, i - 2)],
@@ -960,7 +1056,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Кубическая интерполяция.
+     * Кубическая интерполяция Catmull-Rom.
      */
     private static double catmullRom(
             double p0,
@@ -991,7 +1087,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Выбирает кратчайшее направление поворота.
+     * Убирает скачки при переходе через -180/180 градусов.
      */
     private static float unwrapAngle(
             float previousAngle,
