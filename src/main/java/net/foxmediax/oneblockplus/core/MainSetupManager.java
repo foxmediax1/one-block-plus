@@ -57,6 +57,9 @@ public final class MainSetupManager {
                     "scoreboard objectives remove ija-a4-first-join-since-reload",
                     "scoreboard objectives add ija-a4-first-join-since-reload dummy",
 
+                    // Объектив для определения выхода игрока.
+                    "scoreboard objectives add ija-a4-left-game minecraft.custom:minecraft.leave_game",
+
                     // Прогресс прохождения приветственного экрана.
                     "scoreboard objectives add oneblockplus-welcome-step dummy",
 
@@ -144,10 +147,6 @@ public final class MainSetupManager {
                                     + modeValue
                     );
 
-            /*
-             * Восстанавливаем настройку отладки команд.
-             * Она больше не сбрасывается принудительно на true.
-             */
             source.getServer()
                     .getCommands()
                     .performPrefixedCommand(
