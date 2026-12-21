@@ -20,11 +20,15 @@ import com.sighs.apricityui.screen.ApricityScreen;
 import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 public final class OneBlockPlusClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+
+        CinematicCameraController.registerServerTick();
+
 
         /*
          * Обработка приветственного экрана.
