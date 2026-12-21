@@ -6,14 +6,19 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
 public final class CinematicIntroManager {
 
-    private static final String PREVIEW_FUNCTION =
-            "function one-block-plus:cinematic/intro/preview_start";
+    private static final Identifier PREVIEW_FUNCTION =
+            Identifier.fromNamespaceAndPath(
+                    "one-block-plus",
+                    "cinematic/intro/preview_start"
+            );
 
     private CinematicIntroManager() {
     }
@@ -66,7 +71,9 @@ public final class CinematicIntroManager {
             return 0;
         }
 
-        if (!source.getServer().isSingleplayer()) {
+        MinecraftServer server = source.getServer();
+
+        if (!server.isSingleplayer()) {
 
             source.sendFailure(
                     Component.literal(
@@ -79,28 +86,30 @@ public final class CinematicIntroManager {
 
         try {
 
-            int result = source.getServer()
-                    .getCommands()
-                    .performPrefixedCommand(
-                            source,
-                            PREVIEW_FUNCTION
-                    );
+            var function = server
+                    .getFunctions()
+                    .get(PREVIEW_FUNCTION);
 
-            if (result <= 0) {
+            if (function.isEmpty()) {
 
                 OneBlockPlus.LOGGER.error(
-                        "Cinematic intro preview function did not execute successfully: {}",
+                        "Cinematic intro function was not found: {}",
                         PREVIEW_FUNCTION
                 );
 
                 source.sendFailure(
                         Component.literal(
-                                "One Block+: intro function was not executed. Check the datapack resource path."
+                                "One Block+: intro function was not found. Check datapack resources."
                         )
                 );
 
                 return 0;
             }
+
+            server.getFunctions().execute(
+                    function.get(),
+                    source
+            );
 
             source.sendSuccess(
                     () -> Component.literal(
