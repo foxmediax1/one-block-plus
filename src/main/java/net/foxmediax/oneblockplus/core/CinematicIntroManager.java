@@ -40,6 +40,10 @@ public final class CinematicIntroManager {
                     Identifier.fromNamespaceAndPath(
                             "one-block-plus",
                             "cinematic/intro/build_life"
+                    ),
+                    Identifier.fromNamespaceAndPath(
+                            "one-block-plus",
+                            "cinematic/intro/build_details"
                     )
             );
 
@@ -75,10 +79,6 @@ public final class CinematicIntroManager {
         );
     }
 
-    /**
-     * Запускает предварительное построение
-     * окружения первой катсцены.
-     */
     private static int previewScene(
             CommandSourceStack source
     ) {
