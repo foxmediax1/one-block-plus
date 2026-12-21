@@ -1,11 +1,12 @@
+
 summon minecraft:marker 0 49 0 {Tags:["oneblockplus_intro_built"]}
 
 time set 1000
 weather clear
 
-gamerule minecraft:do_daylight_cycle false
-gamerule minecraft:do_weather_cycle false
-gamerule minecraft:do_mob_spawning false
+gamerule minecraft:advance_time false
+gamerule minecraft:advance_weather false
+gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing false
 
 forceload add -64 -32 32 32
