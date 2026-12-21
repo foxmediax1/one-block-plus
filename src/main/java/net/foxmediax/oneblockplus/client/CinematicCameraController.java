@@ -35,9 +35,6 @@ public final class CinematicCameraController {
     private static GameType previousGameType;
     private static CameraType previousCameraType;
 
-    /*
-     * Исходная настройка покачивания камеры.
-     */
     private static boolean previousViewBobbing;
     private static boolean viewBobbingCaptured;
 
@@ -50,7 +47,7 @@ public final class CinematicCameraController {
      * Контрольная точка маршрута.
      *
      * position — координаты камеры.
-     * lookAt — направление взгляда через целевую точку.
+     * lookAt — точка, на которую смотрит камера.
      * durationTicks — продолжительность перехода.
      */
     public record Keyframe(
@@ -73,9 +70,13 @@ public final class CinematicCameraController {
         }
     }
 
+    /**
+     * Рассчитанное состояние камеры.
+     */
     private record CameraPose(
             Vec3 position,
-            Vec3 lookAt
+            float yaw,
+            float pitch
     ) {
     }
 
@@ -127,7 +128,7 @@ public final class CinematicCameraController {
                 client.options.getCameraType();
 
         /*
-         * Сохраняем настройку покачивания камеры.
+         * Сохраняем настройку покачивания.
          */
         previousViewBobbing =
                 client.options.bobView().get();
@@ -135,7 +136,7 @@ public final class CinematicCameraController {
         viewBobbingCaptured = true;
 
         /*
-         * Отключаем покачивание на время катсцены.
+         * Отключаем покачивание.
          */
         client.options.bobView().set(false);
 
@@ -149,7 +150,7 @@ public final class CinematicCameraController {
                 playerId;
 
         /*
-         * Переключаемся на вид от первого лица.
+         * Используем вид от первого лица.
          */
         client.options.setCameraType(
                 CameraType.FIRST_PERSON
@@ -188,7 +189,7 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Маршрут движения продолжительностью 10 секунд.
+         * Маршрут движения продолжительностью около 10 секунд.
          */
         keyframes = List.of(
 
@@ -267,7 +268,7 @@ public final class CinematicCameraController {
                 System.nanoTime();
 
         /*
-         * Переводим настоящего серверного игрока
+         * Переводим серверного игрока
          * в режим наблюдателя.
          */
         server.execute(() -> {
@@ -324,7 +325,7 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Ждём подтверждения смены игрового режима.
+         * Ждём подтверждения смены режима.
          */
         if (waitingForSpectator) {
 
@@ -363,6 +364,9 @@ public final class CinematicCameraController {
                 (System.nanoTime() - startTimeNanos)
                         / NANOS_PER_TICK;
 
+        /*
+         * Рассчитываем положение и поворот камеры.
+         */
         CameraPose pose =
                 sample(
                         keyframes,
@@ -370,8 +374,7 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Если маршрут завершён,
-         * возвращаем игрока в исходный режим.
+         * Завершение маршрута.
          */
         if (pose == null) {
 
@@ -387,6 +390,9 @@ public final class CinematicCameraController {
             return;
         }
 
+        /*
+         * Перемещаем игрока вместе с камерой.
+         */
         applyPose(
                 client,
                 client.player,
@@ -395,8 +401,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Перемещает клиента и серверного игрока
-     * в одну и ту же точку маршрута.
+     * Перемещает клиента и серверного игрока.
      */
     private static void applyPose(
             Minecraft client,
@@ -407,44 +412,17 @@ public final class CinematicCameraController {
         Vec3 position =
                 pose.position();
 
-        Vec3 direction =
-                pose.lookAt().subtract(position);
-
-        if (direction.lengthSqr() < 0.000001D) {
-            return;
-        }
-
-        direction =
-                direction.normalize();
-
-        double horizontalLength =
-                Math.sqrt(
-                        direction.x * direction.x
-                                + direction.z * direction.z
-                );
+        float yaw =
+                pose.yaw();
 
         float pitch =
-                (float) -Math.toDegrees(
-                        Math.atan2(
-                                direction.y,
-                                horizontalLength
-                        )
-                );
-
-        float yaw =
-                (float) Math.toDegrees(
-                        Math.atan2(
-                                -direction.x,
-                                direction.z
-                        )
-                );
+                pose.pitch();
 
         double feetY =
                 position.y - eyeHeight;
 
         /*
          * Обновляем клиентского игрока.
-         * Его камера автоматически следует за ним.
          */
         player.setDeltaMovement(
                 Vec3.ZERO
@@ -460,7 +438,7 @@ public final class CinematicCameraController {
         player.setXRot(pitch);
 
         /*
-         * Синхронизируем положение серверной сущности.
+         * Синхронизируем серверного игрока.
          */
         var server =
                 client.getSingleplayerServer();
@@ -498,12 +476,58 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Плавная интерполяция между точками маршрута.
+     * Основная интерполяция маршрута.
+     *
+     * Позиция рассчитывается через Catmull-Rom.
+     * Повороты интерполируются отдельно.
      */
     private static CameraPose sample(
             List<Keyframe> path,
             double elapsedTicks
     ) {
+
+        if (path.size() < 2) {
+            return null;
+        }
+
+        float[] yawAngles =
+                new float[path.size()];
+
+        float[] pitchAngles =
+                new float[path.size()];
+
+        /*
+         * Подготавливаем углы всех контрольных точек.
+         *
+         * Yaw разворачивается последовательно,
+         * чтобы избежать скачков при переходе
+         * через границу -180 / 180 градусов.
+         */
+        for (int i = 0; i < path.size(); i++) {
+
+            CameraPose point =
+                    toPose(path.get(i));
+
+            float rawYaw =
+                    point.yaw();
+
+            pitchAngles[i] =
+                    point.pitch();
+
+            if (i == 0) {
+
+                yawAngles[i] =
+                        rawYaw;
+
+            } else {
+
+                yawAngles[i] =
+                        unwrapAngle(
+                                yawAngles[i - 1],
+                                rawYaw
+                        );
+            }
+        }
 
         double segmentStart = 0.0D;
 
@@ -534,27 +558,85 @@ public final class CinematicCameraController {
                 );
 
                 /*
-                 * Плавное ускорение и замедление.
+                 * Вспомогательные точки Catmull-Rom.
                  */
-                double easedProgress =
-                        progress * progress
-                                * (3.0D - 2.0D * progress);
+                Vec3 p0 =
+                        path.get(
+                                Math.max(0, i - 2)
+                        ).position();
 
+                Vec3 p1 =
+                        from.position();
+
+                Vec3 p2 =
+                        to.position();
+
+                Vec3 p3 =
+                        path.get(
+                                Math.min(
+                                        path.size() - 1,
+                                        i + 1
+                                )
+                        ).position();
+
+                /*
+                 * Плавная траектория движения.
+                 *
+                 * В отличие от обычного lerp,
+                 * Catmull-Rom сохраняет направление
+                 * движения между соседними сегментами.
+                 */
                 Vec3 position =
-                        from.position().lerp(
-                                to.position(),
-                                easedProgress
+                        catmullRom(
+                                p0,
+                                p1,
+                                p2,
+                                p3,
+                                progress
                         );
 
-                Vec3 lookAt =
-                        from.lookAt().lerp(
-                                to.lookAt(),
-                                easedProgress
+                /*
+                 * Плавная интерполяция поворота.
+                 */
+                float yaw =
+                        (float) catmullRom(
+                                yawAngles[Math.max(0, i - 2)],
+                                yawAngles[i - 1],
+                                yawAngles[i],
+                                yawAngles[Math.min(
+                                        path.size() - 1,
+                                        i + 1
+                                )],
+                                progress
+                        );
+
+                float pitch =
+                        (float) catmullRom(
+                                pitchAngles[Math.max(0, i - 2)],
+                                pitchAngles[i - 1],
+                                pitchAngles[i],
+                                pitchAngles[Math.min(
+                                        path.size() - 1,
+                                        i + 1
+                                )],
+                                progress
+                        );
+
+                /*
+                 * Ограничиваем наклон камеры,
+                 * чтобы избежать переворота.
+                 */
+                pitch =
+                        Math.clamp(
+                                pitch,
+                                -89.9F,
+                                89.9F
                         );
 
                 return new CameraPose(
                         position,
-                        lookAt
+                        yaw,
+                        pitch
                 );
             }
 
@@ -565,42 +647,124 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Преобразует контрольную точку маршрута
-     * в состояние камеры.
+     * Catmull-Rom для трёхмерных координат.
+     */
+    private static Vec3 catmullRom(
+            Vec3 p0,
+            Vec3 p1,
+            Vec3 p2,
+            Vec3 p3,
+            double t
+    ) {
+
+        return new Vec3(
+
+                catmullRom(
+                        p0.x,
+                        p1.x,
+                        p2.x,
+                        p3.x,
+                        t
+                ),
+
+                catmullRom(
+                        p0.y,
+                        p1.y,
+                        p2.y,
+                        p3.y,
+                        t
+                ),
+
+                catmullRom(
+                        p0.z,
+                        p1.z,
+                        p2.z,
+                        p3.z,
+                        t
+                )
+        );
+    }
+
+    /**
+     * Кубическая интерполяция Catmull-Rom
+     * для одного числового значения.
+     */
+    private static double catmullRom(
+            double p0,
+            double p1,
+            double p2,
+            double p3,
+            double t
+    ) {
+
+        double t2 = t * t;
+        double t3 = t2 * t;
+
+        return 0.5D * (
+                2.0D * p1
+
+                        + (-p0 + p2) * t
+
+                        + (2.0D * p0
+                        - 5.0D * p1
+                        + 4.0D * p2
+                        - p3) * t2
+
+                        + (-p0
+                        + 3.0D * p1
+                        - 3.0D * p2
+                        + p3) * t3
+        );
+    }
+
+    /**
+     * Выбирает кратчайшее направление поворота.
+     *
+     * Например:
+     * 179 градусов -> -179 градусов
+     * превращается в поворот всего на 2 градуса.
+     */
+    private static float unwrapAngle(
+            float previousAngle,
+            float currentAngle
+    ) {
+
+        float difference =
+                (currentAngle - previousAngle) % 360.0F;
+
+        if (difference >= 180.0F) {
+
+            difference -= 360.0F;
+        }
+
+        if (difference < -180.0F) {
+
+            difference += 360.0F;
+        }
+
+        return previousAngle + difference;
+    }
+
+    /**
+     * Преобразует контрольную точку
+     * в положение и направление камеры.
      */
     private static CameraPose toPose(
             Keyframe keyframe
     ) {
 
-        return new CameraPose(
-                keyframe.position(),
-                keyframe.lookAt()
-        );
-    }
-
-    /**
-     * Завершает катсцену и восстанавливает
-     * первоначальный режим игрока и настройки камеры.
-     */
-    private static void finish(
-            Minecraft client,
-            CameraPose finalPose
-    ) {
-
-        Vec3 position =
-                finalPose.position();
-
         Vec3 direction =
-                finalPose.lookAt().subtract(position);
+                keyframe.lookAt().subtract(
+                        keyframe.position()
+                );
 
         if (direction.lengthSqr() < 0.000001D) {
 
-            direction =
-                    new Vec3(
-                            0.0D,
-                            0.0D,
-                            1.0D
-                    );
+            return new CameraPose(
+                    keyframe.position(),
+                    0.0F,
+                    0.0F
+            );
         }
 
         direction =
@@ -627,6 +791,31 @@ public final class CinematicCameraController {
                                 direction.z
                         )
                 );
+
+        return new CameraPose(
+                keyframe.position(),
+                yaw,
+                pitch
+        );
+    }
+
+    /**
+     * Завершает катсцену и восстанавливает
+     * первоначальный режим игрока и настройки камеры.
+     */
+    private static void finish(
+            Minecraft client,
+            CameraPose finalPose
+    ) {
+
+        Vec3 position =
+                finalPose.position();
+
+        float yaw =
+                finalPose.yaw();
+
+        float pitch =
+                finalPose.pitch();
 
         double feetY =
                 position.y - eyeHeight;
@@ -678,7 +867,7 @@ public final class CinematicCameraController {
         }
 
         /*
-         * Восстанавливаем исходные настройки камеры.
+         * Восстанавливаем пользовательские настройки.
          */
         restoreClientOptions(client);
 
@@ -696,9 +885,6 @@ public final class CinematicCameraController {
             Minecraft client
     ) {
 
-        /*
-         * Восстанавливаем покачивание камеры.
-         */
         if (viewBobbingCaptured) {
 
             client.options.bobView().set(
@@ -708,9 +894,6 @@ public final class CinematicCameraController {
             viewBobbingCaptured = false;
         }
 
-        /*
-         * Восстанавливаем исходный вид камеры.
-         */
         if (previousCameraType != null) {
 
             client.options.setCameraType(
@@ -738,18 +921,11 @@ public final class CinematicCameraController {
             return;
         }
 
-        Vec3 position =
-                client.player.getEyePosition();
-
-        Vec3 direction =
-                client.player.getViewVector(1.0F);
-
         CameraPose currentPose =
                 new CameraPose(
-                        position,
-                        position.add(
-                                direction.scale(12.0D)
-                        )
+                        client.player.getEyePosition(),
+                        client.player.getYRot(),
+                        client.player.getXRot()
                 );
 
         finish(
