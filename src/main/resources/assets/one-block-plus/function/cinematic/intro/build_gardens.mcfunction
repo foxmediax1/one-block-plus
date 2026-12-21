@@ -3,26 +3,23 @@
 # ФЕРМА
 # ==================================================
 
-fill -7 49 -15 -3 49 -9 minecraft:farmland[moisture=7]
-fill -6 50 -14 -4 50 -10 minecraft:wheat[age=7]
+fill -7 48 -15 -3 48 -9 minecraft:farmland[moisture=7]
+fill -6 49 -14 -4 49 -10 minecraft:wheat[age=7]
 
-setblock -8 49 -12 minecraft:water
+setblock -8 48 -12 minecraft:water
 
-# Дополнительные грядки.
-fill -5 49 -22 -2 49 -19 minecraft:farmland[moisture=7]
-fill -4 50 -21 -3 50 -20 minecraft:carrots[age=7]
+fill -5 48 -22 -2 48 -19 minecraft:farmland[moisture=7]
+fill -4 49 -21 -3 49 -20 minecraft:carrots[age=7]
 
 # ==================================================
 # ПАСЕКА
 # ==================================================
 
-# Стойки для ульев.
 setblock -54 49 12 minecraft:oak_fence
 setblock -50 49 12 minecraft:oak_fence
 setblock -54 50 12 minecraft:oak_fence
 setblock -50 50 12 minecraft:oak_fence
 
-# Ульи.
 setblock -54 51 12 minecraft:beehive[facing=east,honey_level=0]
 setblock -50 51 12 minecraft:beehive[facing=west,honey_level=0]
 
@@ -64,19 +61,18 @@ fill -16 53 18 -10 55 24 minecraft:oak_leaves[persistent=true]
 
 fill 2 49 10 16 49 25 minecraft:oak_fence hollow
 
-# Ворота загона.
 setblock 9 49 10 minecraft:oak_fence_gate[facing=south]
 
-# Сеновал внутри загона.
+# Сеновал.
 setblock 4 49 22 minecraft:hay_block
 setblock 5 49 22 minecraft:hay_block
 setblock 4 50 22 minecraft:hay_block
 
 # Поилка.
-fill 7 49 15 9 49 15 minecraft:water
+fill 7 48 15 9 48 15 minecraft:water
 
 # ==================================================
-# ДОПОЛНИТЕЛЬНЫЕ ЦВЕТЫ И ДЕТАЛИ
+# ДОПОЛНИТЕЛЬНЫЕ ДЕТАЛИ
 # ==================================================
 
 setblock -38 49 5 minecraft:poppy
@@ -86,10 +82,8 @@ setblock -30 49 9 minecraft:cornflower
 setblock -15 49 -3 minecraft:allium
 setblock -13 49 -5 minecraft:pink_tulip
 
-# Небольшие каменные декоративные участки.
 setblock -46 49 -17 minecraft:mossy_cobblestone
 setblock -45 49 -17 minecraft:mossy_cobblestone
 setblock -44 49 -17 minecraft:stone_bricks
 
-# Переходим к заселению деревни.
 schedule function one-block-plus:cinematic/intro/build_life 20t
