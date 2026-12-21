@@ -12,6 +12,9 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 
 public final class CinematicIntroManager {
 
+    private static final String PREVIEW_FUNCTION =
+            "function one-block-plus:cinematic/intro/preview_start";
+
     private CinematicIntroManager() {
     }
 
@@ -76,12 +79,28 @@ public final class CinematicIntroManager {
 
         try {
 
-            source.getServer()
+            int result = source.getServer()
                     .getCommands()
                     .performPrefixedCommand(
                             source,
-                            "function one-block-plus:cinematic/intro/preview_start"
+                            PREVIEW_FUNCTION
                     );
+
+            if (result <= 0) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Cinematic intro preview function did not execute successfully: {}",
+                        PREVIEW_FUNCTION
+                );
+
+                source.sendFailure(
+                        Component.literal(
+                                "One Block+: intro function was not executed. Check the datapack resource path."
+                        )
+                );
+
+                return 0;
+            }
 
             source.sendSuccess(
                     () -> Component.literal(
