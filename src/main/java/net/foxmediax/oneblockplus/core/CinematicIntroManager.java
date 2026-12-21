@@ -12,12 +12,35 @@ import net.minecraft.server.level.ServerPlayer;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
+import java.util.List;
+
 public final class CinematicIntroManager {
 
     private static final Identifier PREVIEW_FUNCTION =
             Identifier.fromNamespaceAndPath(
                     "one-block-plus",
                     "cinematic/intro/preview_start"
+            );
+
+    private static final List<Identifier> REQUIRED_FUNCTIONS =
+            List.of(
+                    PREVIEW_FUNCTION,
+                    Identifier.fromNamespaceAndPath(
+                            "one-block-plus",
+                            "cinematic/intro/build_landscape"
+                    ),
+                    Identifier.fromNamespaceAndPath(
+                            "one-block-plus",
+                            "cinematic/intro/build_village"
+                    ),
+                    Identifier.fromNamespaceAndPath(
+                            "one-block-plus",
+                            "cinematic/intro/build_gardens"
+                    ),
+                    Identifier.fromNamespaceAndPath(
+                            "one-block-plus",
+                            "cinematic/intro/build_life"
+                    )
             );
 
     private CinematicIntroManager() {
@@ -86,28 +109,33 @@ public final class CinematicIntroManager {
 
         try {
 
-            var function = server
-                    .getFunctions()
-                    .get(PREVIEW_FUNCTION);
+            for (Identifier functionId : REQUIRED_FUNCTIONS) {
 
-            if (function.isEmpty()) {
+                if (server.getFunctions().get(functionId).isEmpty()) {
 
-                OneBlockPlus.LOGGER.error(
-                        "Cinematic intro function was not found: {}",
-                        PREVIEW_FUNCTION
-                );
+                    OneBlockPlus.LOGGER.error(
+                            "Required cinematic function is not loaded: {}",
+                            functionId
+                    );
 
-                source.sendFailure(
-                        Component.literal(
-                                "One Block+: intro function was not found. Check datapack resources."
-                        )
-                );
+                    source.sendFailure(
+                            Component.literal(
+                                    "One Block+: function is missing or failed to load: "
+                                            + functionId
+                            )
+                    );
 
-                return 0;
+                    return 0;
+                }
             }
 
+            var function = server
+                    .getFunctions()
+                    .get(PREVIEW_FUNCTION)
+                    .orElseThrow();
+
             server.getFunctions().execute(
-                    function.get(),
+                    function,
                     source
             );
 
@@ -134,7 +162,7 @@ public final class CinematicIntroManager {
 
             source.sendFailure(
                     Component.literal(
-                            "Failed to generate cinematic scene. Check latest.log."
+                            "Failed to start cinematic scene. Check latest.log."
                     )
             );
 
