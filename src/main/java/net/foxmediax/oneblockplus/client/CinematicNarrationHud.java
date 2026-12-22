@@ -1,11 +1,8 @@
 package net.foxmediax.oneblockplus.client;
 
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.resources.Identifier;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -13,7 +10,8 @@ import java.util.List;
 
 public final class CinematicNarrationHud {
 
-    private static final double NANOS_PER_TICK = 50_000_000.0D;
+    private static final double NANOS_PER_TICK =
+            50_000_000.0D;
 
     private static final int FADE_DURATION_TICKS = 8;
 
@@ -41,7 +39,6 @@ public final class CinematicNarrationHud {
     private static volatile long sceneStartTimeNanos;
 
     private static boolean previousActive;
-    private static boolean registered;
     private static boolean renderProbeLogged;
 
     private CinematicNarrationHud() {
@@ -54,32 +51,26 @@ public final class CinematicNarrationHud {
     ) {
     }
 
+    /**
+     * Вызывается при инициализации клиента.
+     * Рендеринг выполняется через CinematicNarrationHudMixin.
+     */
     public static void register() {
 
-        if (registered) {
-            return;
-        }
-
-        HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath(
-                        "one-block-plus",
-                        "cinematic_narration"
-                ),
-                CinematicNarrationHud::render
-        );
-
-        registered = true;
-
         OneBlockPlus.LOGGER.info(
-                "Cinematic narration HUD registered."
+                "Cinematic narration Mixin renderer initialized."
         );
     }
 
+    /**
+     * Синхронизация таймера с кинематографической камерой.
+     */
     public static void tick(boolean cinematicActive) {
 
         if (cinematicActive && !previousActive) {
 
             sceneStartTimeNanos = System.nanoTime();
+
             renderProbeLogged = false;
 
             OneBlockPlus.LOGGER.info(
@@ -99,7 +90,10 @@ public final class CinematicNarrationHud {
         previousActive = cinematicActive;
     }
 
-    private static void render(
+    /**
+     * Вызывается непосредственно из Gui.extractRenderState().
+     */
+    public static void render(
             GuiGraphicsExtractor graphics,
             DeltaTracker deltaTracker
     ) {
@@ -108,13 +102,12 @@ public final class CinematicNarrationHud {
 
         long startTime = sceneStartTimeNanos;
 
-        // Диагностика выполняется до любых проверок.
         if (!renderProbeLogged) {
 
             renderProbeLogged = true;
 
             OneBlockPlus.LOGGER.info(
-                    "Narration HUD callback entered. Timer: {}, Player: {}, Level: {}, HideGui: {}",
+                    "Cinematic narration Mixin render entered. Timer: {}, Player: {}, Level: {}, HideGui: {}",
                     startTime > 0L,
                     client.player != null,
                     client.level != null,
@@ -126,7 +119,9 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        // Временный индикатор: доказывает, что HUD действительно рисуется.
+        /*
+         * Временный диагностический индикатор.
+         */
         graphics.fill(
                 10,
                 10,
@@ -148,7 +143,8 @@ public final class CinematicNarrationHud {
         }
 
         double elapsedTicks =
-                (System.nanoTime() - startTime) / NANOS_PER_TICK;
+                (System.nanoTime() - startTime)
+                        / NANOS_PER_TICK;
 
         NarrationCue activeCue = null;
 
@@ -197,24 +193,33 @@ public final class CinematicNarrationHud {
         int top = screenHeight - 82;
         int bottom = top + 58;
 
+        // Тёмная полупрозрачная панель.
         graphics.fill(
                 left,
                 top,
                 right,
                 bottom,
-                withAlpha(0x101722, alpha * 190 / 255)
+                withAlpha(
+                        0x101722,
+                        alpha * 190 / 255
+                )
         );
 
+        // Золотая верхняя линия.
         graphics.fill(
                 left,
                 top,
                 right,
                 top + 2,
-                withAlpha(0xD6B66A, alpha)
+                withAlpha(
+                        0xD6B66A,
+                        alpha
+                )
         );
 
         String speaker = "РАССКАЗЧИК";
 
+        // Заголовок.
         graphics.text(
                 client.font,
                 speaker,
@@ -223,6 +228,7 @@ public final class CinematicNarrationHud {
                 withAlpha(0xE7C77E, alpha)
         );
 
+        // Реплика.
         graphics.text(
                 client.font,
                 activeCue.text(),
@@ -238,13 +244,15 @@ public final class CinematicNarrationHud {
     ) {
 
         double fadeIn = Math.clamp(
-                (elapsedTicks - cue.startTick()) / FADE_DURATION_TICKS,
+                (elapsedTicks - cue.startTick())
+                        / FADE_DURATION_TICKS,
                 0.0D,
                 1.0D
         );
 
         double fadeOut = Math.clamp(
-                (cue.endTick() - elapsedTicks) / FADE_DURATION_TICKS,
+                (cue.endTick() - elapsedTicks)
+                        / FADE_DURATION_TICKS,
                 0.0D,
                 1.0D
         );
@@ -259,6 +267,7 @@ public final class CinematicNarrationHud {
             int alpha
     ) {
 
-        return (alpha << 24) | (color & 0x00FFFFFF);
+        return (alpha << 24)
+                | (color & 0x00FFFFFF);
     }
 }
