@@ -20,15 +20,20 @@ import com.sighs.apricityui.screen.ApricityScreen;
 import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 public final class OneBlockPlusClient implements ClientModInitializer {
+
+    /*
+     * Состояние HUD до начала катсцены.
+     */
+    private static boolean previousHudHidden;
+
+    private static boolean hudStateCaptured;
 
     @Override
     public void onInitializeClient() {
 
         CinematicCameraController.registerServerTick();
-
 
         /*
          * Обработка приветственного экрана.
@@ -105,7 +110,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Демонстрация движения камеры — F7.
+         * Кинематографический облёт деревни — F7.
          */
         KeyMapping playCameraTest =
                 KeyMappingHelper.registerKeyMapping(
@@ -131,20 +136,49 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Обработка нажатий.
+         * Обработка клиентских обновлений.
          */
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
             CinematicCameraController.tick(client);
 
             /*
-             * F7 — тест маршрута кинематографической камеры.
+             * Скрываем HUD во время катсцены.
+             *
+             * Сохраняем исходную настройку только один раз.
+             */
+            if (CinematicCameraController.isActive()) {
+
+                if (!hudStateCaptured) {
+
+                    previousHudHidden =
+                            client.options.hideGui;
+
+                    hudStateCaptured = true;
+                }
+
+                client.options.hideGui = true;
+
+            } else if (hudStateCaptured) {
+
+                /*
+                 * Возвращаем пользовательскую настройку HUD.
+                 */
+                client.options.hideGui =
+                        previousHudHidden;
+
+                hudStateCaptured = false;
+            }
+
+            /*
+             * F7 — кинематографический облёт деревни.
              */
             while (playCameraTest.consumeClick()) {
 
                 if (client.player == null
                         || client.level == null
-                        || client.screen != null) {
+                        || client.screen != null
+                        || CinematicCameraController.isActive()) {
 
                     continue;
                 }
@@ -154,7 +188,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic camera demonstration started."
+                        "Cinematic village camera preview started."
                 );
             }
 
