@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 import java.util.List;
@@ -108,8 +107,10 @@ public final class CinematicNarrationHud {
         NarrationCue activeCue = null;
 
         for (NarrationCue cue : CUES) {
+
             if (elapsedTicks >= cue.startTick()
                     && elapsedTicks < cue.endTick()) {
+
                 activeCue = cue;
                 break;
             }
@@ -125,42 +126,57 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        int screenWidth = graphics.guiWidth();
-        int screenHeight = graphics.guiHeight();
+        int screenWidth = client.getWindow().getGuiScaledWidth();
+        int screenHeight = client.getWindow().getGuiScaledHeight();
+
         int centerX = screenWidth / 2;
 
         int panelWidth = Math.min(
                 screenWidth - 32,
-                Math.max(320, client.font.width(activeCue.text()) + 64)
+                Math.max(
+                        320,
+                        client.font.width(activeCue.text()) + 64
+                )
         );
 
         int panelHeight = 58;
+
         int left = centerX - panelWidth / 2;
         int top = screenHeight - 82;
         int right = centerX + panelWidth / 2;
         int bottom = top + panelHeight;
 
+        // Полупрозрачная тёмная панель.
         graphics.fill(
-                left, top, right, bottom,
+                left,
+                top,
+                right,
+                bottom,
                 withAlpha(0x101722, alpha * 170 / 255)
         );
 
+        // Золотая верхняя полоска.
         graphics.fill(
-                left, top, right, top + 2,
+                left,
+                top,
+                right,
+                top + 2,
                 withAlpha(0xD6B66A, alpha)
         );
 
+        // Имя рассказчика.
         graphics.centeredText(
                 client.font,
-                Component.literal("РАССКАЗЧИК"),
+                "РАССКАЗЧИК",
                 centerX,
                 top + 8,
                 withAlpha(0xE7C77E, alpha)
         );
 
+        // Основная реплика.
         graphics.centeredText(
                 client.font,
-                Component.literal(activeCue.text()),
+                activeCue.text(),
                 centerX,
                 top + 29,
                 withAlpha(0xFFFFFF, alpha)
@@ -184,7 +200,9 @@ public final class CinematicNarrationHud {
                 1.0D
         );
 
-        return (int) (255.0D * Math.min(fadeIn, fadeOut));
+        return (int) (
+                255.0D * Math.min(fadeIn, fadeOut)
+        );
     }
 
     private static int withAlpha(int color, int alpha) {
