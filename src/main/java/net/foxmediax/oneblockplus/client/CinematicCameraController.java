@@ -135,7 +135,8 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запускает демонстрационный маршрут F7.
+     * Запускает кинематографический маршрут F7
+     * над вступительной деревней.
      */
     public static void playDemo(
             Minecraft client
@@ -196,7 +197,8 @@ public final class CinematicCameraController {
         cameraAnchorEntityId = -1;
 
         /*
-         * Начальная позиция камеры.
+         * Начальная позиция игрока.
+         * В конце маршрута камера вернётся сюда.
          */
         Vec3 initialPosition =
                 player.getEyePosition();
@@ -223,84 +225,124 @@ public final class CinematicCameraController {
                         lookDirection.scale(12.0D)
                 );
 
-        Vec3 focus =
-                player.position().add(
-                        0.0D,
-                        1.0D,
-                        0.0D
-                );
-
         /*
          * Маршрут кинематографического облёта деревни.
          *
+         * Первая точка — общий план острова.
+         * Далее камера показывает основные зоны деревни.
          * Последняя точка возвращает игрока
-         * на его исходную позицию.
+         * на исходную позицию.
          */
-        List<Keyframe> path =
-                CinematicVillageRoute.create(
-                        initialPosition,
-                        initialLookAt
+        Vec3 villageCenter =
+                new Vec3(
+                        -18.0D,
+                        50.0D,
+                        0.0D
                 );
 
+        List<Keyframe> path = List.of(
+
                 /*
-                 * Отлёт назад и вверх.
+                 * 1. Общий красивый план парящего острова.
                  */
                 new Keyframe(
-                        focus.add(
+                        new Vec3(
+                                -18.0D,
+                                87.0D,
+                                -58.0D
+                        ),
+                        villageCenter,
+                        0
+                ),
+
+                /*
+                 * 2. Пролёт возле первого дома и деревьев.
+                 */
+                new Keyframe(
+                        new Vec3(
+                                -48.0D,
+                                59.0D,
+                                -27.0D
+                        ),
+                        new Vec3(
+                                -39.0D,
+                                51.0D,
+                                -7.0D
+                        ),
+                        90
+                ),
+
+                /*
+                 * 3. Центральная площадь, рынок и мост.
+                 */
+                new Keyframe(
+                        new Vec3(
+                                -24.0D,
+                                58.0D,
+                                -12.0D
+                        ),
+                        new Vec3(
+                                -16.0D,
+                                50.0D,
+                                -2.0D
+                        ),
+                        80
+                ),
+
+                /*
+                 * 4. Фермы и работа жителей.
+                 */
+                new Keyframe(
+                        new Vec3(
+                                5.0D,
+                                59.0D,
+                                -29.0D
+                        ),
+                        new Vec3(
                                 0.0D,
-                                3.0D,
-                                -8.0D
+                                50.0D,
+                                -12.0D
                         ),
-                        focus,
-                        40
+                        75
                 ),
 
                 /*
-                 * Облёт справа.
+                 * 5. Павильон, парк и фруктовый сад.
                  */
                 new Keyframe(
-                        focus.add(
-                                8.0D,
-                                3.0D,
-                                0.0D
+                        new Vec3(
+                                -3.0D,
+                                60.0D,
+                                32.0D
                         ),
-                        focus,
-                        40
+                        new Vec3(
+                                -3.0D,
+                                50.0D,
+                                22.0D
+                        ),
+                        75
                 ),
 
                 /*
-                 * Облёт сзади.
+                 * 6. Отдаление и общий вид деревни.
                  */
                 new Keyframe(
-                        focus.add(
-                                0.0D,
-                                4.0D,
-                                8.0D
+                        new Vec3(
+                                -16.0D,
+                                105.0D,
+                                -72.0D
                         ),
-                        focus,
-                        40
+                        villageCenter,
+                        100
                 ),
 
                 /*
-                 * Облёт слева.
-                 */
-                new Keyframe(
-                        focus.add(
-                                -8.0D,
-                                3.0D,
-                                0.0D
-                        ),
-                        focus,
-                        40
-                ),
-
-                /*
-                 * Возвращение к исходной позиции.
+                 * 7. Возвращение к игроку.
                  */
                 new Keyframe(
                         initialPosition,
                         initialLookAt,
-                        40
+                        80
                 )
         );
 
@@ -420,7 +462,7 @@ public final class CinematicCameraController {
         });
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic camera demonstration requested."
+                "Cinematic village camera demonstration requested."
         );
     }
 
@@ -603,9 +645,9 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Точный поворот рассчитываем локально.
-         * Сетевое округление yaw/pitch больше
-         * не должно влиять на видимый кадр.
+         * Точный поворот рассчитываем на клиенте.
+         * Сетевое округление yaw/pitch не влияет
+         * на видимый кадр.
          */
         applyPreciseClientRotation(entity);
 
@@ -625,9 +667,6 @@ public final class CinematicCameraController {
      *
      * yRotO и xRotO задают предыдущий угол,
      * а текущие yaw/pitch — новый.
-     *
-     * Camera Minecraft использует эти значения
-     * для интерполяции между кадрами рендеринга.
      */
     private static void applyPreciseClientRotation(
             Entity entity
