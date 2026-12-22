@@ -1,11 +1,10 @@
-
 package net.foxmediax.oneblockplus.client;
 
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -56,12 +55,6 @@ public final class CinematicNarrationHud {
     ) {
     }
 
-    /**
-     * Регистрирует отдельный слой субтитров.
-     *
-     * Он не зависит от Options.hideGui,
-     * поэтому остаётся видимым во время катсцены.
-     */
     public static void register() {
 
         if (registered) {
@@ -79,60 +72,44 @@ public final class CinematicNarrationHud {
         registered = true;
     }
 
-    /**
-     * Отслеживает запуск и завершение катсцены.
-     */
-    public static void tick(
-            boolean cinematicActive
-    ) {
+    public static void tick(boolean cinematicActive) {
 
         if (cinematicActive && !previousActive) {
-
-            sceneStartTimeNanos =
-                    System.nanoTime();
+            sceneStartTimeNanos = System.nanoTime();
         }
 
         if (!cinematicActive && previousActive) {
-
             sceneStartTimeNanos = 0L;
         }
 
         previousActive = cinematicActive;
     }
 
-    /**
-     * Отрисовывает текущую реплику рассказчика.
-     */
     private static void render(
-            GuiGraphics graphics,
+            GuiGraphicsExtractor graphics,
             DeltaTracker deltaTracker
     ) {
 
-        long startTime =
-                sceneStartTimeNanos;
+        long startTime = sceneStartTimeNanos;
 
         if (startTime <= 0L) {
             return;
         }
 
-        Minecraft client =
-                Minecraft.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
         if (client.player == null || client.level == null) {
             return;
         }
 
         double elapsedTicks =
-                (System.nanoTime() - startTime)
-                        / NANOS_PER_TICK;
+                (System.nanoTime() - startTime) / NANOS_PER_TICK;
 
         NarrationCue activeCue = null;
 
         for (NarrationCue cue : CUES) {
-
             if (elapsedTicks >= cue.startTick()
                     && elapsedTicks < cue.endTick()) {
-
                 activeCue = cue;
                 break;
             }
@@ -142,74 +119,38 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        int alpha =
-                calculateAlpha(
-                        elapsedTicks,
-                        activeCue
-                );
+        int alpha = calculateAlpha(elapsedTicks, activeCue);
 
         if (alpha <= 0) {
             return;
         }
 
-        int screenWidth =
-                client.getWindow().getGuiScaledWidth();
+        int screenWidth = graphics.guiWidth();
+        int screenHeight = graphics.guiHeight();
+        int centerX = screenWidth / 2;
 
-        int screenHeight =
-                client.getWindow().getGuiScaledHeight();
-
-        int centerX =
-                screenWidth / 2;
-
-        int panelWidth =
-                Math.min(
-                        screenWidth - 32,
-                        Math.max(
-                                320,
-                                client.font.width(activeCue.text()) + 64
-                        )
-                );
+        int panelWidth = Math.min(
+                screenWidth - 32,
+                Math.max(320, client.font.width(activeCue.text()) + 64)
+        );
 
         int panelHeight = 58;
+        int left = centerX - panelWidth / 2;
+        int top = screenHeight - 82;
+        int right = centerX + panelWidth / 2;
+        int bottom = top + panelHeight;
 
-        int left =
-                centerX - panelWidth / 2;
-
-        int top =
-                screenHeight - 82;
-
-        int right =
-                centerX + panelWidth / 2;
-
-        int bottom =
-                top + panelHeight;
-
-        /*
-         * Полупрозрачная тёмная панель.
-         */
         graphics.fill(
-                left,
-                top,
-                right,
-                bottom,
+                left, top, right, bottom,
                 withAlpha(0x101722, alpha * 170 / 255)
         );
 
-        /*
-         * Тонкая золотая линия сверху.
-         */
         graphics.fill(
-                left,
-                top,
-                right,
-                top + 2,
+                left, top, right, top + 2,
                 withAlpha(0xD6B66A, alpha)
         );
 
-        /*
-         * Имя рассказчика.
-         */
-        graphics.drawCenteredString(
+        graphics.centeredText(
                 client.font,
                 Component.literal("РАССКАЗЧИК"),
                 centerX,
@@ -217,55 +158,36 @@ public final class CinematicNarrationHud {
                 withAlpha(0xE7C77E, alpha)
         );
 
-        /*
-         * Основная реплика.
-         */
-        graphics.drawCenteredString(
+        graphics.centeredText(
                 client.font,
-                activeCue.text(),
+                Component.literal(activeCue.text()),
                 centerX,
                 top + 29,
                 withAlpha(0xFFFFFF, alpha)
         );
     }
 
-    /**
-     * Плавное появление и исчезновение реплик.
-     */
     private static int calculateAlpha(
             double elapsedTicks,
             NarrationCue cue
     ) {
 
-        double fadeIn =
-                Math.clamp(
-                        (elapsedTicks - cue.startTick())
-                                / FADE_DURATION_TICKS,
-                        0.0D,
-                        1.0D
-                );
-
-        double fadeOut =
-                Math.clamp(
-                        (cue.endTick() - elapsedTicks)
-                                / FADE_DURATION_TICKS,
-                        0.0D,
-                        1.0D
-                );
-
-        return (int) (
-                255.0D * Math.min(fadeIn, fadeOut)
+        double fadeIn = Math.clamp(
+                (elapsedTicks - cue.startTick()) / FADE_DURATION_TICKS,
+                0.0D,
+                1.0D
         );
+
+        double fadeOut = Math.clamp(
+                (cue.endTick() - elapsedTicks) / FADE_DURATION_TICKS,
+                0.0D,
+                1.0D
+        );
+
+        return (int) (255.0D * Math.min(fadeIn, fadeOut));
     }
 
-    /**
-     * Формирует ARGB-цвет с заданной прозрачностью.
-     */
-    private static int withAlpha(
-            int color,
-            int alpha
-    ) {
-
+    private static int withAlpha(int color, int alpha) {
         return (alpha << 24) | (color & 0x00FFFFFF);
     }
 }
