@@ -231,15 +231,16 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Демонстрационный маршрут.
+         * Маршрут кинематографического облёта деревни.
+         *
+         * Последняя точка возвращает игрока
+         * на его исходную позицию.
          */
-        List<Keyframe> path = List.of(
-
-                new Keyframe(
+        List<Keyframe> path =
+                CinematicVillageRoute.create(
                         initialPosition,
-                        initialLookAt,
-                        0
-                ),
+                        initialLookAt
+                );
 
                 /*
                  * Отлёт назад и вверх.
