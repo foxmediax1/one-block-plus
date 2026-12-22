@@ -90,7 +90,6 @@ public final class CinematicNarrationHud {
         if (!cinematicActive && previousActive) {
 
             sceneStartTimeNanos = 0L;
-            renderProbeLogged = false;
 
             OneBlockPlus.LOGGER.info(
                     "Cinematic narration timeline stopped."
@@ -105,25 +104,47 @@ public final class CinematicNarrationHud {
             DeltaTracker deltaTracker
     ) {
 
-        long startTime = sceneStartTimeNanos;
-
-        if (startTime <= 0L) {
-            return;
-        }
-
         Minecraft client = Minecraft.getInstance();
 
-        if (client.player == null || client.level == null) {
-            return;
-        }
+        long startTime = sceneStartTimeNanos;
 
+        // Диагностика выполняется до любых проверок.
         if (!renderProbeLogged) {
 
             renderProbeLogged = true;
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic narration HUD render callback is active."
+                    "Narration HUD callback entered. Timer: {}, Player: {}, Level: {}, HideGui: {}",
+                    startTime > 0L,
+                    client.player != null,
+                    client.level != null,
+                    client.options.hideGui
             );
+        }
+
+        if (startTime <= 0L) {
+            return;
+        }
+
+        // Временный индикатор: доказывает, что HUD действительно рисуется.
+        graphics.fill(
+                10,
+                10,
+                250,
+                32,
+                0xD0101722
+        );
+
+        graphics.text(
+                client.font,
+                "NARRATION HUD ACTIVE",
+                18,
+                18,
+                0xFFFFFFFF
+        );
+
+        if (client.player == null || client.level == null) {
+            return;
         }
 
         double elapsedTicks =
@@ -170,41 +191,30 @@ public final class CinematicNarrationHud {
                 )
         );
 
-        int panelHeight = 58;
-
         int left = centerX - panelWidth / 2;
         int right = centerX + panelWidth / 2;
 
         int top = screenHeight - 82;
-        int bottom = top + panelHeight;
+        int bottom = top + 58;
 
-        // Тёмная полупрозрачная панель.
         graphics.fill(
                 left,
                 top,
                 right,
                 bottom,
-                withAlpha(
-                        0x101722,
-                        alpha * 190 / 255
-                )
+                withAlpha(0x101722, alpha * 190 / 255)
         );
 
-        // Золотая верхняя линия.
         graphics.fill(
                 left,
                 top,
                 right,
                 top + 2,
-                withAlpha(
-                        0xD6B66A,
-                        alpha
-                )
+                withAlpha(0xD6B66A, alpha)
         );
 
         String speaker = "РАССКАЗЧИК";
 
-        // Заголовок по центру.
         graphics.text(
                 client.font,
                 speaker,
@@ -213,7 +223,6 @@ public final class CinematicNarrationHud {
                 withAlpha(0xE7C77E, alpha)
         );
 
-        // Реплика по центру.
         graphics.text(
                 client.font,
                 activeCue.text(),
