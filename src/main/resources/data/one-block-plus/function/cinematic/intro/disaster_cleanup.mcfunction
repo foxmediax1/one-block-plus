@@ -4,6 +4,9 @@ kill @e[tag=oneblockplus_intro_panic_source]
 # Удаляем временных эндерменов.
 kill @e[tag=oneblockplus_intro_enderman]
 
+# На случай прерывания сцены удаляем метеориты в полёте.
+kill @e[type=minecraft:falling_block,tag=oneblockplus_intro_meteor]
+
 # Убираем ускорение с жителей.
 effect clear @e[tag=oneblockplus_intro_villager] minecraft:speed
 
