@@ -1,24 +1,17 @@
-# Вспышка первого удара.
-particle minecraft:explosion_emitter -39 50 -7 0 0 0 0 1 force
-particle minecraft:flame -39 50 -7 1.4 0.9 1.4 0.08 100 force
-particle minecraft:large_smoke -39 50 -7 1.1 0.8 1.1 0.04 70 force
+# Убираем падающие блоки первого метеорита.
+kill @e[tag=oneblockplus_meteor_one]
 
-playsound minecraft:entity.generic.explode master @a -39 50 -7 2.0 0.75
+# Вспышка удара.
+particle minecraft:explosion_emitter -39 54 -7 0 0 0 0 1 force
+particle minecraft:flame -39 54 -7 1.5 1.0 1.5 0.08 100 force
+particle minecraft:large_smoke -39 54 -7 1.2 0.8 1.2 0.04 90 force
 
-# Повреждение крыши первого дома.
+playsound minecraft:entity.generic.explode master @a -39 54 -7 2.0 0.65
+playsound minecraft:entity.lightning_bolt.thunder master @a -39 54 -7 1.0 1.3
+
+# Разрушение крыши первого дома.
 fill -45 54 -12 -33 55 -2 minecraft:air replace minecraft:spruce_planks
-fill -44 51 -11 -44 53 -3 minecraft:air replace minecraft:oak_planks
 
-# Второй удар.
-particle minecraft:explosion_emitter -23 50 12 0 0 0 0 1 force
-particle minecraft:flame -23 50 12 1.4 0.9 1.4 0.08 100 force
-particle minecraft:large_smoke -23 50 12 1.1 0.8 1.1 0.04 70 force
-
-playsound minecraft:entity.generic.explode master @a -23 50 12 2.0 0.7
-
-# Третий удар возле рынка.
-particle minecraft:explosion_emitter -15 50 -9 0 0 0 0 1 force
-particle minecraft:flame -15 50 -9 1.3 0.9 1.3 0.08 90 force
-particle minecraft:large_smoke -15 50 -9 1.0 0.8 1.0 0.04 60 force
-
-playsound minecraft:entity.generic.explode master @a -15 50 -9 1.8 0.7
+# Разрушение частей боковых стен.
+fill -44 51 -10 -44 53 -4 minecraft:air replace minecraft:oak_planks
+fill -34 51 -10 -34 53 -4 minecraft:air replace minecraft:oak_planks
