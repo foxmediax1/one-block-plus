@@ -27,11 +27,11 @@ public final class CinematicNarrationHud {
     private static final int BLACK_HOLD_END_TICK = 711;
     private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
 
-    private static final int DISASTER_START_TICK = 680;
-    private static final int METEOR_START_TICK = 700;
-    private static final int ENDERMEN_START_TICK = 780;
-    private static final int ENDERMEN_DESTROY_ONE_TICK = 826;
-    private static final int ENDERMEN_DESTROY_TWO_TICK = 881;
+    private static final int DISASTER_START_TICK = 750;
+    private static final int METEOR_START_TICK = 765;
+    private static final int ENDERMEN_START_TICK = 870;
+    private static final int ENDERMEN_DESTROY_ONE_TICK = 905;
+    private static final int ENDERMEN_DESTROY_TWO_TICK = 955;
 
     private static final List<NarrationCue> CUES = List.of(
 
@@ -60,14 +60,14 @@ public final class CinematicNarrationHud {
             ),
 
             new NarrationCue(
-                    700,
-                    790,
+                    765,
+                    870,
                     "С неба начали падать метеориты."
             ),
 
             new NarrationCue(
-                    790,
-                    935,
+                    875,
+                    1010,
                     "А Эндер-мены стали разрушать всё на своём пути..."
             )
     );
