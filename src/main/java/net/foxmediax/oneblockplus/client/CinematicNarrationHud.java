@@ -16,28 +16,22 @@ public final class CinematicNarrationHud {
 
     private static final int SUBTITLE_FADE_TICKS = 8;
 
-    /*
-     * Переход к закату.
-     *
-     * Начинается на 260-м тике (13 секунд).
-     * Завершается на 360-м тике (18 секунд).
-     */
     private static final int SUNSET_START_TICK = 260;
     private static final int SUNSET_END_TICK = 360;
 
     private static final int SUNSET_TIME_RATE = 110;
 
-    /*
-     * Затемнение начинается на 421-м тике.
-     * 250 тиков = 12,5 секунды.
-     */
     private static final int BLACK_FADE_START_TICK = 421;
     private static final int BLACK_FADE_DURATION_TICKS = 250;
 
-    /*
-     * Возвращение изображения после завершения F7-теста.
-     */
+    private static final int BLACK_HOLD_END_TICK = 711;
     private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
+
+    private static final int DISASTER_START_TICK = 680;
+    private static final int METEOR_START_TICK = 700;
+    private static final int ENDERMEN_START_TICK = 780;
+    private static final int ENDERMEN_DESTROY_ONE_TICK = 826;
+    private static final int ENDERMEN_DESTROY_TWO_TICK = 881;
 
     private static final List<NarrationCue> CUES = List.of(
 
@@ -63,17 +57,33 @@ public final class CinematicNarrationHud {
                     432,
                     512,
                     "Но их счастье продлилось не долго."
+            ),
+
+            new NarrationCue(
+                    700,
+                    790,
+                    "С неба начали падать метеориты."
+            ),
+
+            new NarrationCue(
+                    790,
+                    935,
+                    "А Эндер-мены стали разрушать всё на своём пути..."
             )
     );
 
     private static volatile long sceneStartTimeNanos;
 
-    private static volatile long imageRestoreStartTimeNanos;
-
     private static boolean previousActive;
 
     private static boolean sunsetStarted;
     private static boolean sunsetFinished;
+
+    private static boolean disasterStarted;
+    private static boolean meteorShowerStarted;
+    private static boolean endermenSpawned;
+    private static boolean endermenDestroyedOne;
+    private static boolean endermenDestroyedTwo;
 
     private CinematicNarrationHud() {
     }
@@ -85,9 +95,6 @@ public final class CinematicNarrationHud {
     ) {
     }
 
-    /**
-     * Рендеринг выполняется через CinematicNarrationHudMixin.
-     */
     public static void register() {
 
         OneBlockPlus.LOGGER.info(
@@ -96,26 +103,26 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Синхронизация сценария с кинематографической камерой.
+     * Синхронизация сценария с камерой.
      */
     public static void tick(boolean cinematicActive) {
 
         /*
-         * Начало сцены.
+         * Запуск сцены.
          */
         if (cinematicActive && !previousActive) {
 
             sceneStartTimeNanos = System.nanoTime();
 
-            imageRestoreStartTimeNanos = 0L;
-
             sunsetStarted = false;
             sunsetFinished = false;
 
-            /*
-             * Сбрасываем время для повторяемого F7-теста.
-             * Время останавливается на начале дня.
-             */
+            disasterStarted = false;
+            meteorShowerStarted = false;
+            endermenSpawned = false;
+            endermenDestroyedOne = false;
+            endermenDestroyedTwo = false;
+
             executeServerCommands(
                     "time set 1000",
                     "time rate 1",
@@ -128,7 +135,7 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Обновление сценария во время камеры.
+         * Основная временная шкала.
          */
         if (cinematicActive && sceneStartTimeNanos > 0L) {
 
@@ -137,7 +144,7 @@ public final class CinematicNarrationHud {
                             / NANOS_PER_TICK;
 
             /*
-             * Начинаем переход к закату.
+             * ЗАКАТ.
              */
             if (!sunsetStarted
                     && elapsedTicks >= SUNSET_START_TICK) {
@@ -154,10 +161,6 @@ public final class CinematicNarrationHud {
                 );
             }
 
-            /*
-             * Закат завершён.
-             * Устанавливаем точное время и снова останавливаем часы.
-             */
             if (sunsetStarted
                     && !sunsetFinished
                     && elapsedTicks >= SUNSET_END_TICK) {
@@ -174,52 +177,127 @@ public final class CinematicNarrationHud {
                         "Cinematic sunset transition completed."
                 );
             }
+
+            /*
+             * НАЧАЛО КАТАСТРОФЫ.
+             */
+            if (!disasterStarted
+                    && elapsedTicks >= DISASTER_START_TICK) {
+
+                disasterStarted = true;
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/disaster_start"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic disaster started."
+                );
+            }
+
+            /*
+             * ПАДЕНИЕ МЕТЕОРИТОВ.
+             */
+            if (!meteorShowerStarted
+                    && elapsedTicks >= METEOR_START_TICK) {
+
+                meteorShowerStarted = true;
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/meteor_shower"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic meteor shower started."
+                );
+            }
+
+            /*
+             * ПОЯВЛЕНИЕ ЭНДЕРМЕНОВ.
+             */
+            if (!endermenSpawned
+                    && elapsedTicks >= ENDERMEN_START_TICK) {
+
+                endermenSpawned = true;
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/endermen_arrive"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic Endermen arrival started."
+                );
+            }
+
+            /*
+             * ПЕРВОЕ РАЗРУШЕНИЕ.
+             */
+            if (!endermenDestroyedOne
+                    && elapsedTicks >= ENDERMEN_DESTROY_ONE_TICK) {
+
+                endermenDestroyedOne = true;
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/endermen_destroy_one"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic first Endermen destruction event."
+                );
+            }
+
+            /*
+             * ВТОРОЕ РАЗРУШЕНИЕ.
+             */
+            if (!endermenDestroyedTwo
+                    && elapsedTicks >= ENDERMEN_DESTROY_TWO_TICK) {
+
+                endermenDestroyedTwo = true;
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/endermen_destroy_two"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic second Endermen destruction event."
+                );
+            }
         }
 
         /*
-         * Камера закончила маршрут.
+         * Завершение сцены.
          */
         if (!cinematicActive && previousActive) {
 
             /*
-             * Страховка: если катсцена была прервана
-             * во время перехода к закату, снова останавливаем часы.
+             * При досрочном завершении возвращаем
+             * нормальную скорость игровых часов.
              */
             if (sunsetStarted && !sunsetFinished) {
-
-                sunsetFinished = true;
 
                 executeServerCommands(
                         "time rate 1",
                         "gamerule minecraft:advance_time false"
                 );
-            }
 
-            double elapsedTicks =
-                    sceneStartTimeNanos > 0L
-                            ? (System.nanoTime() - sceneStartTimeNanos)
-                            / NANOS_PER_TICK
-                            : 0.0D;
+                sunsetFinished = true;
+            }
 
             /*
-             * Если камера дошла до конца маршрута уже после
-             * завершения затемнения, начинаем плавно возвращать изображение.
+             * Убираем временных мобов.
+             * Повреждённые постройки остаются.
              */
-            if (elapsedTicks >= BLACK_FADE_START_TICK
-                    + BLACK_FADE_DURATION_TICKS) {
+            if (disasterStarted) {
 
-                imageRestoreStartTimeNanos =
-                        System.nanoTime();
-
-            } else {
-
-                sceneStartTimeNanos = 0L;
-
-                imageRestoreStartTimeNanos = 0L;
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/disaster_cleanup"
+                );
             }
 
+            sceneStartTimeNanos = 0L;
+
             OneBlockPlus.LOGGER.info(
-                    "Cinematic narration camera segment finished."
+                    "Cinematic narration timeline finished."
             );
         }
 
@@ -227,7 +305,7 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Выполнение команд на серверном потоке.
+     * Выполняет серверные команды.
      */
     private static void executeServerCommands(
             String... commands
@@ -241,7 +319,7 @@ public final class CinematicNarrationHud {
         if (server == null) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Cannot update cinematic world time: integrated server is unavailable."
+                    "Cannot execute cinematic commands: integrated server unavailable."
             );
 
             return;
@@ -249,13 +327,13 @@ public final class CinematicNarrationHud {
 
         server.execute(() -> {
 
-            var commandSource =
+            var source =
                     server.createCommandSourceStack();
 
             for (String command : commands) {
 
                 server.getCommands().performPrefixedCommand(
-                        commandSource,
+                        source,
                         command
                 );
             }
@@ -263,7 +341,7 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Вызывается непосредственно из Gui.extractRenderState().
+     * Рендеринг через CinematicNarrationHudMixin.
      */
     public static void render(
             GuiGraphicsExtractor graphics,
@@ -279,7 +357,8 @@ public final class CinematicNarrationHud {
         Minecraft client = Minecraft.getInstance();
 
         double elapsedTicks =
-                (System.nanoTime() - startTime) / NANOS_PER_TICK;
+                (System.nanoTime() - startTime)
+                        / NANOS_PER_TICK;
 
         int screenWidth =
                 client.getWindow().getGuiScaledWidth();
@@ -288,17 +367,11 @@ public final class CinematicNarrationHud {
                 client.getWindow().getGuiScaledHeight();
 
         /*
-         * Сначала рассчитываем затемнение.
+         * Затемнение экрана.
          */
         int blackAlpha =
-                calculateBlackAlpha(
-                        elapsedTicks,
-                        System.nanoTime()
-                );
+                calculateBlackAlpha(elapsedTicks);
 
-        /*
-         * Рисуем чёрный слой поверх игрового изображения.
-         */
         if (blackAlpha > 0) {
 
             graphics.fill(
@@ -310,20 +383,12 @@ public final class CinematicNarrationHud {
             );
         }
 
-        /*
-         * После окончания затемнения и возврата изображения
-         * больше ничего не рисуем.
-         */
-        if (sceneStartTimeNanos <= 0L) {
-            return;
-        }
-
         if (client.player == null || client.level == null) {
             return;
         }
 
         /*
-         * Ищем активную реплику рассказчика.
+         * Активная реплика.
          */
         NarrationCue activeCue = null;
 
@@ -341,13 +406,13 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        int subtitleAlpha =
+        int alpha =
                 calculateSubtitleAlpha(
                         elapsedTicks,
                         activeCue
                 );
 
-        if (subtitleAlpha <= 0) {
+        if (alpha <= 0) {
             return;
         }
 
@@ -367,9 +432,6 @@ public final class CinematicNarrationHud {
         int top = screenHeight - 82;
         int bottom = top + 58;
 
-        /*
-         * Полупрозрачная панель.
-         */
         graphics.fill(
                 left,
                 top,
@@ -377,122 +439,96 @@ public final class CinematicNarrationHud {
                 bottom,
                 withAlpha(
                         0x101722,
-                        subtitleAlpha * 190 / 255
+                        alpha * 190 / 255
                 )
         );
 
-        /*
-         * Золотая верхняя линия.
-         */
         graphics.fill(
                 left,
                 top,
                 right,
                 top + 2,
-                withAlpha(
-                        0xD6B66A,
-                        subtitleAlpha
-                )
+                withAlpha(0xD6B66A, alpha)
         );
 
         String speaker = "РАССКАЗЧИК";
 
-        /*
-         * Имя рассказчика.
-         */
         graphics.text(
                 client.font,
                 speaker,
                 centerX - client.font.width(speaker) / 2,
                 top + 8,
-                withAlpha(
-                        0xE7C77E,
-                        subtitleAlpha
-                )
+                withAlpha(0xE7C77E, alpha)
         );
 
-        /*
-         * Текст реплики.
-         */
         graphics.text(
                 client.font,
                 activeCue.text(),
                 centerX - client.font.width(activeCue.text()) / 2,
                 top + 29,
-                withAlpha(
-                        0xFFFFFF,
-                        subtitleAlpha
-                )
+                withAlpha(0xFFFFFF, alpha)
         );
     }
 
     /**
-     * Плавное затемнение и последующее возвращение изображения.
+     * Затемнение и постепенное возвращение изображения.
      */
     private static int calculateBlackAlpha(
-            double elapsedTicks,
-            long currentTimeNanos
+            double elapsedTicks
     ) {
 
-        double fadeProgress = Math.clamp(
-                (elapsedTicks - BLACK_FADE_START_TICK)
-                        / BLACK_FADE_DURATION_TICKS,
-                0.0D,
-                1.0D
-        );
+        int fadeEnd =
+                BLACK_FADE_START_TICK
+                        + BLACK_FADE_DURATION_TICKS;
+
+        if (elapsedTicks < BLACK_FADE_START_TICK) {
+            return 0;
+        }
 
         /*
-         * Smoothstep — мягкий старт и завершение затемнения.
+         * Полный переход в чёрный.
          */
-        double easedFade =
-                fadeProgress
-                        * fadeProgress
-                        * (3.0D - 2.0D * fadeProgress);
+        if (elapsedTicks <= fadeEnd) {
 
-        int alpha =
-                (int) (255.0D * easedFade);
-
-        long restoreStart =
-                imageRestoreStartTimeNanos;
-
-        /*
-         * После завершения маршрута возвращаем изображение.
-         */
-        if (restoreStart > 0L) {
-
-            double restoreTicks =
-                    (currentTimeNanos - restoreStart)
-                            / NANOS_PER_TICK;
-
-            double restoreProgress = Math.clamp(
-                    restoreTicks / IMAGE_RESTORE_DURATION_TICKS,
+            double progress = Math.clamp(
+                    (elapsedTicks - BLACK_FADE_START_TICK)
+                            / BLACK_FADE_DURATION_TICKS,
                     0.0D,
                     1.0D
             );
 
-            double easedRestore =
-                    restoreProgress
-                            * restoreProgress
-                            * (3.0D - 2.0D * restoreProgress);
-
-            alpha =
-                    (int) (alpha * (1.0D - easedRestore));
-
-            if (restoreProgress >= 1.0D) {
-
-                sceneStartTimeNanos = 0L;
-                imageRestoreStartTimeNanos = 0L;
-
-                return 0;
-            }
+            return (int) (
+                    255.0D * smoothStep(progress)
+            );
         }
 
-        return Math.clamp(alpha, 0, 255);
+        /*
+         * Удержание полностью чёрного экрана.
+         */
+        if (elapsedTicks < BLACK_HOLD_END_TICK) {
+            return 255;
+        }
+
+        /*
+         * Возвращение изображения.
+         */
+        double restoreProgress = Math.clamp(
+                (elapsedTicks - BLACK_HOLD_END_TICK)
+                        / IMAGE_RESTORE_DURATION_TICKS,
+                0.0D,
+                1.0D
+        );
+
+        return (int) (
+                255.0D * (1.0D - smoothStep(restoreProgress))
+        );
     }
 
-    /**
-     * Плавное появление и исчезновение реплик.
-     */
+    private static double smoothStep(double value) {
+
+        return value * value * (3.0D - 2.0D * value);
+    }
+
     private static int calculateSubtitleAlpha(
             double elapsedTicks,
             NarrationCue cue
