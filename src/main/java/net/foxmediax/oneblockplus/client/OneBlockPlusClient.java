@@ -36,6 +36,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         CinematicCameraController.registerServerTick();
 
         /*
+         * Регистрируем субтитры рассказчика.
+         */
+        CinematicNarrationHud.register();
+
+        /*
          * Обработка приветственного экрана.
          */
         ClientPlayNetworking.registerGlobalReceiver(
@@ -143,9 +148,14 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             CinematicCameraController.tick(client);
 
             /*
-             * Скрываем HUD во время катсцены.
-             *
-             * Сохраняем исходную настройку только один раз.
+             * Синхронизируем реплики с камерой.
+             */
+            CinematicNarrationHud.tick(
+                    CinematicCameraController.isActive()
+            );
+
+            /*
+             * Скрываем игровой HUD во время катсцены.
              */
             if (CinematicCameraController.isActive()) {
 
