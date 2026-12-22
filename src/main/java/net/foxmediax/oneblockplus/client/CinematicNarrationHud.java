@@ -7,42 +7,42 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 
+import net.foxmediax.oneblockplus.OneBlockPlus;
+
 import java.util.List;
 
 public final class CinematicNarrationHud {
 
-    private static final double NANOS_PER_TICK =
-            50_000_000.0D;
+    private static final double NANOS_PER_TICK = 50_000_000.0D;
 
     private static final int FADE_DURATION_TICKS = 8;
 
-    private static final List<NarrationCue> CUES =
-            List.of(
+    private static final List<NarrationCue> CUES = List.of(
 
-                    new NarrationCue(
-                            12,
-                            65,
-                            "Эх... Мир прекрасен...."
-                    ),
+            new NarrationCue(
+                    12,
+                    65,
+                    "Эх... Мир прекрасен...."
+            ),
 
-                    new NarrationCue(
-                            78,
-                            160,
-                            "Уже как много миллионов лет, жизнь в этом мире процветает."
-                    ),
+            new NarrationCue(
+                    78,
+                    160,
+                    "Уже как много миллионов лет, жизнь в этом мире процветает."
+            ),
 
-                    new NarrationCue(
-                            173,
-                            245,
-                            "И будет продолжать процветать!"
-                    )
-            );
+            new NarrationCue(
+                    173,
+                    245,
+                    "И будет продолжать процветать!"
+            )
+    );
 
     private static volatile long sceneStartTimeNanos;
 
     private static boolean previousActive;
-
     private static boolean registered;
+    private static boolean renderProbeLogged;
 
     private CinematicNarrationHud() {
     }
@@ -69,16 +69,32 @@ public final class CinematicNarrationHud {
         );
 
         registered = true;
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic narration HUD registered."
+        );
     }
 
     public static void tick(boolean cinematicActive) {
 
         if (cinematicActive && !previousActive) {
+
             sceneStartTimeNanos = System.nanoTime();
+            renderProbeLogged = false;
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic narration timeline started."
+            );
         }
 
         if (!cinematicActive && previousActive) {
+
             sceneStartTimeNanos = 0L;
+            renderProbeLogged = false;
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic narration timeline stopped."
+            );
         }
 
         previousActive = cinematicActive;
@@ -101,6 +117,15 @@ public final class CinematicNarrationHud {
             return;
         }
 
+        if (!renderProbeLogged) {
+
+            renderProbeLogged = true;
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic narration HUD render callback is active."
+            );
+        }
+
         double elapsedTicks =
                 (System.nanoTime() - startTime) / NANOS_PER_TICK;
 
@@ -120,14 +145,20 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        int alpha = calculateAlpha(elapsedTicks, activeCue);
+        int alpha = calculateAlpha(
+                elapsedTicks,
+                activeCue
+        );
 
         if (alpha <= 0) {
             return;
         }
 
-        int screenWidth = client.getWindow().getGuiScaledWidth();
-        int screenHeight = client.getWindow().getGuiScaledHeight();
+        int screenWidth =
+                client.getWindow().getGuiScaledWidth();
+
+        int screenHeight =
+                client.getWindow().getGuiScaledHeight();
 
         int centerX = screenWidth / 2;
 
@@ -142,42 +173,51 @@ public final class CinematicNarrationHud {
         int panelHeight = 58;
 
         int left = centerX - panelWidth / 2;
-        int top = screenHeight - 82;
         int right = centerX + panelWidth / 2;
+
+        int top = screenHeight - 82;
         int bottom = top + panelHeight;
 
-        // Полупрозрачная тёмная панель.
+        // Тёмная полупрозрачная панель.
         graphics.fill(
                 left,
                 top,
                 right,
                 bottom,
-                withAlpha(0x101722, alpha * 170 / 255)
+                withAlpha(
+                        0x101722,
+                        alpha * 190 / 255
+                )
         );
 
-        // Золотая верхняя полоска.
+        // Золотая верхняя линия.
         graphics.fill(
                 left,
                 top,
                 right,
                 top + 2,
-                withAlpha(0xD6B66A, alpha)
+                withAlpha(
+                        0xD6B66A,
+                        alpha
+                )
         );
 
-        // Имя рассказчика.
-        graphics.centeredText(
+        String speaker = "РАССКАЗЧИК";
+
+        // Заголовок по центру.
+        graphics.text(
                 client.font,
-                "РАССКАЗЧИК",
-                centerX,
+                speaker,
+                centerX - client.font.width(speaker) / 2,
                 top + 8,
                 withAlpha(0xE7C77E, alpha)
         );
 
-        // Основная реплика.
-        graphics.centeredText(
+        // Реплика по центру.
+        graphics.text(
                 client.font,
                 activeCue.text(),
-                centerX,
+                centerX - client.font.width(activeCue.text()) / 2,
                 top + 29,
                 withAlpha(0xFFFFFF, alpha)
         );
@@ -205,7 +245,11 @@ public final class CinematicNarrationHud {
         );
     }
 
-    private static int withAlpha(int color, int alpha) {
+    private static int withAlpha(
+            int color,
+            int alpha
+    ) {
+
         return (alpha << 24) | (color & 0x00FFFFFF);
     }
 }
