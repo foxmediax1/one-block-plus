@@ -4,6 +4,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -16,58 +17,85 @@ public final class CinematicNarrationHud {
 
     private static final int SUBTITLE_FADE_TICKS = 8;
 
-    private static final int SUNSET_START_TICK = 260;
-    private static final int SUNSET_END_TICK = 360;
+    /*
+     * ЗАКАТ.
+     */
+    private static final int SUNSET_START_TICK = 600;
+
+    private static final int SUNSET_END_TICK = 700;
 
     private static final int SUNSET_TIME_RATE = 110;
 
-    private static final int BLACK_FADE_START_TICK = 421;
-    private static final int BLACK_FADE_DURATION_TICKS = 250;
+    /*
+     * ЗАТЕМНЕНИЕ.
+     *
+     * Экран начинает темнеть на 850-м тике.
+     * Переход в чёрный занимает 200 тиков.
+     */
+    private static final int BLACK_FADE_START_TICK = 850;
 
-    private static final int BLACK_HOLD_END_TICK = 711;
+    private static final int BLACK_FADE_DURATION_TICKS = 200;
+
+    /*
+     * Камера удерживает общую панораму до 1151-го тика.
+     */
+    private static final int BLACK_HOLD_END_TICK = 1151;
+
     private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
 
-    private static final int DISASTER_START_TICK = 750;
-    private static final int METEOR_START_TICK = 765;
-    private static final int ENDERMEN_START_TICK = 870;
-    private static final int ENDERMEN_DESTROY_ONE_TICK = 905;
-    private static final int ENDERMEN_DESTROY_TWO_TICK = 955;
+    /*
+     * КАТАСТРОФА.
+     */
+    private static final int DISASTER_START_TICK = 1020;
 
+    private static final int METEOR_START_TICK = 1035;
+
+    private static final int ENDERMEN_START_TICK = 1160;
+
+    private static final int ENDERMEN_DESTROY_ONE_TICK = 1200;
+
+    private static final int ENDERMEN_DESTROY_TWO_TICK = 1290;
+
+    /*
+     * РЕПЛИКИ РАССКАЗЧИКА.
+     *
+     * Временные отметки согласованы с новым маршрутом камеры.
+     */
     private static final List<NarrationCue> CUES = List.of(
 
             new NarrationCue(
                     12,
-                    65,
+                    110,
                     "Эх... Мир прекрасен...."
             ),
 
             new NarrationCue(
-                    78,
-                    160,
+                    180,
+                    340,
                     "Уже как много миллионов лет, жизнь в этом мире процветает."
             ),
 
             new NarrationCue(
-                    173,
-                    245,
+                    390,
+                    550,
                     "И будет продолжать процветать!"
             ),
 
             new NarrationCue(
-                    432,
-                    512,
+                    1000,
+                    1140,
                     "Но их счастье продлилось не долго."
             ),
 
             new NarrationCue(
-                    765,
-                    870,
+                    1140,
+                    1260,
                     "С неба начали падать метеориты."
             ),
 
             new NarrationCue(
-                    875,
-                    1010,
+                    1260,
+                    1450,
                     "А Эндер-мены стали разрушать всё на своём пути..."
             )
     );
@@ -77,12 +105,17 @@ public final class CinematicNarrationHud {
     private static boolean previousActive;
 
     private static boolean sunsetStarted;
+
     private static boolean sunsetFinished;
 
     private static boolean disasterStarted;
+
     private static boolean meteorShowerStarted;
+
     private static boolean endermenSpawned;
+
     private static boolean endermenDestroyedOne;
+
     private static boolean endermenDestroyedTwo;
 
     private CinematicNarrationHud() {
@@ -105,22 +138,30 @@ public final class CinematicNarrationHud {
     /**
      * Синхронизация сценария с камерой.
      */
-    public static void tick(boolean cinematicActive) {
+    public static void tick(
+            boolean cinematicActive
+    ) {
 
         /*
-         * Запуск сцены.
+         * ЗАПУСК СЦЕНЫ.
          */
         if (cinematicActive && !previousActive) {
 
-            sceneStartTimeNanos = System.nanoTime();
+            sceneStartTimeNanos =
+                    System.nanoTime();
 
             sunsetStarted = false;
+
             sunsetFinished = false;
 
             disasterStarted = false;
+
             meteorShowerStarted = false;
+
             endermenSpawned = false;
+
             endermenDestroyedOne = false;
+
             endermenDestroyedTwo = false;
 
             executeServerCommands(
@@ -135,7 +176,7 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Основная временная шкала.
+         * ОСНОВНАЯ ВРЕМЕННАЯ ШКАЛА.
          */
         if (cinematicActive && sceneStartTimeNanos > 0L) {
 
@@ -265,7 +306,7 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Завершение сцены.
+         * ЗАВЕРШЕНИЕ СЦЕНЫ.
          */
         if (!cinematicActive && previousActive) {
 
@@ -305,30 +346,51 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Выполняет серверные команды.
+     * Выполняет серверные команды в измерении текущей катсцены.
      */
     private static void executeServerCommands(
             String... commands
     ) {
 
-        Minecraft client = Minecraft.getInstance();
+        Minecraft client =
+                Minecraft.getInstance();
 
         MinecraftServer server =
                 client.getSingleplayerServer();
 
-        if (server == null) {
+        if (server == null || client.level == null) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Cannot execute cinematic commands: integrated server unavailable."
+                    "Cannot execute cinematic commands: integrated server or client level unavailable."
             );
 
             return;
         }
 
+        /*
+         * Запоминаем измерение, в котором запущена катсцена.
+         */
+        var dimensionKey =
+                client.level.dimension();
+
         server.execute(() -> {
 
+            ServerLevel targetLevel =
+                    server.getLevel(dimensionKey);
+
+            if (targetLevel == null) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Cannot execute cinematic commands: dimension {} is unavailable.",
+                        dimensionKey.identifier()
+                );
+
+                return;
+            }
+
             var source =
-                    server.createCommandSourceStack();
+                    server.createCommandSourceStack()
+                            .withLevel(targetLevel);
 
             for (String command : commands) {
 
@@ -348,13 +410,15 @@ public final class CinematicNarrationHud {
             DeltaTracker deltaTracker
     ) {
 
-        long startTime = sceneStartTimeNanos;
+        long startTime =
+                sceneStartTimeNanos;
 
         if (startTime <= 0L) {
             return;
         }
 
-        Minecraft client = Minecraft.getInstance();
+        Minecraft client =
+                Minecraft.getInstance();
 
         double elapsedTicks =
                 (System.nanoTime() - startTime)
@@ -367,7 +431,7 @@ public final class CinematicNarrationHud {
                 client.getWindow().getGuiScaledHeight();
 
         /*
-         * Затемнение экрана.
+         * ЗАТЕМНЕНИЕ ЭКРАНА.
          */
         int blackAlpha =
                 calculateBlackAlpha(elapsedTicks);
@@ -379,7 +443,10 @@ public final class CinematicNarrationHud {
                     0,
                     screenWidth,
                     screenHeight,
-                    withAlpha(0x000000, blackAlpha)
+                    withAlpha(
+                            0x000000,
+                            blackAlpha
+                    )
             );
         }
 
@@ -388,7 +455,7 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Активная реплика.
+         * АКТИВНАЯ РЕПЛИКА.
          */
         NarrationCue activeCue = null;
 
@@ -398,6 +465,7 @@ public final class CinematicNarrationHud {
                     && elapsedTicks < cue.endTick()) {
 
                 activeCue = cue;
+
                 break;
             }
         }
@@ -416,22 +484,33 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        int centerX = screenWidth / 2;
+        int centerX =
+                screenWidth / 2;
 
-        int panelWidth = Math.min(
-                screenWidth - 32,
-                Math.max(
-                        320,
-                        client.font.width(activeCue.text()) + 64
-                )
-        );
+        int panelWidth =
+                Math.min(
+                        screenWidth - 32,
+                        Math.max(
+                                320,
+                                client.font.width(activeCue.text()) + 64
+                        )
+                );
 
-        int left = centerX - panelWidth / 2;
-        int right = centerX + panelWidth / 2;
+        int left =
+                centerX - panelWidth / 2;
 
-        int top = screenHeight - 82;
-        int bottom = top + 58;
+        int right =
+                centerX + panelWidth / 2;
 
+        int top =
+                screenHeight - 82;
+
+        int bottom =
+                top + 58;
+
+        /*
+         * Фон панели.
+         */
         graphics.fill(
                 left,
                 top,
@@ -443,30 +522,49 @@ public final class CinematicNarrationHud {
                 )
         );
 
+        /*
+         * Золотая верхняя полоса.
+         */
         graphics.fill(
                 left,
                 top,
                 right,
                 top + 2,
-                withAlpha(0xD6B66A, alpha)
+                withAlpha(
+                        0xD6B66A,
+                        alpha
+                )
         );
 
-        String speaker = "РАССКАЗЧИК";
+        /*
+         * Имя рассказчика.
+         */
+        String speaker =
+                "РАССКАЗЧИК";
 
         graphics.text(
                 client.font,
                 speaker,
                 centerX - client.font.width(speaker) / 2,
                 top + 8,
-                withAlpha(0xE7C77E, alpha)
+                withAlpha(
+                        0xE7C77E,
+                        alpha
+                )
         );
 
+        /*
+         * Текущая реплика.
+         */
         graphics.text(
                 client.font,
                 activeCue.text(),
                 centerX - client.font.width(activeCue.text()) / 2,
                 top + 29,
-                withAlpha(0xFFFFFF, alpha)
+                withAlpha(
+                        0xFFFFFF,
+                        alpha
+                )
         );
     }
 
@@ -486,16 +584,17 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Полный переход в чёрный.
+         * Переход в чёрный.
          */
         if (elapsedTicks <= fadeEnd) {
 
-            double progress = Math.clamp(
-                    (elapsedTicks - BLACK_FADE_START_TICK)
-                            / BLACK_FADE_DURATION_TICKS,
-                    0.0D,
-                    1.0D
-            );
+            double progress =
+                    Math.clamp(
+                            (elapsedTicks - BLACK_FADE_START_TICK)
+                                    / BLACK_FADE_DURATION_TICKS,
+                            0.0D,
+                            1.0D
+                    );
 
             return (int) (
                     255.0D * smoothStep(progress)
@@ -510,49 +609,63 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Возвращение изображения.
+         * Постепенное возвращение изображения.
          */
-        double restoreProgress = Math.clamp(
-                (elapsedTicks - BLACK_HOLD_END_TICK)
-                        / IMAGE_RESTORE_DURATION_TICKS,
-                0.0D,
-                1.0D
-        );
+        double restoreProgress =
+                Math.clamp(
+                        (elapsedTicks - BLACK_HOLD_END_TICK)
+                                / IMAGE_RESTORE_DURATION_TICKS,
+                        0.0D,
+                        1.0D
+                );
 
         return (int) (
                 255.0D * (1.0D - smoothStep(restoreProgress))
         );
     }
 
-    private static double smoothStep(double value) {
+    private static double smoothStep(
+            double value
+    ) {
 
         return value * value * (3.0D - 2.0D * value);
     }
 
+    /**
+     * Плавное появление и исчезновение субтитров.
+     */
     private static int calculateSubtitleAlpha(
             double elapsedTicks,
             NarrationCue cue
     ) {
 
-        double fadeIn = Math.clamp(
-                (elapsedTicks - cue.startTick())
-                        / SUBTITLE_FADE_TICKS,
-                0.0D,
-                1.0D
-        );
+        double fadeIn =
+                Math.clamp(
+                        (elapsedTicks - cue.startTick())
+                                / SUBTITLE_FADE_TICKS,
+                        0.0D,
+                        1.0D
+                );
 
-        double fadeOut = Math.clamp(
-                (cue.endTick() - elapsedTicks)
-                        / SUBTITLE_FADE_TICKS,
-                0.0D,
-                1.0D
-        );
+        double fadeOut =
+                Math.clamp(
+                        (cue.endTick() - elapsedTicks)
+                                / SUBTITLE_FADE_TICKS,
+                        0.0D,
+                        1.0D
+                );
 
         return (int) (
-                255.0D * Math.min(fadeIn, fadeOut)
+                255.0D * Math.min(
+                        fadeIn,
+                        fadeOut
+                )
         );
     }
 
+    /**
+     * Добавляет альфа-канал к цвету.
+     */
     private static int withAlpha(
             int color,
             int alpha
