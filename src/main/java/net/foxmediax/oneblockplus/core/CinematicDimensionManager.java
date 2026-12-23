@@ -13,9 +13,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.Heightmap;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.server.permissions.PermissionSet;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -169,7 +170,7 @@ public final class CinematicDimensionManager {
 
             OneBlockPlus.LOGGER.error(
                     "Cinematic dimension is missing: {}",
-                    DIMENSION_KEY.location()
+                    DIMENSION_KEY.identifier()
             );
 
             return 0;
@@ -249,7 +250,7 @@ public final class CinematicDimensionManager {
                                             0.0D
                                     )
                             )
-                            .withPermission(4);
+                            .withPermission(PermissionSet.ALL_PERMISSIONS);
 
             server.getFunctions().execute(
                     function.get(),
@@ -433,7 +434,7 @@ public final class CinematicDimensionManager {
             destination = source.getServer().overworld();
 
             BlockPos spawn =
-                    destination.getSharedSpawnPos();
+                    destination.getRespawnData().pos();
 
             position = new Vec3(
                     spawn.getX() + 0.5D,
@@ -459,7 +460,7 @@ public final class CinematicDimensionManager {
                         source.getServer()
                                 .createCommandSourceStack()
                                 .withLevel(player.level())
-                                .withPermission(4);
+                                .withPermission(PermissionSet.ALL_PERMISSIONS);
 
                 source.getServer()
                         .getFunctions()
