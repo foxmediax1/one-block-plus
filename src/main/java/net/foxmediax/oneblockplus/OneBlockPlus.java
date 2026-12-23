@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus;
 
 import net.fabricmc.api.ModInitializer;
@@ -26,6 +25,7 @@ import net.foxmediax.oneblockplus.core.MainSetupManager;
 import net.foxmediax.oneblockplus.core.WelcomeManager;
 import net.foxmediax.oneblockplus.core.CinematicVfxTestManager;
 import net.foxmediax.oneblockplus.core.CinematicIntroManager;
+import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,6 +79,7 @@ public class OneBlockPlus implements ModInitializer {
 
 		CinematicVfxTestManager.register();
 		CinematicIntroManager.register();
+		CinematicDimensionManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
