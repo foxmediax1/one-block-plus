@@ -9,6 +9,7 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -33,6 +34,7 @@ public final class CinematicCameraController {
             new HashMap<>();
 
     private static volatile boolean active;
+
     private static volatile boolean restoreClientRequested;
 
     private static volatile int cameraAnchorEntityId = -1;
@@ -43,6 +45,7 @@ public final class CinematicCameraController {
     private static volatile long clientStartTimeNanos;
 
     private static float previousClientYaw;
+
     private static float previousClientPitch;
 
     private static boolean clientRotationInitialized;
@@ -52,6 +55,7 @@ public final class CinematicCameraController {
     private static CameraType previousCameraType;
 
     private static boolean previousViewBobbing;
+
     private static boolean viewBobbingCaptured;
 
     private static boolean serverTickRegistered;
@@ -127,7 +131,7 @@ public final class CinematicCameraController {
             return;
         }
 
-        var server =
+        MinecraftServer server =
                 client.getSingleplayerServer();
 
         if (server == null) {
@@ -165,10 +169,15 @@ public final class CinematicCameraController {
         activePlayerId = playerId;
 
         active = true;
+
         restoreClientRequested = false;
 
         cameraAnchorEntityId = -1;
 
+        /*
+         * Сохраняем исходную позицию игрока.
+         * В конце маршрута камера вернётся именно сюда.
+         */
         Vec3 initialPosition =
                 player.getEyePosition();
 
@@ -193,118 +202,16 @@ public final class CinematicCameraController {
                         lookDirection.scale(12.0D)
                 );
 
-        Vec3 villageCenter =
-                new Vec3(
-                        -18.0D,
-                        50.0D,
-                        0.0D
-                );
-
-        Vec3 panoramicPosition =
-                new Vec3(
-                        -16.0D,
-                        105.0D,
-                        -72.0D
-                );
-
         /*
-         * Маршрут вступительной сцены.
+         * Создаём маршрут относительно высоты поверхности
+         * в настоящем сгенерированном измерении.
          */
-        List<Keyframe> path = List.of(
-
-                // 1. Общий план парящего острова.
-                new Keyframe(
-                        new Vec3(-18.0D, 87.0D, -58.0D),
-                        villageCenter,
-                        0
-                ),
-
-                // 2. Первый дом и деревья.
-                new Keyframe(
-                        new Vec3(-48.0D, 59.0D, -27.0D),
-                        new Vec3(-39.0D, 51.0D, -7.0D),
-                        90
-                ),
-
-                // 3. Центральная площадь, рынок и мост.
-                new Keyframe(
-                        new Vec3(-24.0D, 58.0D, -12.0D),
-                        new Vec3(-16.0D, 50.0D, -2.0D),
-                        80
-                ),
-
-                // 4. Фермы и работа жителей.
-                new Keyframe(
-                        new Vec3(5.0D, 59.0D, -29.0D),
-                        new Vec3(0.0D, 50.0D, -12.0D),
-                        75
-                ),
-
-                // 5. Павильон, парк и фруктовый сад.
-                new Keyframe(
-                        new Vec3(-3.0D, 60.0D, 32.0D),
-                        new Vec3(-3.0D, 50.0D, 22.0D),
-                        75
-                ),
-
-                // 6. Отдаление и общий вид деревни.
-                new Keyframe(
-                        panoramicPosition,
-                        villageCenter,
-                        100
-                ),
-
-                // 7. Переход к неподвижной панораме.
-                new Keyframe(
-                        panoramicPosition,
-                        villageCenter,
-                        1
-                ),
-
-                // 8. Затемнение и удержание чёрного экрана.
-                // 290 тиков = 14,5 секунды.
-                new Keyframe(
-                        panoramicPosition,
-                        villageCenter,
-                        290
-                ),
-
-                // 9. Камера возвращается к первому дому.
-                // Одновременно появляется изображение разрушенной деревни.
-                new Keyframe(
-                        new Vec3(-45.0D, 64.0D, -32.0D),
-                        new Vec3(-39.0D, 51.0D, -7.0D),
-                        50
-                ),
-
-                // 10. Второй дом.
-                new Keyframe(
-                        new Vec3(-23.0D, 62.0D, -28.0D),
-                        new Vec3(-23.0D, 51.0D, -18.0D),
-                        65
-                ),
-
-                // 11. Рыночная площадь.
-                new Keyframe(
-                        new Vec3(-13.0D, 62.0D, 7.0D),
-                        new Vec3(-16.0D, 50.0D, 3.0D),
-                        55
-                ),
-
-                // 12. Финальный общий план разрушенной деревни.
-                new Keyframe(
-                        panoramicPosition,
-                        villageCenter,
-                        65
-                ),
-
-                // 13. Возвращение к игроку.
-                new Keyframe(
+        List<Keyframe> path =
+                createGeneratedVillagePath(
+                        client,
                         initialPosition,
-                        initialLookAt,
-                        80
-                )
-        );
+                        initialLookAt
+                );
 
         clientKeyframes = List.copyOf(path);
 
@@ -400,6 +307,278 @@ public final class CinematicCameraController {
         );
     }
 
+    /**
+     * Создаёт замедленный маршрут для стандартной деревни Minecraft.
+     *
+     * Высота каждой точки вычисляется по реальной поверхности мира.
+     */
+    private static List<Keyframe> createGeneratedVillagePath(
+            Minecraft client,
+            Vec3 initialPosition,
+            Vec3 initialLookAt
+    ) {
+
+        int centerY =
+                getSurfaceY(
+                        client,
+                        -18,
+                        0
+                );
+
+        Vec3 villageCenter =
+                new Vec3(
+                        -18.0D,
+                        centerY + 3.0D,
+                        0.0D
+                );
+
+        /*
+         * Высокий первоначальный обзор.
+         */
+        Vec3 overviewPosition =
+                new Vec3(
+                        -18.5D,
+                        getSurfaceY(
+                                client,
+                                -18,
+                                -58
+                        ) + 42.0D,
+                        -58.5D
+                );
+
+        /*
+         * Финальная панорама всей местности.
+         */
+        Vec3 panoramicPosition =
+                new Vec3(
+                        -18.0D,
+                        getSurfaceY(
+                                client,
+                                -18,
+                                -90
+                        ) + 58.0D,
+                        -90.0D
+                );
+
+        return List.of(
+
+                // 1. Общий план деревни.
+                new Keyframe(
+                        overviewPosition,
+                        villageCenter,
+                        0
+                ),
+
+                // 2. Западная часть деревни.
+                new Keyframe(
+                        new Vec3(
+                                -60.0D,
+                                getSurfaceY(
+                                        client,
+                                        -60,
+                                        -32
+                                ) + 18.0D,
+                                -32.0D
+                        ),
+                        new Vec3(
+                                -39.0D,
+                                getSurfaceY(
+                                        client,
+                                        -39,
+                                        -7
+                                ) + 4.0D,
+                                -7.0D
+                        ),
+                        180
+                ),
+
+                // 3. Центральная площадь.
+                new Keyframe(
+                        new Vec3(
+                                -28.0D,
+                                getSurfaceY(
+                                        client,
+                                        -28,
+                                        -20
+                                ) + 20.0D,
+                                -20.0D
+                        ),
+                        villageCenter,
+                        160
+                ),
+
+                // 4. Восточная часть деревни.
+                new Keyframe(
+                        new Vec3(
+                                20.0D,
+                                getSurfaceY(
+                                        client,
+                                        20,
+                                        -32
+                                ) + 18.0D,
+                                -32.0D
+                        ),
+                        new Vec3(
+                                0.0D,
+                                getSurfaceY(
+                                        client,
+                                        0,
+                                        -12
+                                ) + 4.0D,
+                                -12.0D
+                        ),
+                        160
+                ),
+
+                // 5. Южная часть деревни.
+                new Keyframe(
+                        new Vec3(
+                                -3.0D,
+                                getSurfaceY(
+                                        client,
+                                        -3,
+                                        40
+                                ) + 18.0D,
+                                40.0D
+                        ),
+                        new Vec3(
+                                -3.0D,
+                                getSurfaceY(
+                                        client,
+                                        -3,
+                                        22
+                                ) + 4.0D,
+                                22.0D
+                        ),
+                        160
+                ),
+
+                // 6. Переход к общей панораме.
+                new Keyframe(
+                        panoramicPosition,
+                        villageCenter,
+                        200
+                ),
+
+                // 7. Фиксация камеры.
+                new Keyframe(
+                        panoramicPosition,
+                        villageCenter,
+                        1
+                ),
+
+                // 8. Удержание панорамы во время затемнения
+                // и начала катастрофы.
+                new Keyframe(
+                        panoramicPosition,
+                        villageCenter,
+                        290
+                ),
+
+                // 9. Первый разрушенный участок.
+                new Keyframe(
+                        new Vec3(
+                                -45.0D,
+                                getSurfaceY(
+                                        client,
+                                        -45,
+                                        -20
+                                ) + 16.0D,
+                                -28.0D
+                        ),
+                        new Vec3(
+                                -39.0D,
+                                getSurfaceY(
+                                        client,
+                                        -39,
+                                        -7
+                                ) + 3.0D,
+                                -7.0D
+                        ),
+                        100
+                ),
+
+                // 10. Второй разрушенный участок.
+                new Keyframe(
+                        new Vec3(
+                                -25.0D,
+                                getSurfaceY(
+                                        client,
+                                        -25,
+                                        -30
+                                ) + 16.0D,
+                                -28.0D
+                        ),
+                        new Vec3(
+                                -23.0D,
+                                getSurfaceY(
+                                        client,
+                                        -23,
+                                        -18
+                                ) + 3.0D,
+                                -18.0D
+                        ),
+                        90
+                ),
+
+                // 11. Центральная часть деревни.
+                new Keyframe(
+                        new Vec3(
+                                -13.0D,
+                                getSurfaceY(
+                                        client,
+                                        -13,
+                                        15
+                                ) + 16.0D,
+                                16.0D
+                        ),
+                        new Vec3(
+                                -16.0D,
+                                getSurfaceY(
+                                        client,
+                                        -16,
+                                        3
+                                ) + 3.0D,
+                                3.0D
+                        ),
+                        90
+                ),
+
+                // 12. Финальная панорама разрушенной деревни.
+                new Keyframe(
+                        panoramicPosition,
+                        villageCenter,
+                        100
+                ),
+
+                // 13. Возвращение к игроку.
+                new Keyframe(
+                        initialPosition,
+                        initialLookAt,
+                        120
+                )
+        );
+    }
+
+    /**
+     * Получает высоту поверхности в заданных координатах.
+     */
+    private static int getSurfaceY(
+            Minecraft client,
+            int x,
+            int z
+    ) {
+
+        return client.level.getHeight(
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                x,
+                z
+        );
+    }
+
+    /**
+     * Серверное обновление камеры.
+     */
     private static void onServerTick(
             MinecraftServer server
     ) {
@@ -412,12 +591,16 @@ public final class CinematicCameraController {
             Map.Entry<UUID, CameraSession> entry =
                     iterator.next();
 
-            UUID playerId = entry.getKey();
+            UUID playerId =
+                    entry.getKey();
 
-            CameraSession session = entry.getValue();
+            CameraSession session =
+                    entry.getValue();
 
             ServerPlayer player =
-                    server.getPlayerList().getPlayer(playerId);
+                    server.getPlayerList().getPlayer(
+                            playerId
+                    );
 
             Display.BlockDisplay camera =
                     session.cameraEntity();
@@ -481,16 +664,25 @@ public final class CinematicCameraController {
                 continue;
             }
 
-            camera.setPos(pose.position());
+            camera.setPos(
+                    pose.position()
+            );
 
-            camera.setYRot(pose.yaw());
+            camera.setYRot(
+                    pose.yaw()
+            );
 
-            camera.setXRot(pose.pitch());
+            camera.setXRot(
+                    pose.pitch()
+            );
 
             camera.needsSync = true;
         }
     }
 
+    /**
+     * Клиентское обновление камеры.
+     */
     public static void tick(
             Minecraft client
     ) {
@@ -520,7 +712,8 @@ public final class CinematicCameraController {
             return;
         }
 
-        int entityId = cameraAnchorEntityId;
+        int entityId =
+                cameraAnchorEntityId;
 
         if (entityId < 0 || client.level == null) {
             return;
@@ -545,13 +738,18 @@ public final class CinematicCameraController {
         }
     }
 
+    /**
+     * Точный расчёт поворота камеры на клиенте.
+     */
     private static void applyPreciseClientRotation(
             Entity entity
     ) {
 
-        List<Keyframe> path = clientKeyframes;
+        List<Keyframe> path =
+                clientKeyframes;
 
-        long startTime = clientStartTimeNanos;
+        long startTime =
+                clientStartTimeNanos;
 
         if (path.size() < 2 || startTime <= 0L) {
             return;
@@ -562,7 +760,10 @@ public final class CinematicCameraController {
                         / NANOS_PER_TICK;
 
         CameraPose pose =
-                sample(path, elapsedTicks);
+                sample(
+                        path,
+                        elapsedTicks
+                );
 
         if (pose == null) {
 
@@ -574,9 +775,11 @@ public final class CinematicCameraController {
         if (!clientRotationInitialized) {
 
             previousClientYaw = pose.yaw();
+
             previousClientPitch = pose.pitch();
 
             entity.yRotO = pose.yaw();
+
             entity.xRotO = pose.pitch();
 
             clientRotationInitialized = true;
@@ -584,16 +787,26 @@ public final class CinematicCameraController {
         } else {
 
             entity.yRotO = previousClientYaw;
+
             entity.xRotO = previousClientPitch;
         }
 
-        entity.setYRot(pose.yaw());
-        entity.setXRot(pose.pitch());
+        entity.setYRot(
+                pose.yaw()
+        );
+
+        entity.setXRot(
+                pose.pitch()
+        );
 
         previousClientYaw = pose.yaw();
+
         previousClientPitch = pose.pitch();
     }
 
+    /**
+     * Завершает сессию камеры и возвращает управление игроку.
+     */
     private static void finishSession(
             ServerPlayer player,
             CameraSession session,
@@ -603,10 +816,14 @@ public final class CinematicCameraController {
         Display.BlockDisplay camera =
                 session.cameraEntity();
 
-        Vec3 position = finalPose.position();
+        Vec3 position =
+                finalPose.position();
 
-        float yaw = finalPose.yaw();
-        float pitch = finalPose.pitch();
+        float yaw =
+                finalPose.yaw();
+
+        float pitch =
+                finalPose.pitch();
 
         if (!camera.isRemoved()) {
 
@@ -636,7 +853,10 @@ public final class CinematicCameraController {
         }
 
         if (session.previousGameType() != null) {
-            player.setGameMode(session.previousGameType());
+
+            player.setGameMode(
+                    session.previousGameType()
+            );
         }
 
         removeCameraEntity(camera);
@@ -649,6 +869,9 @@ public final class CinematicCameraController {
         );
     }
 
+    /**
+     * Удаляет серверную сущность камеры.
+     */
     private static void removeCameraEntity(
             Display.BlockDisplay camera
     ) {
@@ -661,6 +884,9 @@ public final class CinematicCameraController {
         }
     }
 
+    /**
+     * Запрашивает восстановление клиентской камеры.
+     */
     private static void requestClientRestore() {
 
         cameraAnchorEntityId = -1;
@@ -668,6 +894,9 @@ public final class CinematicCameraController {
         restoreClientRequested = true;
     }
 
+    /**
+     * Восстанавливает пользовательские настройки камеры.
+     */
     private static void restoreClientOptions(
             Minecraft client
     ) {
@@ -691,6 +920,9 @@ public final class CinematicCameraController {
         }
     }
 
+    /**
+     * Сбрасывает состояние клиентской интерполяции.
+     */
     private static void resetClientInterpolation() {
 
         clientKeyframes = List.of();
@@ -698,11 +930,15 @@ public final class CinematicCameraController {
         clientStartTimeNanos = 0L;
 
         previousClientYaw = 0.0F;
+
         previousClientPitch = 0.0F;
 
         clientRotationInitialized = false;
     }
 
+    /**
+     * Вычисляет положение камеры по Catmull-Rom сплайну.
+     */
     private static CameraPose sample(
             List<Keyframe> path,
             double elapsedTicks
@@ -712,18 +948,24 @@ public final class CinematicCameraController {
             return null;
         }
 
-        float[] yawAngles = new float[path.size()];
-        float[] pitchAngles = new float[path.size()];
+        float[] yawAngles =
+                new float[path.size()];
+
+        float[] pitchAngles =
+                new float[path.size()];
 
         for (int i = 0; i < path.size(); i++) {
 
-            CameraPose point = toPose(path.get(i));
+            CameraPose point =
+                    toPose(path.get(i));
 
-            pitchAngles[i] = point.pitch();
+            pitchAngles[i] =
+                    point.pitch();
 
             if (i == 0) {
 
-                yawAngles[i] = point.yaw();
+                yawAngles[i] =
+                        point.yaw();
 
             } else {
 
@@ -739,17 +981,23 @@ public final class CinematicCameraController {
 
         for (int i = 1; i < path.size(); i++) {
 
-            Keyframe from = path.get(i - 1);
-            Keyframe to = path.get(i);
+            Keyframe from =
+                    path.get(i - 1);
 
-            double duration = to.durationTicks();
+            Keyframe to =
+                    path.get(i);
 
-            double segmentEnd = segmentStart + duration;
+            double duration =
+                    to.durationTicks();
+
+            double segmentEnd =
+                    segmentStart + duration;
 
             if (elapsedTicks <= segmentEnd) {
 
                 double progress =
-                        (elapsedTicks - segmentStart) / duration;
+                        (elapsedTicks - segmentStart)
+                                / duration;
 
                 progress = Math.clamp(
                         progress,
@@ -758,34 +1006,62 @@ public final class CinematicCameraController {
                 );
 
                 Vec3 p0 =
-                        path.get(Math.max(0, i - 2)).position();
+                        path.get(
+                                Math.max(0, i - 2)
+                        ).position();
 
-                Vec3 p1 = from.position();
-                Vec3 p2 = to.position();
+                Vec3 p1 =
+                        from.position();
+
+                Vec3 p2 =
+                        to.position();
 
                 Vec3 p3 =
                         path.get(
-                                Math.min(path.size() - 1, i + 1)
+                                Math.min(
+                                        path.size() - 1,
+                                        i + 1
+                                )
                         ).position();
 
                 Vec3 position =
-                        catmullRom(p0, p1, p2, p3, progress);
+                        catmullRom(
+                                p0,
+                                p1,
+                                p2,
+                                p3,
+                                progress
+                        );
 
                 float yaw =
                         (float) catmullRom(
-                                yawAngles[Math.max(0, i - 2)],
+                                yawAngles[
+                                        Math.max(0, i - 2)
+                                        ],
                                 yawAngles[i - 1],
                                 yawAngles[i],
-                                yawAngles[Math.min(path.size() - 1, i + 1)],
+                                yawAngles[
+                                        Math.min(
+                                                path.size() - 1,
+                                                i + 1
+                                        )
+                                        ],
                                 progress
                         );
 
                 float pitch =
                         (float) catmullRom(
-                                pitchAngles[Math.max(0, i - 2)],
+                                pitchAngles[
+                                        Math.max(0, i - 2)
+                                        ],
                                 pitchAngles[i - 1],
                                 pitchAngles[i],
-                                pitchAngles[Math.min(path.size() - 1, i + 1)],
+                                pitchAngles[
+                                        Math.min(
+                                                path.size() - 1,
+                                                i + 1
+                                        )
+                                        ],
                                 progress
                         );
 
@@ -817,9 +1093,27 @@ public final class CinematicCameraController {
     ) {
 
         return new Vec3(
-                catmullRom(p0.x, p1.x, p2.x, p3.x, t),
-                catmullRom(p0.y, p1.y, p2.y, p3.y, t),
-                catmullRom(p0.z, p1.z, p2.z, p3.z, t)
+                catmullRom(
+                        p0.x,
+                        p1.x,
+                        p2.x,
+                        p3.x,
+                        t
+                ),
+                catmullRom(
+                        p0.y,
+                        p1.y,
+                        p2.y,
+                        p3.y,
+                        t
+                ),
+                catmullRom(
+                        p0.z,
+                        p1.z,
+                        p2.z,
+                        p3.z,
+                        t
+                )
         );
     }
 
@@ -832,6 +1126,7 @@ public final class CinematicCameraController {
     ) {
 
         double t2 = t * t;
+
         double t3 = t2 * t;
 
         return 0.5D * (
@@ -870,6 +1165,9 @@ public final class CinematicCameraController {
         return previousAngle + difference;
     }
 
+    /**
+     * Рассчитывает направление взгляда камеры.
+     */
     private static CameraPose toPose(
             Keyframe keyframe
     ) {
