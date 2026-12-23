@@ -1,0 +1,494 @@
+package net.foxmediax.oneblockplus.core;
+
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Heightmap;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+import net.foxmediax.oneblockplus.OneBlockPlus;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+public final class CinematicDimensionManager {
+
+    public static final ResourceKey<Level> DIMENSION_KEY =
+            ResourceKey.create(
+                    Registries.DIMENSION,
+                    Identifier.fromNamespaceAndPath(
+                            OneBlockPlus.MOD_ID,
+                            "cinematic_world"
+                    )
+            );
+
+    private static final Identifier PREPARE_FUNCTION =
+            OneBlockPlus.id(
+                    "cinematic/intro/world_prepare"
+            );
+
+    private static final Identifier CLEANUP_FUNCTION =
+            OneBlockPlus.id(
+                    "cinematic/intro/world_release_forceload"
+            );
+
+    private static final long GENERATION_DELAY_NANOS =
+            3_000_000_000L;
+
+    private static final Map<UUID, PendingPreview> PENDING =
+            new HashMap<>();
+
+    private static final Map<UUID, ReturnPoint> RETURN_POINTS =
+            new HashMap<>();
+
+    private static boolean registered;
+
+    private CinematicDimensionManager() {
+    }
+
+    private record PendingPreview(
+            long readyTimeNanos
+    ) {
+    }
+
+    private record ReturnPoint(
+            ServerLevel level,
+            Vec3 position,
+            float yaw,
+            float pitch,
+            GameType gameType
+    ) {
+    }
+
+    public static void register() {
+
+        if (registered) {
+            return;
+        }
+
+        CommandRegistrationCallback.EVENT.register(
+                (dispatcher, registryAccess, environment) -> {
+
+                    dispatcher.register(
+                            Commands.literal("oneblockplus_internal")
+
+                                    .then(
+                                            Commands.literal(
+                                                            "cinematic_world_preview"
+                                                    )
+                                                    .requires(
+                                                            Commands.hasPermission(
+                                                                    Commands.LEVEL_GAMEMASTERS
+                                                            )
+                                                    )
+                                                    .executes(context ->
+                                                            previewWorld(
+                                                                    context.getSource()
+                                                            )
+                                                    )
+                                    )
+
+                                    .then(
+                                            Commands.literal(
+                                                            "cinematic_world_exit"
+                                                    )
+                                                    .requires(
+                                                            Commands.hasPermission(
+                                                                    Commands.LEVEL_GAMEMASTERS
+                                                            )
+                                                    )
+                                                    .executes(context ->
+                                                            exitWorld(
+                                                                    context.getSource()
+                                                            )
+                                                    )
+                                    )
+                    );
+                }
+        );
+
+        ServerTickEvents.END_SERVER_TICK.register(
+                CinematicDimensionManager::tick
+        );
+
+        registered = true;
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic dimension manager registered."
+        );
+    }
+
+    /**
+     * Запускает генерацию и перемещение в тестовое измерение.
+     */
+    private static int previewWorld(
+            net.minecraft.commands.CommandSourceStack source
+    ) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+
+        ServerPlayer player =
+                source.getPlayerOrException();
+
+        MinecraftServer server =
+                source.getServer();
+
+        if (!server.isSingleplayer()) {
+
+            source.sendFailure(
+                    Component.literal(
+                            "Cinematic world preview is available only in singleplayer."
+                    )
+            );
+
+            return 0;
+        }
+
+        ServerLevel dimension =
+                server.getLevel(DIMENSION_KEY);
+
+        if (dimension == null) {
+
+            source.sendFailure(
+                    Component.literal(
+                            "Cinematic dimension is not loaded. Restart the world after adding its dimension JSON."
+                    )
+            );
+
+            OneBlockPlus.LOGGER.error(
+                    "Cinematic dimension is missing: {}",
+                    DIMENSION_KEY.location()
+            );
+
+            return 0;
+        }
+
+        UUID playerId =
+                player.getUUID();
+
+        if (player.level().dimension().equals(DIMENSION_KEY)) {
+
+            source.sendSuccess(
+                    () -> Component.literal(
+                            "You are already in the cinematic world."
+                    ),
+                    false
+            );
+
+            return 1;
+        }
+
+        if (PENDING.containsKey(playerId)
+                || RETURN_POINTS.containsKey(playerId)) {
+
+            source.sendFailure(
+                    Component.literal(
+                            "Cinematic world transition is already active."
+                    )
+            );
+
+            return 0;
+        }
+
+        GameType originalGameType =
+                player.isCreative()
+                        ? GameType.CREATIVE
+                        : player.isSpectator()
+                        ? GameType.SPECTATOR
+                        : GameType.SURVIVAL;
+
+        RETURN_POINTS.put(
+                playerId,
+                new ReturnPoint(
+                        player.level(),
+                        player.position(),
+                        player.getYRot(),
+                        player.getXRot(),
+                        originalGameType
+                )
+        );
+
+        var function =
+                server.getFunctions()
+                        .get(PREPARE_FUNCTION);
+
+        if (function.isEmpty()) {
+
+            RETURN_POINTS.remove(playerId);
+
+            source.sendFailure(
+                    Component.literal(
+                            "Cinematic world preparation function is missing."
+                    )
+            );
+
+            return 0;
+        }
+
+        try {
+
+            var functionSource =
+                    server.createCommandSourceStack()
+                            .withLevel(dimension)
+                            .withPosition(
+                                    new Vec3(
+                                            -18.0D,
+                                            64.0D,
+                                            0.0D
+                                    )
+                            )
+                            .withPermission(4);
+
+            server.getFunctions().execute(
+                    function.get(),
+                    functionSource
+            );
+
+            PENDING.put(
+                    playerId,
+                    new PendingPreview(
+                            System.nanoTime()
+                                    + GENERATION_DELAY_NANOS
+                    )
+            );
+
+            source.sendSuccess(
+                    () -> Component.literal(
+                            "One Block+: preparing the cinematic world..."
+                    ),
+                    false
+            );
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic world generation requested by {}.",
+                    player.getName().getString()
+            );
+
+            return 1;
+
+        } catch (RuntimeException exception) {
+
+            PENDING.remove(playerId);
+            RETURN_POINTS.remove(playerId);
+
+            OneBlockPlus.LOGGER.error(
+                    "Failed to prepare cinematic dimension.",
+                    exception
+            );
+
+            source.sendFailure(
+                    Component.literal(
+                            "Failed to prepare cinematic world. Check latest.log."
+                    )
+            );
+
+            return 0;
+        }
+    }
+
+    /**
+     * Ожидает генерацию деревни и перемещает игрока.
+     */
+    private static void tick(
+            MinecraftServer server
+    ) {
+
+        long now = System.nanoTime();
+
+        Iterator<Map.Entry<UUID, PendingPreview>> iterator =
+                PENDING.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+
+            Map.Entry<UUID, PendingPreview> entry =
+                    iterator.next();
+
+            UUID playerId = entry.getKey();
+
+            PendingPreview pending =
+                    entry.getValue();
+
+            if (now < pending.readyTimeNanos()) {
+                continue;
+            }
+
+            ServerPlayer player =
+                    server.getPlayerList().getPlayer(playerId);
+
+            if (player == null) {
+
+                iterator.remove();
+
+                continue;
+            }
+
+            ServerLevel dimension =
+                    server.getLevel(DIMENSION_KEY);
+
+            if (dimension == null) {
+
+                player.sendSystemMessage(
+                        Component.literal(
+                                "One Block+: cinematic dimension is unavailable."
+                        )
+                );
+
+                RETURN_POINTS.remove(playerId);
+
+                iterator.remove();
+
+                continue;
+            }
+
+            int surfaceY =
+                    dimension.getHeight(
+                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            -18,
+                            -58
+                    );
+
+            /*
+             * Перемещаем игрока рядом с будущей точкой обзора.
+             * В тестовом режиме включаем Creative для осмотра.
+             */
+            player.teleportTo(
+                    dimension,
+                    -18.5D,
+                    surfaceY + 8.0D,
+                    -58.5D,
+                    Set.of(),
+                    player.getYRot(),
+                    player.getXRot(),
+                    true
+            );
+
+            player.setGameMode(
+                    GameType.CREATIVE
+            );
+
+            player.sendSystemMessage(
+                    Component.literal(
+                            "One Block+: cinematic world generated. Use /oneblockplus_internal cinematic_world_exit to return."
+                    )
+            );
+
+            OneBlockPlus.LOGGER.info(
+                    "Player {} entered the cinematic dimension.",
+                    player.getName().getString()
+            );
+
+            iterator.remove();
+        }
+    }
+
+    /**
+     * Возвращает игрока в исходное измерение.
+     */
+    private static int exitWorld(
+            net.minecraft.commands.CommandSourceStack source
+    ) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+
+        ServerPlayer player =
+                source.getPlayerOrException();
+
+        UUID playerId =
+                player.getUUID();
+
+        PENDING.remove(playerId);
+
+        ReturnPoint returnPoint =
+                RETURN_POINTS.remove(playerId);
+
+        ServerLevel destination;
+        Vec3 position;
+        float yaw;
+        float pitch;
+        GameType gameType;
+
+        if (returnPoint != null) {
+
+            destination = returnPoint.level();
+            position = returnPoint.position();
+            yaw = returnPoint.yaw();
+            pitch = returnPoint.pitch();
+            gameType = returnPoint.gameType();
+
+        } else {
+
+            /*
+             * Запасной вариант после переподключения.
+             */
+            destination = source.getServer().overworld();
+
+            BlockPos spawn =
+                    destination.getSharedSpawnPos();
+
+            position = new Vec3(
+                    spawn.getX() + 0.5D,
+                    spawn.getY() + 1.0D,
+                    spawn.getZ() + 0.5D
+            );
+
+            yaw = 0.0F;
+            pitch = 0.0F;
+            gameType = GameType.SURVIVAL;
+        }
+
+        if (player.level().dimension().equals(DIMENSION_KEY)) {
+
+            var cleanup =
+                    source.getServer()
+                            .getFunctions()
+                            .get(CLEANUP_FUNCTION);
+
+            if (cleanup.isPresent()) {
+
+                var cleanupSource =
+                        source.getServer()
+                                .createCommandSourceStack()
+                                .withLevel(player.level())
+                                .withPermission(4);
+
+                source.getServer()
+                        .getFunctions()
+                        .execute(
+                                cleanup.get(),
+                                cleanupSource
+                        );
+            }
+        }
+
+        player.setGameMode(gameType);
+
+        player.teleportTo(
+                destination,
+                position.x,
+                position.y,
+                position.z,
+                Set.of(),
+                yaw,
+                pitch,
+                true
+        );
+
+        player.sendSystemMessage(
+                Component.literal(
+                        "One Block+: returned to the original world."
+                )
+        );
+
+        return 1;
+    }
+}
