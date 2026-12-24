@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -18,6 +17,7 @@ import org.lwjgl.glfw.GLFW;
 import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
@@ -29,6 +29,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
     private static boolean previousHudHidden;
 
     private static boolean hudStateCaptured;
+
+    /*
+     * Ожидание автоматического запуска вступительной сцены.
+     */
+    private static boolean welcomeIntroPending;
 
     @Override
     public void onInitializeClient() {
@@ -50,6 +55,16 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                     Minecraft client = context.client();
 
                     client.execute(() -> {
+
+                        /*
+                         * Шаг 10 означает, что сервер начал
+                         * переход к вступительной кат-сцене.
+                         *
+                         * Шаг меньше 10 может прийти после ошибки
+                         * и возвращает интерфейс к предыдущему шагу.
+                         */
+                        welcomeIntroPending =
+                                payload.step() >= 10;
 
                         if (client.screen instanceof WelcomeScreen screen) {
 
@@ -146,6 +161,30 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
             CinematicCameraController.tick(client);
+
+            /*
+             * Автоматически запускаем кат-сцену,
+             * когда игрок окажется в cinematic_world
+             * и приветственное окно уже закроется.
+             */
+            if (welcomeIntroPending
+                    && client.screen == null
+                    && client.player != null
+                    && client.level != null
+                    && client.level.dimension().equals(
+                    CinematicDimensionManager.DIMENSION_KEY
+            )) {
+
+                welcomeIntroPending = false;
+
+                OneBlockPlus.LOGGER.info(
+                        "Starting cinematic intro from welcome screen."
+                );
+
+                CinematicCameraController.playDemo(
+                        client
+                );
+            }
 
             /*
              * Синхронизируем реплики с камерой.
