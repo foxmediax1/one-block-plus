@@ -53,6 +53,11 @@ public final class CinematicNarrationHud {
     private static final int ENDERMEN_START_TICK = 1280;
 
     /*
+     * РАСКРЫТИЕ ПОСЛЕДНЕГО БЛОКА.
+     */
+    private static final int ONE_BLOCK_REVEAL_START_TICK = 1531;
+
+    /*
      * Реплики рассказчика.
      */
     private static final List<NarrationCue> CUES = List.of(
@@ -91,6 +96,18 @@ public final class CinematicNarrationHud {
                     1280,
                     1450,
                     "А Эндер-мены стали разрушать всё на своём пути..."
+            ),
+
+            new NarrationCue(
+                    1531,
+                    1745,
+                    "Но даже среди руин оставалась надежда..."
+            ),
+
+            new NarrationCue(
+                    1745,
+                    1951,
+                    "Всё может начаться с одного блока."
             )
     );
 
@@ -107,6 +124,11 @@ public final class CinematicNarrationHud {
     private static boolean meteorShowerStarted;
 
     private static boolean endermanRampageStarted;
+
+    /*
+     * Флаг раскрытия последнего блока.
+     */
+    private static boolean oneBlockRevealStarted;
 
     private CinematicNarrationHud() {
     }
@@ -149,6 +171,8 @@ public final class CinematicNarrationHud {
             meteorShowerStarted = false;
 
             endermanRampageStarted = false;
+
+            oneBlockRevealStarted = false;
 
             executeServerCommands(
                     "time set 1000",
@@ -255,6 +279,26 @@ public final class CinematicNarrationHud {
                         "Cinematic Enderman rampage started."
                 );
             }
+
+            /*
+             * ВТОРАЯ СЮЖЕТНАЯ СЦЕНА.
+             *
+             * После разрушения деревни раскрывается
+             * одинокий парящий блок травы.
+             */
+            if (!oneBlockRevealStarted
+                    && elapsedTicks >= ONE_BLOCK_REVEAL_START_TICK) {
+
+                oneBlockRevealStarted = true;
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/reveal_one_block"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic One Block reveal started."
+                );
+            }
         }
 
         /*
@@ -288,6 +332,9 @@ public final class CinematicNarrationHud {
             /*
              * Убираем временных мобов старой системы
              * и ускорение жителей.
+             *
+             * Сама disaster_cleanup также вызывает
+             * очистку временного последнего блока.
              */
             if (disasterStarted) {
 
@@ -295,6 +342,8 @@ public final class CinematicNarrationHud {
                         "function one-block-plus:cinematic/intro/disaster_cleanup"
                 );
             }
+
+            oneBlockRevealStarted = false;
 
             sceneStartTimeNanos = 0L;
 
