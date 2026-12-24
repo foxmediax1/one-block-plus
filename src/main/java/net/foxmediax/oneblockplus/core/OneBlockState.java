@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import com.mojang.serialization.Codec;
@@ -75,9 +74,14 @@ public final class OneBlockState extends SavedData {
                             MODE_RUNNING
                     ).forGetter(OneBlockState::getModeStatus),
 
+                    /*
+                     * По умолчанию счётчик блоков выключен.
+                     * Сохранённое значение существующего мира
+                     * при загрузке не перезаписывается.
+                     */
                     Codec.BOOL.optionalFieldOf(
                             "block_counter_visible",
-                            true
+                            false
                     ).forGetter(OneBlockState::isBlockCounterVisible),
 
                     Codec.BOOL.optionalFieldOf(
@@ -135,7 +139,7 @@ public final class OneBlockState extends SavedData {
                 0,
                 0,
                 MODE_RUNNING,
-                true,
+                false,
                 true
         );
     }
