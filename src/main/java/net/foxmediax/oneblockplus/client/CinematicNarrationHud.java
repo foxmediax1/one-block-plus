@@ -7,7 +7,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
+import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 
 import java.util.List;
 
@@ -34,10 +36,6 @@ public final class CinematicNarrationHud {
 
     private static final int BLACK_FADE_DURATION_TICKS = 200;
 
-    /*
-     * Полное затемнение заканчивается на 1050-м тике.
-     * После этого изображение постепенно возвращается.
-     */
     private static final int BLACK_HOLD_END_TICK = 1050;
 
     private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
@@ -47,22 +45,15 @@ public final class CinematicNarrationHud {
      */
     private static final int DISASTER_START_TICK = 1070;
 
-    /*
-     * Метеориты появляются уже после восстановления изображения.
-     */
     private static final int METEOR_START_TICK = 1105;
 
     /*
-     * Эндермены появляются после завершения трёх попаданий.
+     * Эндермены появляются после попаданий метеоритов.
      */
     private static final int ENDERMEN_START_TICK = 1280;
 
-    private static final int ENDERMEN_DESTROY_ONE_TICK = 1330;
-
-    private static final int ENDERMEN_DESTROY_TWO_TICK = 1420;
-
     /*
-     * РЕПЛИКИ РАССКАЗЧИКА.
+     * Реплики рассказчика.
      */
     private static final List<NarrationCue> CUES = List.of(
 
@@ -115,11 +106,7 @@ public final class CinematicNarrationHud {
 
     private static boolean meteorShowerStarted;
 
-    private static boolean endermenSpawned;
-
-    private static boolean endermenDestroyedOne;
-
-    private static boolean endermenDestroyedTwo;
+    private static boolean endermanRampageStarted;
 
     private CinematicNarrationHud() {
     }
@@ -161,11 +148,7 @@ public final class CinematicNarrationHud {
 
             meteorShowerStarted = false;
 
-            endermenSpawned = false;
-
-            endermenDestroyedOne = false;
-
-            endermenDestroyedTwo = false;
+            endermanRampageStarted = false;
 
             executeServerCommands(
                     "time set 1000",
@@ -250,58 +233,26 @@ public final class CinematicNarrationHud {
                 startMeteorShower();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic Java meteor shower started."
+                        "Cinematic meteor shower started."
                 );
             }
 
             /*
-             * ПОЯВЛЕНИЕ ЭНДЕРМЕНОВ.
+             * ПОГРОМ ЭНДЕРМЕНОВ.
+             *
+             * Вместо фиксированных fill-команд
+             * запускается Java-менеджер, который
+             * разрушает реальные найденные здания.
              */
-            if (!endermenSpawned
+            if (!endermanRampageStarted
                     && elapsedTicks >= ENDERMEN_START_TICK) {
 
-                endermenSpawned = true;
+                endermanRampageStarted = true;
 
-                executeServerCommands(
-                        "function one-block-plus:cinematic/intro/endermen_arrive"
-                );
+                startEndermanRampage();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic Endermen arrival started."
-                );
-            }
-
-            /*
-             * ПЕРВОЕ РАЗРУШЕНИЕ.
-             */
-            if (!endermenDestroyedOne
-                    && elapsedTicks >= ENDERMEN_DESTROY_ONE_TICK) {
-
-                endermenDestroyedOne = true;
-
-                executeServerCommands(
-                        "function one-block-plus:cinematic/intro/endermen_destroy_one"
-                );
-
-                OneBlockPlus.LOGGER.info(
-                        "Cinematic first Endermen destruction event."
-                );
-            }
-
-            /*
-             * ВТОРОЕ РАЗРУШЕНИЕ.
-             */
-            if (!endermenDestroyedTwo
-                    && elapsedTicks >= ENDERMEN_DESTROY_TWO_TICK) {
-
-                endermenDestroyedTwo = true;
-
-                executeServerCommands(
-                        "function one-block-plus:cinematic/intro/endermen_destroy_two"
-                );
-
-                OneBlockPlus.LOGGER.info(
-                        "Cinematic second Endermen destruction event."
+                        "Cinematic Enderman rampage started."
                 );
             }
         }
@@ -312,8 +263,7 @@ public final class CinematicNarrationHud {
         if (!cinematicActive && previousActive) {
 
             /*
-             * Восстанавливаем нормальную скорость времени,
-             * если сцена была прервана во время заката.
+             * Возвращаем нормальную скорость игровых часов.
              */
             if (sunsetStarted && !sunsetFinished) {
 
@@ -331,8 +281,13 @@ public final class CinematicNarrationHud {
             stopMeteorShower();
 
             /*
-             * Убираем временных мобов.
-             * Повреждённые постройки остаются.
+             * Останавливаем эндерменов и их скрипт разрушения.
+             */
+            stopEndermanRampage();
+
+            /*
+             * Убираем временных мобов старой системы
+             * и ускорение жителей.
              */
             if (disasterStarted) {
 
@@ -352,8 +307,7 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Запускает метеоритный менеджер
-     * непосредственно в измерении катсцены.
+     * Запускает метеоритный менеджер.
      */
     private static void startMeteorShower() {
 
@@ -366,7 +320,7 @@ public final class CinematicNarrationHud {
         if (server == null || client.level == null) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Cannot start meteors: integrated server or client level unavailable."
+                    "Cannot start meteors: server or client level unavailable."
             );
 
             return;
@@ -383,7 +337,7 @@ public final class CinematicNarrationHud {
             if (level == null) {
 
                 OneBlockPlus.LOGGER.error(
-                        "Cannot start meteors: cinematic dimension is unavailable."
+                        "Cinematic dimension is unavailable for meteors."
                 );
 
                 return;
@@ -394,7 +348,48 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Останавливает метеориты при досрочном завершении сцены.
+     * Запускает Java-сценарий разрушения деревни эндерменами.
+     */
+    private static void startEndermanRampage() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        if (server == null || client.level == null) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cannot start Enderman rampage: server or client level unavailable."
+            );
+
+            return;
+        }
+
+        var dimensionKey =
+                client.level.dimension();
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level == null) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Cinematic dimension is unavailable for Enderman rampage."
+                );
+
+                return;
+            }
+
+            CinematicEndermanRampageManager.start(level);
+        });
+    }
+
+    /**
+     * Останавливает метеориты.
      */
     private static void stopMeteorShower() {
 
@@ -423,6 +418,35 @@ public final class CinematicNarrationHud {
     }
 
     /**
+     * Останавливает эндерменов и удаляет их временные сущности.
+     */
+    private static void stopEndermanRampage() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        if (server == null || client.level == null) {
+            return;
+        }
+
+        var dimensionKey =
+                client.level.dimension();
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+                CinematicEndermanRampageManager.stop(level);
+            }
+        });
+    }
+
+    /**
      * Выполняет серверные команды
      * в измерении текущей катсцены.
      */
@@ -439,7 +463,7 @@ public final class CinematicNarrationHud {
         if (server == null || client.level == null) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Cannot execute cinematic commands: integrated server or client level unavailable."
+                    "Cannot execute cinematic commands: server or client level unavailable."
             );
 
             return;
@@ -456,7 +480,7 @@ public final class CinematicNarrationHud {
             if (targetLevel == null) {
 
                 OneBlockPlus.LOGGER.error(
-                        "Cannot execute cinematic commands: dimension {} is unavailable.",
+                        "Cinematic dimension is unavailable: {}.",
                         dimensionKey.identifier()
                 );
 
@@ -583,9 +607,6 @@ public final class CinematicNarrationHud {
         int bottom =
                 top + 58;
 
-        /*
-         * Фон панели.
-         */
         graphics.fill(
                 left,
                 top,
@@ -597,9 +618,6 @@ public final class CinematicNarrationHud {
                 )
         );
 
-        /*
-         * Золотая верхняя полоса.
-         */
         graphics.fill(
                 left,
                 top,
@@ -611,9 +629,6 @@ public final class CinematicNarrationHud {
                 )
         );
 
-        /*
-         * Имя рассказчика.
-         */
         String speaker =
                 "РАССКАЗЧИК";
 
@@ -628,9 +643,6 @@ public final class CinematicNarrationHud {
                 )
         );
 
-        /*
-         * Текущая реплика.
-         */
         graphics.text(
                 client.font,
                 activeCue.text(),
@@ -658,9 +670,6 @@ public final class CinematicNarrationHud {
             return 0;
         }
 
-        /*
-         * Переход в чёрный.
-         */
         if (elapsedTicks <= fadeEnd) {
 
             double progress =
@@ -676,16 +685,10 @@ public final class CinematicNarrationHud {
             );
         }
 
-        /*
-         * Удержание полностью чёрного экрана.
-         */
         if (elapsedTicks < BLACK_HOLD_END_TICK) {
             return 255;
         }
 
-        /*
-         * Постепенное возвращение изображения.
-         */
         double restoreProgress =
                 Math.clamp(
                         (elapsedTicks - BLACK_HOLD_END_TICK)
@@ -731,10 +734,7 @@ public final class CinematicNarrationHud {
                 );
 
         return (int) (
-                255.0D * Math.min(
-                        fadeIn,
-                        fadeOut
-                )
+                255.0D * Math.min(fadeIn, fadeOut)
         );
     }
 
