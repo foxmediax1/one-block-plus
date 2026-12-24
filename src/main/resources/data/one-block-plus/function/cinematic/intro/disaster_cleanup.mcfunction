@@ -1,3 +1,6 @@
+# Убираем последний блок и его отложенные эффекты.
+function one-block-plus:cinematic/intro/reveal_one_block_cleanup
+
 # Удаляем временных зомби.
 kill @e[tag=oneblockplus_intro_panic_source]
 
