@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -52,7 +51,6 @@ public final class MainSetupManager {
                     "scoreboard objectives add ija-a4-upgrade-seconds-left dummy",
                     "scoreboard objectives add ija-a4-upgrade-second-clock dummy",
                     "scoreboard objectives add ija-a4-end-portal-effects dummy",
-                    "scoreboard objectives add ija-a4-trigger trigger",
 
                     "scoreboard objectives remove ija-a4-first-join-since-reload",
                     "scoreboard objectives add ija-a4-first-join-since-reload dummy",
