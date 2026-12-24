@@ -7,28 +7,35 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Отвечает за визуальное отображение реплик Рассказчика.
+ * Визуальный рендерер диалогов Рассказчика One Block+.
  *
- * Стиль:
- * - тёмная полупрозрачная панель;
- * - оттенки леса и старого золота;
- * - пиксельные декоративные элементы;
+ * Особенности:
+ * - тёмная лесная цветовая гамма;
+ * - золотистая пиксельная рамка;
+ * - адаптивная ширина панели;
+ * - автоматический перенос длинных реплик;
  * - плавное появление и исчезновение;
- * - автоматический перенос длинных реплик.
+ * - адаптация к разрешению экрана.
  */
 public final class NarratorDialogueRenderer {
 
     private static final int PANEL_MAX_WIDTH = 560;
 
-    private static final int PANEL_BOTTOM_MARGIN = 34;
+    private static final int PANEL_MIN_WIDTH = 220;
 
-    private static final int PANEL_HEADER_HEIGHT = 28;
+    private static final int PANEL_SCREEN_MARGIN = 32;
 
-    private static final int BODY_START_OFFSET = 37;
+    private static final int PANEL_BOTTOM_MARGIN = 18;
 
-    private static final int TEXT_LINE_HEIGHT = 12;
+    private static final int CONTENT_HORIZONTAL_PADDING = 48;
 
-    private static final int PANEL_BASE_HEIGHT = 55;
+    private static final int PANEL_HEADER_HEIGHT = 25;
+
+    private static final int BODY_START_OFFSET = 33;
+
+    private static final int TEXT_LINE_HEIGHT = 11;
+
+    private static final int PANEL_BASE_HEIGHT = 44;
 
     private NarratorDialogueRenderer() {
     }
@@ -57,26 +64,30 @@ public final class NarratorDialogueRenderer {
         }
 
         /*
-         * Ширина панели адаптируется под разрешение экрана.
+         * Максимально доступная ширина.
          */
-        int panelWidth =
+        int availableWidth =
                 Math.min(
                         PANEL_MAX_WIDTH,
-                        Math.max(220, screenWidth - 32)
+                        Math.max(
+                                1,
+                                screenWidth - PANEL_SCREEN_MARGIN
+                        )
                 );
 
-        int left =
-                (screenWidth - panelWidth) / 2;
-
-        int right =
-                left + panelWidth;
-
         /*
-         * Переносим длинный текст.
+         * Рассчитываем ширину текста с учётом
+         * свободного места для рамки.
          */
         int textWidth =
-                Math.max(120, panelWidth - 56);
+                Math.max(
+                        100,
+                        availableWidth - CONTENT_HORIZONTAL_PADDING
+                );
 
+        /*
+         * Переносим длинную реплику.
+         */
         List<String> lines =
                 wrapText(
                         client,
@@ -89,12 +100,60 @@ public final class NarratorDialogueRenderer {
         }
 
         /*
+         * Определяем ширину самой длинной строки.
+         */
+        int longestLineWidth = 0;
+
+        for (String line : lines) {
+
+            longestLineWidth =
+                    Math.max(
+                            longestLineWidth,
+                            client.font.width(line)
+                    );
+        }
+
+        /*
+         * Панель теперь подстраивается под содержимое.
+         *
+         * Короткие реплики получают компактную панель.
+         * Длинные реплики постепенно увеличивают её ширину.
+         */
+        int minimumWidth =
+                Math.min(
+                        PANEL_MIN_WIDTH,
+                        availableWidth
+                );
+
+        int panelWidth =
+                Math.min(
+                        availableWidth,
+                        Math.max(
+                                minimumWidth,
+                                longestLineWidth
+                                        + CONTENT_HORIZONTAL_PADDING
+                        )
+                );
+
+        /*
+         * Центрируем панель.
+         */
+        int left =
+                (screenWidth - panelWidth) / 2;
+
+        int right =
+                left + panelWidth;
+
+        /*
          * Высота зависит от количества строк.
          */
         int panelHeight =
                 PANEL_BASE_HEIGHT
                         + lines.size() * TEXT_LINE_HEIGHT;
 
+        /*
+         * Расположение в нижней части экрана.
+         */
         int bottom =
                 screenHeight - PANEL_BOTTOM_MARGIN;
 
@@ -102,15 +161,14 @@ public final class NarratorDialogueRenderer {
                 bottom - panelHeight;
 
         /*
-         * Небольшое движение панели снизу вверх
-         * при появлении реплики.
+         * Плавное появление панели снизу вверх.
          */
         double appearance =
                 smoothStep(alpha / 255.0D);
 
         int verticalOffset =
                 (int) Math.round(
-                        7.0D * (1.0D - appearance)
+                        4.0D * (1.0D - appearance)
                 );
 
         top += verticalOffset;
@@ -118,7 +176,7 @@ public final class NarratorDialogueRenderer {
         bottom += verticalOffset;
 
         /*
-         * Тень.
+         * ТЕНЬ.
          */
         graphics.fill(
                 left - 4,
@@ -132,7 +190,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Внешняя золотистая рамка.
+         * ВНЕШНЯЯ ЗОЛОТИСТАЯ РАМКА.
          */
         graphics.fill(
                 left,
@@ -146,7 +204,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Внутренняя тёмная рамка.
+         * ВНУТРЕННЯЯ ТЁМНАЯ РАМКА.
          */
         graphics.fill(
                 left + 1,
@@ -160,7 +218,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Основная поверхность панели.
+         * ОСНОВНАЯ ПОВЕРХНОСТЬ.
          */
         graphics.fill(
                 left + 3,
@@ -174,7 +232,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Внутренняя область.
+         * ВНУТРЕННЯЯ ОБЛАСТЬ.
          */
         graphics.fill(
                 left + 5,
@@ -188,7 +246,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Верхняя декоративная полоска.
+         * ВЕРХНЯЯ ДЕКОРАТИВНАЯ ПОЛОСКА.
          */
         graphics.fill(
                 left + 14,
@@ -202,7 +260,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Левый зелёный акцент.
+         * ЛЕВЫЙ ЗЕЛЁНЫЙ АКЦЕНТ.
          */
         graphics.fill(
                 left + 7,
@@ -216,7 +274,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Пиксельный орнамент.
+         * ПИКСЕЛЬНЫЙ ОРНАМЕНТ.
          */
         drawDiamond(
                 graphics,
@@ -226,13 +284,13 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Заголовок Рассказчика.
+         * ЗАГОЛОВОК.
          */
         graphics.text(
                 client.font,
                 "РАССКАЗЧИК",
                 left + 34,
-                top + 10,
+                top + 8,
                 withAlpha(
                         0xE8C77E,
                         alpha
@@ -240,7 +298,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Тонкая линия между заголовком и репликой.
+         * РАЗДЕЛИТЕЛЬ МЕЖДУ ЗАГОЛОВКОМ И РЕПЛИКОЙ.
          */
         graphics.fill(
                 left + 18,
@@ -254,7 +312,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Основной текст.
+         * ОСНОВНОЙ ТЕКСТ.
          */
         int textX =
                 left + 21;
@@ -280,7 +338,7 @@ public final class NarratorDialogueRenderer {
         }
 
         /*
-         * Пиксельные элементы по углам.
+         * ПИКСЕЛЬНЫЕ УГЛЫ.
          */
         drawPixelCorners(
                 graphics,
@@ -290,27 +348,10 @@ public final class NarratorDialogueRenderer {
                 bottom,
                 alpha
         );
-
-        /*
-         * Нижний декоративный элемент.
-         */
-        int centerX =
-                (left + right) / 2;
-
-        graphics.fill(
-                centerX - 9,
-                bottom - 4,
-                centerX + 9,
-                bottom - 3,
-                withAlpha(
-                        0x73936A,
-                        multiplyAlpha(alpha, 190)
-                )
-        );
     }
 
     /**
-     * Автоматически переносит текст по словам.
+     * Автоматический перенос текста по словам.
      */
     private static List<String> wrapText(
             Minecraft client,
@@ -444,7 +485,7 @@ public final class NarratorDialogueRenderer {
                 );
 
         /*
-         * Верхний левый.
+         * ВЕРХНИЙ ЛЕВЫЙ УГОЛ.
          */
         graphics.fill(
                 left + 2,
@@ -463,7 +504,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Верхний правый.
+         * ВЕРХНИЙ ПРАВЫЙ УГОЛ.
          */
         graphics.fill(
                 right - 11,
@@ -482,7 +523,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Нижний левый.
+         * НИЖНИЙ ЛЕВЫЙ УГОЛ.
          */
         graphics.fill(
                 left + 2,
@@ -501,7 +542,7 @@ public final class NarratorDialogueRenderer {
         );
 
         /*
-         * Нижний правый.
+         * НИЖНИЙ ПРАВЫЙ УГОЛ.
          */
         graphics.fill(
                 right - 11,
