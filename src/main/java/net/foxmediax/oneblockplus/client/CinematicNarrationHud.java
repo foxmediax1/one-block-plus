@@ -34,22 +34,32 @@ public final class CinematicNarrationHud {
 
     private static final int BLACK_FADE_DURATION_TICKS = 200;
 
-    private static final int BLACK_HOLD_END_TICK = 1151;
+    /*
+     * Полное затемнение заканчивается на 1050-м тике.
+     * После этого изображение постепенно возвращается.
+     */
+    private static final int BLACK_HOLD_END_TICK = 1050;
 
     private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
 
     /*
      * КАТАСТРОФА.
      */
-    private static final int DISASTER_START_TICK = 1020;
+    private static final int DISASTER_START_TICK = 1070;
 
-    private static final int METEOR_START_TICK = 1035;
+    /*
+     * Метеориты появляются уже после восстановления изображения.
+     */
+    private static final int METEOR_START_TICK = 1105;
 
-    private static final int ENDERMEN_START_TICK = 1160;
+    /*
+     * Эндермены появляются после завершения трёх попаданий.
+     */
+    private static final int ENDERMEN_START_TICK = 1280;
 
-    private static final int ENDERMEN_DESTROY_ONE_TICK = 1200;
+    private static final int ENDERMEN_DESTROY_ONE_TICK = 1330;
 
-    private static final int ENDERMEN_DESTROY_TWO_TICK = 1290;
+    private static final int ENDERMEN_DESTROY_TWO_TICK = 1420;
 
     /*
      * РЕПЛИКИ РАССКАЗЧИКА.
@@ -76,18 +86,18 @@ public final class CinematicNarrationHud {
 
             new NarrationCue(
                     1000,
-                    1140,
+                    1105,
                     "Но их счастье продлилось не долго."
             ),
 
             new NarrationCue(
-                    1140,
-                    1260,
+                    1105,
+                    1275,
                     "С неба начали падать метеориты."
             ),
 
             new NarrationCue(
-                    1260,
+                    1280,
                     1450,
                     "А Эндер-мены стали разрушать всё на своём пути..."
             )
@@ -231,9 +241,6 @@ public final class CinematicNarrationHud {
 
             /*
              * МЕТЕОРИТНЫЙ ДОЖДЬ.
-             *
-             * Запускаем Java-менеджер вместо старой
-             * цепочки schedule-функций.
              */
             if (!meteorShowerStarted
                     && elapsedTicks >= METEOR_START_TICK) {
@@ -305,8 +312,8 @@ public final class CinematicNarrationHud {
         if (!cinematicActive && previousActive) {
 
             /*
-             * При досрочном завершении возвращаем
-             * нормальную скорость игровых часов.
+             * Восстанавливаем нормальную скорость времени,
+             * если сцена была прервана во время заката.
              */
             if (sunsetStarted && !sunsetFinished) {
 
@@ -319,8 +326,7 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * Останавливаем оставшиеся метеориты,
-             * если сцена была прервана.
+             * Останавливаем оставшиеся метеориты.
              */
             stopMeteorShower();
 
