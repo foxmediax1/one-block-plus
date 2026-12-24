@@ -622,18 +622,56 @@ public final class CinematicCameraController {
                         90
                 ),
 
-                // 12. Финальная панорама.
+                // 12. Финальная панорама разрушенной деревни.
                 new Keyframe(
                         panoramicPosition,
                         villageCenter,
                         100
                 ),
 
-                // 13. Возвращение к игроку.
+                // 13. Отдаление от руин и переход к последнему блоку.
                 new Keyframe(
-                        initialPosition,
-                        initialLookAt,
+                        new Vec3(
+                                30.0D,
+                                148.0D,
+                                -48.0D
+                        ),
+                        new Vec3(
+                                64.5D,
+                                180.5D,
+                                0.5D
+                        ),
+                        220
+                ),
+
+                // 14. Приближение к последнему блоку.
+                new Keyframe(
+                        new Vec3(
+                                52.0D,
+                                176.0D,
+                                -18.0D
+                        ),
+                        new Vec3(
+                                64.5D,
+                                180.5D,
+                                0.5D
+                        ),
                         120
+                ),
+
+                // 15. Удержание финального кадра.
+                new Keyframe(
+                        new Vec3(
+                                52.0D,
+                                176.0D,
+                                -18.0D
+                        ),
+                        new Vec3(
+                                64.5D,
+                                180.5D,
+                                0.5D
+                        ),
+                        80
                 )
         );
     }
