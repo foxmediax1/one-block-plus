@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -58,6 +60,17 @@ public final class CinematicNarrationHud {
     private static final int ONE_BLOCK_REVEAL_START_TICK = 1531;
 
     /*
+     * ФИНАЛЬНЫЙ ПЕРЕХОД В ИГРОВОЙ МИР.
+     */
+    private static final int FINAL_TRANSITION_START_TICK = 1911;
+
+    private static final int FINAL_FLASH_DURATION_TICKS = 3;
+
+    private static final int FINAL_FADE_TO_BLACK_DURATION_TICKS = 12;
+
+    private static final int FINAL_FADE_IN_DURATION_TICKS = 60;
+
+    /*
      * Реплики рассказчика.
      */
     private static final List<NarrationCue> CUES = List.of(
@@ -106,8 +119,14 @@ public final class CinematicNarrationHud {
 
             new NarrationCue(
                     1745,
-                    1951,
+                    1871,
                     "Всё может начаться с одного блока."
+            ),
+
+            new NarrationCue(
+                    1871,
+                    1911,
+                    "Теперь начинается твоя история."
             )
     );
 
@@ -129,6 +148,24 @@ public final class CinematicNarrationHud {
      * Флаг раскрытия последнего блока.
      */
     private static boolean oneBlockRevealStarted;
+
+    /*
+     * Измерение, в котором запущена сцена.
+     *
+     * Важно: после возврата игрока в основной мир
+     * команды очистки всё равно должны выполняться
+     * в cinematic_world.
+     */
+    private static ResourceKey<Level> sceneDimensionKey;
+
+    /*
+     * Состояние финальной вспышки и раскрытия игрового мира.
+     */
+    private static boolean finalTransitionTriggered;
+
+    private static long finalTransitionStartNanos;
+
+    private static long finalTransitionRevealStartNanos;
 
     private CinematicNarrationHud() {
     }
@@ -173,6 +210,20 @@ public final class CinematicNarrationHud {
             endermanRampageStarted = false;
 
             oneBlockRevealStarted = false;
+
+            finalTransitionTriggered = false;
+
+            finalTransitionStartNanos = 0L;
+
+            finalTransitionRevealStartNanos = 0L;
+
+            Minecraft startClient =
+                    Minecraft.getInstance();
+
+            sceneDimensionKey =
+                    startClient.level == null
+                            ? null
+                            : startClient.level.dimension();
 
             executeServerCommands(
                     "time set 1000",
@@ -299,6 +350,30 @@ public final class CinematicNarrationHud {
                         "Cinematic One Block reveal started."
                 );
             }
+
+            /*
+             * ФИНАЛЬНЫЙ ПЕРЕХОД.
+             *
+             * Вспышка запускается в конце последнего кадра,
+             * после чего экран остаётся чёрным до возврата
+             * в основной игровой мир.
+             */
+            if (!finalTransitionTriggered
+                    && elapsedTicks >= FINAL_TRANSITION_START_TICK) {
+
+                finalTransitionTriggered = true;
+
+                finalTransitionStartNanos =
+                        System.nanoTime();
+
+                executeServerCommands(
+                        "function one-block-plus:cinematic/intro/reveal_one_block_finale"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic final world transition started."
+                );
+            }
         }
 
         /*
@@ -333,7 +408,7 @@ public final class CinematicNarrationHud {
              * Убираем временных мобов старой системы
              * и ускорение жителей.
              *
-             * Сама disaster_cleanup также вызывает
+             * disaster_cleanup также вызывает
              * очистку временного последнего блока.
              */
             if (disasterStarted) {
@@ -344,6 +419,24 @@ public final class CinematicNarrationHud {
             }
 
             oneBlockRevealStarted = false;
+
+            if (finalTransitionTriggered) {
+
+                finalTransitionRevealStartNanos =
+                        System.nanoTime();
+
+            } else {
+
+                finalTransitionStartNanos = 0L;
+
+                finalTransitionRevealStartNanos = 0L;
+            }
+
+            /*
+             * Команды очистки уже поставлены в очередь
+             * для sceneDimensionKey, поэтому можно сбросить ключ.
+             */
+            sceneDimensionKey = null;
 
             sceneStartTimeNanos = 0L;
 
@@ -366,33 +459,26 @@ public final class CinematicNarrationHud {
         MinecraftServer server =
                 client.getSingleplayerServer();
 
-        if (server == null || client.level == null) {
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Cannot start meteors: server or client level unavailable."
+                    "Cannot start meteors: server or scene dimension unavailable."
             );
 
             return;
         }
-
-        var dimensionKey =
-                client.level.dimension();
 
         server.execute(() -> {
 
             ServerLevel level =
                     server.getLevel(dimensionKey);
 
-            if (level == null) {
-
-                OneBlockPlus.LOGGER.error(
-                        "Cinematic dimension is unavailable for meteors."
-                );
-
-                return;
+            if (level != null) {
+                CinematicMeteorManager.start(level);
             }
-
-            CinematicMeteorManager.start(level);
         });
     }
 
@@ -407,33 +493,21 @@ public final class CinematicNarrationHud {
         MinecraftServer server =
                 client.getSingleplayerServer();
 
-        if (server == null || client.level == null) {
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
 
-            OneBlockPlus.LOGGER.warn(
-                    "Cannot start Enderman rampage: server or client level unavailable."
-            );
-
+        if (server == null || dimensionKey == null) {
             return;
         }
-
-        var dimensionKey =
-                client.level.dimension();
 
         server.execute(() -> {
 
             ServerLevel level =
                     server.getLevel(dimensionKey);
 
-            if (level == null) {
-
-                OneBlockPlus.LOGGER.error(
-                        "Cinematic dimension is unavailable for Enderman rampage."
-                );
-
-                return;
+            if (level != null) {
+                CinematicEndermanRampageManager.start(level);
             }
-
-            CinematicEndermanRampageManager.start(level);
         });
     }
 
@@ -448,12 +522,12 @@ public final class CinematicNarrationHud {
         MinecraftServer server =
                 client.getSingleplayerServer();
 
-        if (server == null || client.level == null) {
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
             return;
         }
-
-        var dimensionKey =
-                client.level.dimension();
 
         server.execute(() -> {
 
@@ -477,12 +551,12 @@ public final class CinematicNarrationHud {
         MinecraftServer server =
                 client.getSingleplayerServer();
 
-        if (server == null || client.level == null) {
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
             return;
         }
-
-        var dimensionKey =
-                client.level.dimension();
 
         server.execute(() -> {
 
@@ -497,7 +571,7 @@ public final class CinematicNarrationHud {
 
     /**
      * Выполняет серверные команды
-     * в измерении текущей катсцены.
+     * в измерении текущей кат-сцены.
      */
     private static void executeServerCommands(
             String... commands
@@ -509,17 +583,12 @@ public final class CinematicNarrationHud {
         MinecraftServer server =
                 client.getSingleplayerServer();
 
-        if (server == null || client.level == null) {
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
 
-            OneBlockPlus.LOGGER.warn(
-                    "Cannot execute cinematic commands: server or client level unavailable."
-            );
-
+        if (server == null || dimensionKey == null) {
             return;
         }
-
-        var dimensionKey =
-                client.level.dimension();
 
         server.execute(() -> {
 
@@ -527,12 +596,6 @@ public final class CinematicNarrationHud {
                     server.getLevel(dimensionKey);
 
             if (targetLevel == null) {
-
-                OneBlockPlus.LOGGER.error(
-                        "Cinematic dimension is unavailable: {}.",
-                        dimensionKey.identifier()
-                );
-
                 return;
             }
 
@@ -541,11 +604,7 @@ public final class CinematicNarrationHud {
                             .withLevel(targetLevel);
 
             for (String command : commands) {
-
-                server.getCommands().performPrefixedCommand(
-                        source,
-                        command
-                );
+                server.getCommands().performPrefixedCommand(source, command);
             }
         });
     }
@@ -558,19 +617,8 @@ public final class CinematicNarrationHud {
             DeltaTracker deltaTracker
     ) {
 
-        long startTime =
-                sceneStartTimeNanos;
-
-        if (startTime <= 0L) {
-            return;
-        }
-
         Minecraft client =
                 Minecraft.getInstance();
-
-        double elapsedTicks =
-                (System.nanoTime() - startTime)
-                        / NANOS_PER_TICK;
 
         int screenWidth =
                 client.getWindow().getGuiScaledWidth();
@@ -578,9 +626,42 @@ public final class CinematicNarrationHud {
         int screenHeight =
                 client.getWindow().getGuiScaledHeight();
 
-        /*
-         * ЗАТЕМНЕНИЕ ЭКРАНА.
-         */
+        long startTime =
+                sceneStartTimeNanos;
+
+        if (startTime > 0L) {
+
+            renderScene(
+                    graphics,
+                    client,
+                    startTime,
+                    screenWidth,
+                    screenHeight
+            );
+        }
+
+        renderFinalTransition(
+                graphics,
+                screenWidth,
+                screenHeight
+        );
+    }
+
+    /**
+     * Рендерит затемнение и реплики основной кат-сцены.
+     */
+    private static void renderScene(
+            GuiGraphicsExtractor graphics,
+            Minecraft client,
+            long startTime,
+            int screenWidth,
+            int screenHeight
+    ) {
+
+        double elapsedTicks =
+                (System.nanoTime() - startTime)
+                        / NANOS_PER_TICK;
+
         int blackAlpha =
                 calculateBlackAlpha(elapsedTicks);
 
@@ -591,10 +672,7 @@ public final class CinematicNarrationHud {
                     0,
                     screenWidth,
                     screenHeight,
-                    withAlpha(
-                            0x000000,
-                            blackAlpha
-                    )
+                    withAlpha(0x000000, blackAlpha)
             );
         }
 
@@ -602,9 +680,6 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        /*
-         * АКТИВНАЯ РЕПЛИКА.
-         */
         NarrationCue activeCue = null;
 
         for (NarrationCue cue : CUES) {
@@ -613,7 +688,6 @@ public final class CinematicNarrationHud {
                     && elapsedTicks < cue.endTick()) {
 
                 activeCue = cue;
-
                 break;
             }
         }
@@ -623,10 +697,7 @@ public final class CinematicNarrationHud {
         }
 
         int alpha =
-                calculateSubtitleAlpha(
-                        elapsedTicks,
-                        activeCue
-                );
+                calculateSubtitleAlpha(elapsedTicks, activeCue);
 
         if (alpha <= 0) {
             return;
@@ -638,10 +709,7 @@ public final class CinematicNarrationHud {
         int panelWidth =
                 Math.min(
                         screenWidth - 32,
-                        Math.max(
-                                320,
-                                client.font.width(activeCue.text()) + 64
-                        )
+                        Math.max(320, client.font.width(activeCue.text()) + 64)
                 );
 
         int left =
@@ -661,10 +729,7 @@ public final class CinematicNarrationHud {
                 top,
                 right,
                 bottom,
-                withAlpha(
-                        0x101722,
-                        alpha * 190 / 255
-                )
+                withAlpha(0x101722, alpha * 190 / 255)
         );
 
         graphics.fill(
@@ -672,10 +737,7 @@ public final class CinematicNarrationHud {
                 top,
                 right,
                 top + 2,
-                withAlpha(
-                        0xD6B66A,
-                        alpha
-                )
+                withAlpha(0xD6B66A, alpha)
         );
 
         String speaker =
@@ -686,10 +748,7 @@ public final class CinematicNarrationHud {
                 speaker,
                 centerX - client.font.width(speaker) / 2,
                 top + 8,
-                withAlpha(
-                        0xE7C77E,
-                        alpha
-                )
+                withAlpha(0xE7C77E, alpha)
         );
 
         graphics.text(
@@ -697,11 +756,106 @@ public final class CinematicNarrationHud {
                 activeCue.text(),
                 centerX - client.font.width(activeCue.text()) / 2,
                 top + 29,
-                withAlpha(
-                        0xFFFFFF,
-                        alpha
-                )
+                withAlpha(0xFFFFFF, alpha)
         );
+    }
+
+    /**
+     * Финальная вспышка, затемнение и раскрытие стартового острова.
+     */
+    private static void renderFinalTransition(
+            GuiGraphicsExtractor graphics,
+            int screenWidth,
+            int screenHeight
+    ) {
+
+        long transitionStart =
+                finalTransitionStartNanos;
+
+        if (transitionStart <= 0L) {
+            return;
+        }
+
+        long now =
+                System.nanoTime();
+
+        int whiteAlpha = 0;
+        int blackAlpha = 0;
+
+        long revealStart =
+                finalTransitionRevealStartNanos;
+
+        if (revealStart <= 0L) {
+
+            double transitionTicks =
+                    (now - transitionStart) / NANOS_PER_TICK;
+
+            if (transitionTicks < FINAL_FLASH_DURATION_TICKS) {
+
+                whiteAlpha = 255;
+
+            } else {
+
+                double fadeProgress =
+                        Math.clamp(
+                                (transitionTicks - FINAL_FLASH_DURATION_TICKS)
+                                        / FINAL_FADE_TO_BLACK_DURATION_TICKS,
+                                0.0D,
+                                1.0D
+                        );
+
+                blackAlpha =
+                        (int) (255.0D * smoothStep(fadeProgress));
+            }
+
+        } else {
+
+            double revealTicks =
+                    (now - revealStart) / NANOS_PER_TICK;
+
+            if (revealTicks >= FINAL_FADE_IN_DURATION_TICKS) {
+
+                finalTransitionStartNanos = 0L;
+                finalTransitionRevealStartNanos = 0L;
+                finalTransitionTriggered = false;
+
+                return;
+            }
+
+            double revealProgress =
+                    Math.clamp(
+                            revealTicks / FINAL_FADE_IN_DURATION_TICKS,
+                            0.0D,
+                            1.0D
+                    );
+
+            blackAlpha =
+                    (int) (
+                            255.0D * (1.0D - smoothStep(revealProgress))
+                    );
+        }
+
+        if (whiteAlpha > 0) {
+
+            graphics.fill(
+                    0,
+                    0,
+                    screenWidth,
+                    screenHeight,
+                    withAlpha(0xFFFFFF, whiteAlpha)
+            );
+        }
+
+        if (blackAlpha > 0) {
+
+            graphics.fill(
+                    0,
+                    0,
+                    screenWidth,
+                    screenHeight,
+                    withAlpha(0x000000, blackAlpha)
+            );
+        }
     }
 
     /**
