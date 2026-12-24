@@ -450,7 +450,7 @@ public final class CinematicWorldBuildManager {
                         ) - 1;
 
                 groundY = Math.max(
-                        session.level.getMinBuildHeight() + 1,
+                        session.level.getMinY() + 1,
                         groundY
                 );
 
