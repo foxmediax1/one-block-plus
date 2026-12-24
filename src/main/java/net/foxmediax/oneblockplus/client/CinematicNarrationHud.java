@@ -703,60 +703,19 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        int centerX =
-                screenWidth / 2;
-
-        int panelWidth =
-                Math.min(
-                        screenWidth - 32,
-                        Math.max(320, client.font.width(activeCue.text()) + 64)
-                );
-
-        int left =
-                centerX - panelWidth / 2;
-
-        int right =
-                centerX + panelWidth / 2;
-
-        int top =
-                screenHeight - 82;
-
-        int bottom =
-                top + 58;
-
-        graphics.fill(
-                left,
-                top,
-                right,
-                bottom,
-                withAlpha(0x101722, alpha * 190 / 255)
-        );
-
-        graphics.fill(
-                left,
-                top,
-                right,
-                top + 2,
-                withAlpha(0xD6B66A, alpha)
-        );
-
-        String speaker =
-                "РАССКАЗЧИК";
-
-        graphics.text(
-                client.font,
-                speaker,
-                centerX - client.font.width(speaker) / 2,
-                top + 8,
-                withAlpha(0xE7C77E, alpha)
-        );
-
-        graphics.text(
-                client.font,
+        /*
+         * Отображение диалога через новый визуальный рендерер.
+         *
+         * Временная шкала и управление репликами остаются
+         * в CinematicNarrationHud.
+         */
+        NarratorDialogueRenderer.render(
+                graphics,
+                client,
                 activeCue.text(),
-                centerX - client.font.width(activeCue.text()) / 2,
-                top + 29,
-                withAlpha(0xFFFFFF, alpha)
+                alpha,
+                screenWidth,
+                screenHeight
         );
     }
 
