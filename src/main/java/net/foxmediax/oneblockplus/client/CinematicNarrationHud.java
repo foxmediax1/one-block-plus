@@ -7,6 +7,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 
 import java.util.List;
 
@@ -28,17 +29,11 @@ public final class CinematicNarrationHud {
 
     /*
      * ЗАТЕМНЕНИЕ.
-     *
-     * Экран начинает темнеть на 850-м тике.
-     * Переход в чёрный занимает 200 тиков.
      */
     private static final int BLACK_FADE_START_TICK = 850;
 
     private static final int BLACK_FADE_DURATION_TICKS = 200;
 
-    /*
-     * Камера удерживает общую панораму до 1151-го тика.
-     */
     private static final int BLACK_HOLD_END_TICK = 1151;
 
     private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
@@ -58,8 +53,6 @@ public final class CinematicNarrationHud {
 
     /*
      * РЕПЛИКИ РАССКАЗЧИКА.
-     *
-     * Временные отметки согласованы с новым маршрутом камеры.
      */
     private static final List<NarrationCue> CUES = List.of(
 
@@ -237,19 +230,20 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * ПАДЕНИЕ МЕТЕОРИТОВ.
+             * МЕТЕОРИТНЫЙ ДОЖДЬ.
+             *
+             * Запускаем Java-менеджер вместо старой
+             * цепочки schedule-функций.
              */
             if (!meteorShowerStarted
                     && elapsedTicks >= METEOR_START_TICK) {
 
                 meteorShowerStarted = true;
 
-                executeServerCommands(
-                        "function one-block-plus:cinematic/intro/meteor_shower"
-                );
+                startMeteorShower();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic meteor shower started."
+                        "Cinematic Java meteor shower started."
                 );
             }
 
@@ -325,6 +319,12 @@ public final class CinematicNarrationHud {
             }
 
             /*
+             * Останавливаем оставшиеся метеориты,
+             * если сцена была прервана.
+             */
+            stopMeteorShower();
+
+            /*
              * Убираем временных мобов.
              * Повреждённые постройки остаются.
              */
@@ -346,7 +346,79 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Выполняет серверные команды в измерении текущей катсцены.
+     * Запускает метеоритный менеджер
+     * непосредственно в измерении катсцены.
+     */
+    private static void startMeteorShower() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        if (server == null || client.level == null) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cannot start meteors: integrated server or client level unavailable."
+            );
+
+            return;
+        }
+
+        var dimensionKey =
+                client.level.dimension();
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level == null) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Cannot start meteors: cinematic dimension is unavailable."
+                );
+
+                return;
+            }
+
+            CinematicMeteorManager.start(level);
+        });
+    }
+
+    /**
+     * Останавливает метеориты при досрочном завершении сцены.
+     */
+    private static void stopMeteorShower() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        if (server == null || client.level == null) {
+            return;
+        }
+
+        var dimensionKey =
+                client.level.dimension();
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+                CinematicMeteorManager.stop(level);
+            }
+        });
+    }
+
+    /**
+     * Выполняет серверные команды
+     * в измерении текущей катсцены.
      */
     private static void executeServerCommands(
             String... commands
@@ -367,9 +439,6 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        /*
-         * Запоминаем измерение, в котором запущена катсцена.
-         */
         var dimensionKey =
                 client.level.dimension();
 
