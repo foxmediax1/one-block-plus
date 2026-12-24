@@ -1083,7 +1083,13 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Вычисляет положение камеры по Catmull-Rom сплайну.
+     * Вычисляет положение камеры по кубической интерполяции Hermite.
+     *
+     * В отличие от прежнего Catmull-Rom, касательные рассчитываются
+     * с учётом реальной длительности соседних участков маршрута.
+     *
+     * Благодаря этому скорость камеры становится непрерывной
+     * при переходе между ключевыми кадрами.
      */
     private static CameraPose sample(
             List<Keyframe> path,
@@ -1100,6 +1106,12 @@ public final class CinematicCameraController {
         float[] pitchAngles =
                 new float[path.size()];
 
+        /*
+         * Подготавливаем углы.
+         *
+         * Yaw разворачивается, чтобы камера не делала
+         * полный оборот при переходе через -180 / 180 градусов.
+         */
         for (int i = 0; i < path.size(); i++) {
 
             CameraPose point =
@@ -1136,6 +1148,14 @@ public final class CinematicCameraController {
             double duration =
                     to.durationTicks();
 
+            /*
+             * Пропускаем нулевые сегменты.
+             * Первый ключевой кадр маршрута имеет длительность 0.
+             */
+            if (duration <= 0.0D) {
+                continue;
+            }
+
             double segmentEnd =
                     segmentStart + duration;
 
@@ -1151,63 +1171,93 @@ public final class CinematicCameraController {
                         1.0D
                 );
 
-                Vec3 p0 =
-                        path.get(
-                                Math.max(0, i - 2)
-                        ).position();
+                /*
+                 * Рассчитываем касательные позиции
+                 * в единицах координат за игровой тик.
+                 */
+                Vec3 startVelocity =
+                        calculatePositionTangent(
+                                path,
+                                i - 1
+                        );
 
-                Vec3 p1 =
-                        from.position();
+                Vec3 endVelocity =
+                        calculatePositionTangent(
+                                path,
+                                i
+                        );
 
-                Vec3 p2 =
-                        to.position();
+                /*
+                 * Переводим скорость в локальный параметр
+                 * текущего сегмента.
+                 */
+                Vec3 startTangent =
+                        startVelocity.scale(duration);
 
-                Vec3 p3 =
-                        path.get(
-                                Math.min(
-                                        path.size() - 1,
-                                        i + 1
-                                )
-                        ).position();
+                Vec3 endTangent =
+                        endVelocity.scale(duration);
 
+                /*
+                 * Позиция камеры.
+                 */
                 Vec3 position =
-                        catmullRom(
-                                p0,
-                                p1,
-                                p2,
-                                p3,
+                        hermite(
+                                from.position(),
+                                to.position(),
+                                startTangent,
+                                endTangent,
                                 progress
                         );
+
+                /*
+                 * Поворот по горизонтали.
+                 */
+                double startYawTangent =
+                        calculateScalarTangent(
+                                yawAngles,
+                                path,
+                                i - 1
+                        ) * duration;
+
+                double endYawTangent =
+                        calculateScalarTangent(
+                                yawAngles,
+                                path,
+                                i
+                        ) * duration;
 
                 float yaw =
-                        (float) catmullRom(
-                                yawAngles[
-                                        Math.max(0, i - 2)
-                                        ],
+                        (float) hermite(
                                 yawAngles[i - 1],
                                 yawAngles[i],
-                                yawAngles[
-                                        Math.min(
-                                                path.size() - 1,
-                                                i + 1
-                                        )
-                                        ],
+                                startYawTangent,
+                                endYawTangent,
                                 progress
                         );
 
+                /*
+                 * Поворот по вертикали.
+                 */
+                double startPitchTangent =
+                        calculateScalarTangent(
+                                pitchAngles,
+                                path,
+                                i - 1
+                        ) * duration;
+
+                double endPitchTangent =
+                        calculateScalarTangent(
+                                pitchAngles,
+                                path,
+                                i
+                        ) * duration;
+
                 float pitch =
-                        (float) catmullRom(
-                                pitchAngles[
-                                        Math.max(0, i - 2)
-                                        ],
+                        (float) hermite(
                                 pitchAngles[i - 1],
                                 pitchAngles[i],
-                                pitchAngles[
-                                        Math.min(
-                                                path.size() - 1,
-                                                i + 1
-                                        )
-                                        ],
+                                startPitchTangent,
+                                endPitchTangent,
                                 progress
                         );
 
@@ -1230,66 +1280,205 @@ public final class CinematicCameraController {
         return null;
     }
 
-    private static Vec3 catmullRom(
-            Vec3 p0,
-            Vec3 p1,
-            Vec3 p2,
-            Vec3 p3,
+    /**
+     * Вычисляет временную касательную для позиции.
+     *
+     * Для внутренних кадров используется разность соседних
+     * позиций, делённая на суммарную длительность двух участков.
+     */
+    private static Vec3 calculatePositionTangent(
+            List<Keyframe> path,
+            int index
+    ) {
+
+        int lastIndex =
+                path.size() - 1;
+
+        if (index <= 0) {
+
+            double duration =
+                    path.get(1).durationTicks();
+
+            if (duration <= 0.0D) {
+                return Vec3.ZERO;
+            }
+
+            return path.get(1).position()
+                    .subtract(path.get(0).position())
+                    .scale(1.0D / duration);
+        }
+
+        if (index >= lastIndex) {
+
+            double duration =
+                    path.get(index).durationTicks();
+
+            if (duration <= 0.0D) {
+                return Vec3.ZERO;
+            }
+
+            return path.get(index).position()
+                    .subtract(path.get(index - 1).position())
+                    .scale(1.0D / duration);
+        }
+
+        double previousDuration =
+                path.get(index).durationTicks();
+
+        double nextDuration =
+                path.get(index + 1).durationTicks();
+
+        double totalDuration =
+                previousDuration + nextDuration;
+
+        if (totalDuration <= 0.0D) {
+            return Vec3.ZERO;
+        }
+
+        return path.get(index + 1).position()
+                .subtract(path.get(index - 1).position())
+                .scale(1.0D / totalDuration);
+    }
+
+    /**
+     * Вычисляет временную касательную для углов.
+     *
+     * Все значения передаются уже после разворачивания yaw,
+     * поэтому переход через границу 180 градусов остаётся плавным.
+     */
+    private static double calculateScalarTangent(
+            float[] values,
+            List<Keyframe> path,
+            int index
+    ) {
+
+        int lastIndex =
+                values.length - 1;
+
+        if (index <= 0) {
+
+            double duration =
+                    path.get(1).durationTicks();
+
+            if (duration <= 0.0D) {
+                return 0.0D;
+            }
+
+            return (
+                    values[1] - values[0]
+            ) / duration;
+        }
+
+        if (index >= lastIndex) {
+
+            double duration =
+                    path.get(index).durationTicks();
+
+            if (duration <= 0.0D) {
+                return 0.0D;
+            }
+
+            return (
+                    values[index] - values[index - 1]
+            ) / duration;
+        }
+
+        double previousDuration =
+                path.get(index).durationTicks();
+
+        double nextDuration =
+                path.get(index + 1).durationTicks();
+
+        double totalDuration =
+                previousDuration + nextDuration;
+
+        if (totalDuration <= 0.0D) {
+            return 0.0D;
+        }
+
+        return (
+                values[index + 1] - values[index - 1]
+        ) / totalDuration;
+    }
+
+    /**
+     * Векторная кубическая интерполяция Hermite.
+     */
+    private static Vec3 hermite(
+            Vec3 start,
+            Vec3 end,
+            Vec3 startTangent,
+            Vec3 endTangent,
             double t
     ) {
 
         return new Vec3(
-                catmullRom(
-                        p0.x,
-                        p1.x,
-                        p2.x,
-                        p3.x,
+                hermite(
+                        start.x,
+                        end.x,
+                        startTangent.x,
+                        endTangent.x,
                         t
                 ),
-                catmullRom(
-                        p0.y,
-                        p1.y,
-                        p2.y,
-                        p3.y,
+                hermite(
+                        start.y,
+                        end.y,
+                        startTangent.y,
+                        endTangent.y,
                         t
                 ),
-                catmullRom(
-                        p0.z,
-                        p1.z,
-                        p2.z,
-                        p3.z,
+                hermite(
+                        start.z,
+                        end.z,
+                        startTangent.z,
+                        endTangent.z,
                         t
                 )
         );
     }
 
-    private static double catmullRom(
-            double p0,
-            double p1,
-            double p2,
-            double p3,
+    /**
+     * Скалярная кубическая интерполяция Hermite.
+     *
+     * startTangent и endTangent — касательные,
+     * уже умноженные на длительность сегмента.
+     */
+    private static double hermite(
+            double start,
+            double end,
+            double startTangent,
+            double endTangent,
             double t
     ) {
 
-        double t2 = t * t;
+        double t2 =
+                t * t;
 
-        double t3 = t2 * t;
+        double t3 =
+                t2 * t;
 
-        return 0.5D * (
-                2.0D * p1
+        double h00 =
+                2.0D * t3
+                        - 3.0D * t2
+                        + 1.0D;
 
-                        + (-p0 + p2) * t
+        double h10 =
+                t3
+                        - 2.0D * t2
+                        + t;
 
-                        + (2.0D * p0
-                        - 5.0D * p1
-                        + 4.0D * p2
-                        - p3) * t2
+        double h01 =
+                -2.0D * t3
+                        + 3.0D * t2;
 
-                        + (-p0
-                        + 3.0D * p1
-                        - 3.0D * p2
-                        + p3) * t3
-        );
+        double h11 =
+                t3
+                        - t2;
+
+        return h00 * start
+                + h10 * startTangent
+                + h01 * end
+                + h11 * endTangent;
     }
 
     private static float unwrapAngle(
