@@ -35,9 +35,6 @@ public final class PlayerSessionManager {
     private static final String ALL_MINED_OBJECTIVE =
             "ija-a4-allmined";
 
-    private static final String TRIGGER_OBJECTIVE =
-            "ija-a4-trigger";
-
     private static final String FIRST_JOIN_OBJECTIVE =
             "ija-a4-first-join-since-reload";
 
@@ -151,9 +148,6 @@ public final class PlayerSessionManager {
         Objective allMinedObjective =
                 scoreboard.getObjective(ALL_MINED_OBJECTIVE);
 
-        Objective triggerObjective =
-                scoreboard.getObjective(TRIGGER_OBJECTIVE);
-
         Objective firstJoinObjective =
                 scoreboard.getObjective(FIRST_JOIN_OBJECTIVE);
 
@@ -162,7 +156,6 @@ public final class PlayerSessionManager {
 
         if (userMinedObjective == null
                 || allMinedObjective == null
-                || triggerObjective == null
                 || firstJoinObjective == null
                 || leftGameObjective == null) {
 
@@ -182,7 +175,8 @@ public final class PlayerSessionManager {
          * Новые миры используют отдельный экран вместо
          * старого приветственного сообщения в чате.
          *
-         * В уже существующих мирах поведение остаётся прежним.
+         * В уже существующих мирах показывается только
+         * короткое сообщение о готовности One Block+.
          */
         boolean welcomeUiAvailable =
                 WelcomeManager.isWelcomeUiAvailable(
@@ -235,11 +229,10 @@ public final class PlayerSessionManager {
             }
         }
 
-        runCommand(
-                source,
-                "scoreboard players enable @s ija-a4-trigger"
-        );
-
+        /*
+         * Сохраняем обработку входа игрока.
+         * Старый trigger-механизм меню больше не используется.
+         */
         ScoreAccess firstJoinScore =
                 scoreboard.getOrCreatePlayerScore(
                         player,
