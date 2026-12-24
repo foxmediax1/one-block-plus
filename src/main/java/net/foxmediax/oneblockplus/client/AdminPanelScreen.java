@@ -28,7 +28,7 @@ public final class AdminPanelScreen extends ApricityScreen {
 
     private String message = "Подключение к серверу...";
 
-    private boolean blockCounterVisible = true;
+    private boolean blockCounterVisible = false;
 
     private boolean commandFeedbackEnabled = true;
 
