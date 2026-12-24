@@ -1,5 +1,3 @@
-
-
 gamerule minecraft:send_command_feedback true
 gamerule minecraft:command_block_output false
 gamerule minecraft:log_admin_commands false
@@ -31,7 +29,6 @@ scoreboard objectives add ija-a4-persistent-barrier-counter dummy
 scoreboard objectives add ija-a4-upgrade-seconds-left dummy
 scoreboard objectives add ija-a4-upgrade-second-clock dummy
 scoreboard objectives add ija-a4-end-portal-effects dummy
-scoreboard objectives add ija-a4-trigger trigger
 scoreboard objectives remove ija-a4-first-join-since-reload
 scoreboard objectives add ija-a4-first-join-since-reload dummy
 scoreboard objectives add ija-a4-left-game minecraft.custom:minecraft.leave_game
