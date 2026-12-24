@@ -604,7 +604,7 @@ public final class CinematicCameraController {
     ) {
 
         return Math.max(
-                level.getMinBuildHeight() + 1,
+                level.getMinY() + 1,
                 level.getHeight(
                         Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         x,
