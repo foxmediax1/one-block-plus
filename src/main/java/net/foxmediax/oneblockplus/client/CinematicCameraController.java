@@ -1,7 +1,10 @@
 package net.foxmediax.oneblockplus.client;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +16,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
+import net.foxmediax.oneblockplus.core.CinematicWorldBuildManager;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -20,8 +25,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 public final class CinematicCameraController {
 
@@ -34,6 +37,12 @@ public final class CinematicCameraController {
             new HashMap<>();
 
     private static volatile boolean active;
+
+    /*
+     * Подготовка мира может продолжаться несколько секунд.
+     * Пока она не закончена, повторно запускать F7 нельзя.
+     */
+    private static volatile boolean launchPending;
 
     private static volatile boolean restoreClientRequested;
 
@@ -117,7 +126,10 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запускает демонстрационную вступительную сцену F7.
+     * Запускает вступительную сцену через F7.
+     *
+     * Сначала подготавливается территория.
+     * Камера запускается только после завершения подготовки.
      */
     public static void playDemo(
             Minecraft client
@@ -126,7 +138,8 @@ public final class CinematicCameraController {
         if (client.player == null
                 || client.level == null
                 || client.gameMode == null
-                || isActive()) {
+                || isActive()
+                || launchPending) {
 
             return;
         }
@@ -152,6 +165,9 @@ public final class CinematicCameraController {
         GameType originalGameType =
                 client.gameMode.getPlayerMode();
 
+        /*
+         * Сохраняем настройки клиента.
+         */
         previousCameraType =
                 client.options.getCameraType();
 
@@ -166,17 +182,16 @@ public final class CinematicCameraController {
                 CameraType.FIRST_PERSON
         );
 
-        activePlayerId = playerId;
-
-        active = true;
+        launchPending = true;
 
         restoreClientRequested = false;
 
         cameraAnchorEntityId = -1;
 
+        activePlayerId = playerId;
+
         /*
          * Сохраняем исходную позицию игрока.
-         * В конце маршрута камера вернётся именно сюда.
          */
         Vec3 initialPosition =
                 player.getEyePosition();
@@ -203,22 +218,9 @@ public final class CinematicCameraController {
                 );
 
         /*
-         * Создаём маршрут относительно высоты поверхности
-         * в настоящем сгенерированном измерении.
+         * Вся дальнейшая подготовка выполняется
+         * в серверном потоке.
          */
-        List<Keyframe> path =
-                createGeneratedVillagePath(
-                        client,
-                        initialPosition,
-                        initialLookAt
-                );
-
-        clientKeyframes = List.copyOf(path);
-
-        clientStartTimeNanos = 0L;
-
-        clientRotationInitialized = false;
-
         server.execute(() -> {
 
             ServerPlayer serverPlayer =
@@ -228,141 +230,226 @@ public final class CinematicCameraController {
 
             if (serverPlayer == null) {
 
-                requestClientRestore();
+                cancelLaunch();
 
                 return;
             }
 
-            ServerLevel level =
-                    (ServerLevel) serverPlayer.level();
+            /*
+             * Не допускаем случайного построения
+             * катсценической деревни в основном OneBlock-мире.
+             */
+            if (!serverPlayer.level()
+                    .dimension()
+                    .equals(CinematicDimensionManager.DIMENSION_KEY)) {
 
-            Display.BlockDisplay cameraEntity =
-                    new Display.BlockDisplay(
-                            EntityType.BLOCK_DISPLAY,
-                            level
-                    );
-
-            CameraPose initialPose =
-                    toPose(path.get(0));
-
-            cameraEntity.setPos(
-                    initialPose.position()
-            );
-
-            cameraEntity.setYRot(
-                    initialPose.yaw()
-            );
-
-            cameraEntity.setXRot(
-                    initialPose.pitch()
-            );
-
-            cameraEntity.setNoGravity(true);
-
-            if (!level.addFreshEntity(cameraEntity)) {
-
-                OneBlockPlus.LOGGER.error(
-                        "Could not create cinematic camera entity."
+                serverPlayer.sendSystemMessage(
+                        Component.literal(
+                                "One Block+: сначала перейдите в cinematic_world через cinematic_world_preview."
+                        )
                 );
 
-                requestClientRestore();
+                cancelLaunch();
 
                 return;
             }
 
-            serverPlayer.setDeltaMovement(Vec3.ZERO);
+            /*
+             * Подготавливаем весь мир и деревню.
+             */
+            boolean accepted =
+                    CinematicWorldBuildManager.begin(
+                            serverPlayer,
+                            success -> {
 
-            serverPlayer.setGameMode(GameType.SPECTATOR);
+                                if (!success) {
 
-            serverPlayer.setCamera(cameraEntity);
+                                    cancelLaunch();
 
-            long sessionStartTimeNanos =
-                    System.nanoTime();
+                                    return;
+                                }
 
-            SERVER_SESSIONS.put(
-                    playerId,
-                    new CameraSession(
-                            cameraEntity,
-                            List.copyOf(path),
-                            sessionStartTimeNanos,
-                            originalGameType,
-                            serverPlayer.getEyeHeight()
-                    )
-            );
+                                startCameraSession(
+                                        server,
+                                        playerId,
+                                        originalGameType,
+                                        initialPosition,
+                                        initialLookAt
+                                );
+                            }
+                    );
 
-            clientStartTimeNanos =
-                    sessionStartTimeNanos;
+            if (!accepted) {
 
-            cameraAnchorEntityId =
-                    cameraEntity.getId();
+                serverPlayer.sendSystemMessage(
+                        Component.literal(
+                                "One Block+: подготовка катсцены уже выполняется."
+                        )
+                );
 
-            OneBlockPlus.LOGGER.info(
-                    "Spectator camera created for {}.",
-                    serverPlayer.getName().getString()
-            );
+                cancelLaunch();
+            }
         });
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic village camera demonstration requested."
+                "Cinematic world preparation requested by {}.",
+                player.getName().getString()
         );
     }
 
     /**
-     * Создаёт замедленный маршрут для стандартной деревни Minecraft.
-     *
-     * Высота каждой точки вычисляется по реальной поверхности мира.
+     * Создаёт камеру после подготовки мира.
      */
-    private static List<Keyframe> createGeneratedVillagePath(
-            Minecraft client,
+    private static void startCameraSession(
+            MinecraftServer server,
+            UUID playerId,
+            GameType originalGameType,
             Vec3 initialPosition,
             Vec3 initialLookAt
     ) {
 
-        int centerY =
-                getSurfaceY(
-                        client,
-                        -18,
-                        0
+        ServerPlayer serverPlayer =
+                server.getPlayerList().getPlayer(
+                        playerId
                 );
+
+        if (serverPlayer == null) {
+
+            cancelLaunch();
+
+            return;
+        }
+
+        ServerLevel level =
+                (ServerLevel) serverPlayer.level();
+
+        /*
+         * Маршрут рассчитывается по высоте уже загруженного мира.
+         */
+        List<Keyframe> path =
+                createGeneratedVillagePath(
+                        level,
+                        initialPosition,
+                        initialLookAt
+                );
+
+        clientKeyframes =
+                List.copyOf(path);
+
+        clientStartTimeNanos = 0L;
+
+        clientRotationInitialized = false;
+
+        Display.BlockDisplay cameraEntity =
+                new Display.BlockDisplay(
+                        EntityType.BLOCK_DISPLAY,
+                        level
+                );
+
+        CameraPose initialPose =
+                toPose(path.get(0));
+
+        cameraEntity.setPos(
+                initialPose.position()
+        );
+
+        cameraEntity.setYRot(
+                initialPose.yaw()
+        );
+
+        cameraEntity.setXRot(
+                initialPose.pitch()
+        );
+
+        cameraEntity.setNoGravity(true);
+
+        if (!level.addFreshEntity(cameraEntity)) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Could not create cinematic camera entity."
+            );
+
+            CinematicWorldBuildManager.finish(level);
+
+            cancelLaunch();
+
+            return;
+        }
+
+        serverPlayer.setDeltaMovement(Vec3.ZERO);
+
+        serverPlayer.setGameMode(GameType.SPECTATOR);
+
+        serverPlayer.setCamera(cameraEntity);
+
+        long sessionStartTimeNanos =
+                System.nanoTime();
+
+        SERVER_SESSIONS.put(
+                playerId,
+                new CameraSession(
+                        cameraEntity,
+                        List.copyOf(path),
+                        sessionStartTimeNanos,
+                        originalGameType,
+                        serverPlayer.getEyeHeight()
+                )
+        );
+
+        clientStartTimeNanos =
+                sessionStartTimeNanos;
+
+        cameraAnchorEntityId =
+                cameraEntity.getId();
+
+        /*
+         * Теперь начинается реальная временная шкала сцены.
+         * Построение блоков продолжится параллельно с камерой.
+         */
+        launchPending = false;
+
+        active = true;
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic camera started. World reconstruction is running."
+        );
+    }
+
+    /**
+     * Создаёт маршрут для настоящей деревни Minecraft.
+     *
+     * Все высоты рассчитываются по поверхности измерения.
+     */
+    private static List<Keyframe> createGeneratedVillagePath(
+            ServerLevel level,
+            Vec3 initialPosition,
+            Vec3 initialLookAt
+    ) {
 
         Vec3 villageCenter =
                 new Vec3(
                         -18.0D,
-                        centerY + 3.0D,
+                        getSurfaceY(level, -18, 0) + 2.0D,
                         0.0D
                 );
 
-        /*
-         * Высокий первоначальный обзор.
-         */
         Vec3 overviewPosition =
                 new Vec3(
                         -18.5D,
-                        getSurfaceY(
-                                client,
-                                -18,
-                                -58
-                        ) + 42.0D,
+                        getSurfaceY(level, -18, -58) + 42.0D,
                         -58.5D
                 );
 
-        /*
-         * Финальная панорама всей местности.
-         */
         Vec3 panoramicPosition =
                 new Vec3(
                         -18.0D,
-                        getSurfaceY(
-                                client,
-                                -18,
-                                -90
-                        ) + 58.0D,
+                        getSurfaceY(level, -18, -90) + 58.0D,
                         -90.0D
                 );
 
         return List.of(
 
-                // 1. Общий план деревни.
+                // 1. Высокий общий план.
                 new Keyframe(
                         overviewPosition,
                         villageCenter,
@@ -373,20 +460,12 @@ public final class CinematicCameraController {
                 new Keyframe(
                         new Vec3(
                                 -60.0D,
-                                getSurfaceY(
-                                        client,
-                                        -60,
-                                        -32
-                                ) + 18.0D,
+                                getSurfaceY(level, -60, -32) + 18.0D,
                                 -32.0D
                         ),
                         new Vec3(
                                 -39.0D,
-                                getSurfaceY(
-                                        client,
-                                        -39,
-                                        -7
-                                ) + 4.0D,
+                                getSurfaceY(level, -39, -7) + 4.0D,
                                 -7.0D
                         ),
                         180
@@ -396,64 +475,44 @@ public final class CinematicCameraController {
                 new Keyframe(
                         new Vec3(
                                 -28.0D,
-                                getSurfaceY(
-                                        client,
-                                        -28,
-                                        -20
-                                ) + 20.0D,
+                                getSurfaceY(level, -28, -20) + 20.0D,
                                 -20.0D
                         ),
                         villageCenter,
                         160
                 ),
 
-                // 4. Восточная часть деревни.
+                // 4. Восточная часть.
                 new Keyframe(
                         new Vec3(
                                 20.0D,
-                                getSurfaceY(
-                                        client,
-                                        20,
-                                        -32
-                                ) + 18.0D,
+                                getSurfaceY(level, 20, -32) + 18.0D,
                                 -32.0D
                         ),
                         new Vec3(
                                 0.0D,
-                                getSurfaceY(
-                                        client,
-                                        0,
-                                        -12
-                                ) + 4.0D,
+                                getSurfaceY(level, 0, -12) + 4.0D,
                                 -12.0D
                         ),
                         160
                 ),
 
-                // 5. Южная часть деревни.
+                // 5. Южная часть.
                 new Keyframe(
                         new Vec3(
                                 -3.0D,
-                                getSurfaceY(
-                                        client,
-                                        -3,
-                                        40
-                                ) + 18.0D,
+                                getSurfaceY(level, -3, 40) + 18.0D,
                                 40.0D
                         ),
                         new Vec3(
                                 -3.0D,
-                                getSurfaceY(
-                                        client,
-                                        -3,
-                                        22
-                                ) + 4.0D,
+                                getSurfaceY(level, -3, 22) + 4.0D,
                                 22.0D
                         ),
                         160
                 ),
 
-                // 6. Переход к общей панораме.
+                // 6. Переход к панораме.
                 new Keyframe(
                         panoramicPosition,
                         villageCenter,
@@ -467,8 +526,7 @@ public final class CinematicCameraController {
                         1
                 ),
 
-                // 8. Удержание панорамы во время затемнения
-                // и начала катастрофы.
+                // 8. Удержание панорамы.
                 new Keyframe(
                         panoramicPosition,
                         villageCenter,
@@ -479,20 +537,12 @@ public final class CinematicCameraController {
                 new Keyframe(
                         new Vec3(
                                 -45.0D,
-                                getSurfaceY(
-                                        client,
-                                        -45,
-                                        -20
-                                ) + 16.0D,
+                                getSurfaceY(level, -45, -20) + 16.0D,
                                 -28.0D
                         ),
                         new Vec3(
                                 -39.0D,
-                                getSurfaceY(
-                                        client,
-                                        -39,
-                                        -7
-                                ) + 3.0D,
+                                getSurfaceY(level, -39, -7) + 3.0D,
                                 -7.0D
                         ),
                         100
@@ -502,49 +552,33 @@ public final class CinematicCameraController {
                 new Keyframe(
                         new Vec3(
                                 -25.0D,
-                                getSurfaceY(
-                                        client,
-                                        -25,
-                                        -30
-                                ) + 16.0D,
+                                getSurfaceY(level, -25, -30) + 16.0D,
                                 -28.0D
                         ),
                         new Vec3(
                                 -23.0D,
-                                getSurfaceY(
-                                        client,
-                                        -23,
-                                        -18
-                                ) + 3.0D,
+                                getSurfaceY(level, -23, -18) + 3.0D,
                                 -18.0D
                         ),
                         90
                 ),
 
-                // 11. Центральная часть деревни.
+                // 11. Центральная часть.
                 new Keyframe(
                         new Vec3(
                                 -13.0D,
-                                getSurfaceY(
-                                        client,
-                                        -13,
-                                        15
-                                ) + 16.0D,
+                                getSurfaceY(level, -13, 15) + 16.0D,
                                 16.0D
                         ),
                         new Vec3(
                                 -16.0D,
-                                getSurfaceY(
-                                        client,
-                                        -16,
-                                        3
-                                ) + 3.0D,
+                                getSurfaceY(level, -16, 3) + 3.0D,
                                 3.0D
                         ),
                         90
                 ),
 
-                // 12. Финальная панорама разрушенной деревни.
+                // 12. Финальная панорама.
                 new Keyframe(
                         panoramicPosition,
                         villageCenter,
@@ -561,18 +595,21 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Получает высоту поверхности в заданных координатах.
+     * Получает высоту поверхности.
      */
     private static int getSurfaceY(
-            Minecraft client,
+            ServerLevel level,
             int x,
             int z
     ) {
 
-        return client.level.getHeight(
-                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                x,
-                z
+        return Math.max(
+                level.getMinBuildHeight() + 1,
+                level.getHeight(
+                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        x,
+                        z
+                )
         );
     }
 
@@ -606,6 +643,10 @@ public final class CinematicCameraController {
                     session.cameraEntity();
 
             if (player == null) {
+
+                CinematicWorldBuildManager.finish(
+                        (ServerLevel) camera.level()
+                );
 
                 removeCameraEntity(camera);
 
@@ -696,6 +737,8 @@ public final class CinematicCameraController {
             restoreClientOptions(client);
 
             restoreClientRequested = false;
+
+            launchPending = false;
 
             active = false;
 
@@ -805,7 +848,7 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Завершает сессию камеры и возвращает управление игроку.
+     * Завершает сессию камеры.
      */
     private static void finishSession(
             ServerPlayer player,
@@ -861,6 +904,13 @@ public final class CinematicCameraController {
 
         removeCameraEntity(camera);
 
+        /*
+         * После окончания сцены освобождаем территорию.
+         */
+        CinematicWorldBuildManager.finish(
+                (ServerLevel) camera.level()
+        );
+
         requestClientRestore();
 
         OneBlockPlus.LOGGER.info(
@@ -869,9 +919,6 @@ public final class CinematicCameraController {
         );
     }
 
-    /**
-     * Удаляет серверную сущность камеры.
-     */
     private static void removeCameraEntity(
             Display.BlockDisplay camera
     ) {
@@ -885,8 +932,17 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запрашивает восстановление клиентской камеры.
+     * Отменяет запуск и восстанавливает клиентские настройки.
      */
+    private static void cancelLaunch() {
+
+        launchPending = false;
+
+        cameraAnchorEntityId = -1;
+
+        restoreClientRequested = true;
+    }
+
     private static void requestClientRestore() {
 
         cameraAnchorEntityId = -1;
@@ -894,9 +950,6 @@ public final class CinematicCameraController {
         restoreClientRequested = true;
     }
 
-    /**
-     * Восстанавливает пользовательские настройки камеры.
-     */
     private static void restoreClientOptions(
             Minecraft client
     ) {
@@ -920,9 +973,6 @@ public final class CinematicCameraController {
         }
     }
 
-    /**
-     * Сбрасывает состояние клиентской интерполяции.
-     */
     private static void resetClientInterpolation() {
 
         clientKeyframes = List.of();
