@@ -114,10 +114,7 @@ public final class NarratorDialogueRenderer {
         }
 
         /*
-         * Панель теперь подстраивается под содержимое.
-         *
-         * Короткие реплики получают компактную панель.
-         * Длинные реплики постепенно увеличивают её ширину.
+         * Панель подстраивается под содержимое.
          */
         int minimumWidth =
                 Math.min(
@@ -285,12 +282,16 @@ public final class NarratorDialogueRenderer {
 
         /*
          * ЗАГОЛОВОК.
+         *
+         * Исправлено вертикальное положение:
+         * раньше было top + 8.
+         * Теперь top + 12 — текст выровнен с ромбом.
          */
         graphics.text(
                 client.font,
                 "РАССКАЗЧИК",
                 left + 34,
-                top + 8,
+                top + 12,
                 withAlpha(
                         0xE8C77E,
                         alpha
