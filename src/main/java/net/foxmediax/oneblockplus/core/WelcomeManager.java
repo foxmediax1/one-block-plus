@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -363,6 +362,56 @@ public final class WelcomeManager {
             return;
         }
 
+        /*
+         * Последний шаг запускает вступительную кат-сцену.
+         *
+         * Прогресс 10/10 пока не сохраняется окончательно.
+         * Если запуск сцены не удастся, игрок сможет повторить
+         * последний шаг без потери предыдущего прогресса.
+         */
+        if (requestedStep == MAX_STEP) {
+
+            boolean started =
+                    CinematicDimensionManager.beginWelcomeIntro(
+                            player
+                    );
+
+            if (!started) {
+
+                ServerPlayNetworking.send(
+                        player,
+                        new WelcomeScreenPayload(
+                                currentStep,
+                                getSelectedLanguage(level)
+                        )
+                );
+
+                return;
+            }
+
+            /*
+             * Клиент показывает состояние завершения
+             * и закрывает приветственное окно.
+             */
+            ServerPlayNetworking.send(
+                    player,
+                    new WelcomeScreenPayload(
+                            MAX_STEP,
+                            getSelectedLanguage(level)
+                    )
+            );
+
+            OneBlockPlus.LOGGER.info(
+                    "Welcome screen reached final step. Cinematic intro requested for {}.",
+                    player.getName().getString()
+            );
+
+            return;
+        }
+
+        /*
+         * Обычные шаги 1–9 сохраняются сразу.
+         */
         ScoreAccess score =
                 scoreboard.getOrCreatePlayerScore(
                         player,
@@ -371,45 +420,99 @@ public final class WelcomeManager {
 
         score.set(requestedStep);
 
-        /*
-         * Последнее нажатие завершает приветствие.
-         */
-        if (requestedStep == MAX_STEP) {
-
-            /*
-             * Удаляем маркер.
-             * После этого приветствие больше не откроется
-             * ни при повторном входе, ни после перезапуска игры.
-             */
-            markWelcomeCompleted(level);
-
-            player.setGameMode(GameType.SURVIVAL);
-
-            player.teleportTo(
-                    level,
-                    SPAWN_X,
-                    SPAWN_Y,
-                    SPAWN_Z,
-                    Set.of(),
-                    SPAWN_YAW,
-                    SPAWN_PITCH,
-                    true
-            );
-
-            player.setDeltaMovement(Vec3.ZERO);
-
-            OneBlockPlus.LOGGER.info(
-                    "Player {} completed the welcome screen.",
-                    player.getName().getString()
-            );
-        }
-
         ServerPlayNetworking.send(
                 player,
                 new WelcomeScreenPayload(
                         requestedStep,
                         getSelectedLanguage(level)
                 )
+        );
+    }
+
+    /**
+     * Окончательно завершает приветствие после успешной кат-сцены.
+     */
+    public static void completeAfterCinematic(
+            ServerPlayer player
+    ) {
+
+        ServerLevel level = player.level();
+
+        Scoreboard scoreboard =
+                level.getScoreboard();
+
+        Objective objective =
+                scoreboard.getObjective(WELCOME_OBJECTIVE);
+
+        if (objective != null) {
+
+            scoreboard.getOrCreatePlayerScore(
+                    player,
+                    objective
+            ).set(MAX_STEP);
+
+        } else {
+
+            logMissingObjective();
+        }
+
+        /*
+         * Только после успешного вступления отключаем
+         * повторный показ приветственного окна.
+         */
+        markWelcomeCompleted(level);
+
+        player.setGameMode(
+                GameType.SURVIVAL
+        );
+
+        player.setDeltaMovement(Vec3.ZERO);
+
+        OneBlockPlus.LOGGER.info(
+                "Player {} completed the welcome screen and cinematic intro.",
+                player.getName().getString()
+        );
+    }
+
+    /**
+     * Возвращает приветственное окно, если кат-сцена не запустилась.
+     *
+     * Прогресс остаётся на последнем успешно сохранённом шаге.
+     */
+    public static void resumeAfterCinematicFailure(
+            ServerPlayer player
+    ) {
+
+        ServerLevel level =
+                player.level();
+
+        player.setGameMode(
+                GameType.SPECTATOR
+        );
+
+        int progress = getProgress(
+                level.getScoreboard(),
+                player
+        );
+
+        if (!ServerPlayNetworking.canSend(
+                player,
+                WelcomeScreenPayload.TYPE
+        )) {
+            return;
+        }
+
+        ServerPlayNetworking.send(
+                player,
+                new WelcomeScreenPayload(
+                        progress,
+                        getSelectedLanguage(level)
+                )
+        );
+
+        OneBlockPlus.LOGGER.warn(
+                "Cinematic intro failed. Welcome screen restored for {}.",
+                player.getName().getString()
         );
     }
 
