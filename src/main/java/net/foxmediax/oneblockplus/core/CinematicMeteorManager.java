@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.particles.ColorParticleOption;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -665,7 +666,10 @@ public final class CinematicMeteorManager {
          * Начальная вспышка.
          */
         level.sendParticles(
-                ParticleTypes.FLASH,
+                ColorParticleOption.create(
+                        ParticleTypes.FLASH,
+                        0xFFFFAA
+                ),
                 flight.start.x,
                 flight.start.y,
                 flight.start.z,
@@ -884,7 +888,10 @@ public final class CinematicMeteorManager {
         if (age % 7 == 0) {
 
             level.sendParticles(
-                    ParticleTypes.FLASH,
+                    ColorParticleOption.create(
+                            ParticleTypes.FLASH,
+                            0xFFFFAA
+                    ),
                     current.x,
                     current.y,
                     current.z,
@@ -953,7 +960,10 @@ public final class CinematicMeteorManager {
         );
 
         level.sendParticles(
-                ParticleTypes.FLASH,
+                ColorParticleOption.create(
+                        ParticleTypes.FLASH,
+                        0xFFFFAA
+                ),
                 position.x,
                 position.y,
                 position.z,
