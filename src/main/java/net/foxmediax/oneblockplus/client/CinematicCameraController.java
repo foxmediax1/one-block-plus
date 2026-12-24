@@ -126,7 +126,8 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Запускает вступительную сцену через F7.
+     * Запускает вступительную сцену через F7
+     * или автоматически после приветственного окна.
      *
      * Сначала подготавливается территория.
      * Камера запускается только после завершения подготовки.
@@ -230,6 +231,10 @@ public final class CinematicCameraController {
 
             if (serverPlayer == null) {
 
+                CinematicDimensionManager.forgetWelcomeIntro(
+                        playerId
+                );
+
                 cancelLaunch();
 
                 return;
@@ -249,6 +254,16 @@ public final class CinematicCameraController {
                         )
                 );
 
+                /*
+                 * Для автоматического запуска при ошибке
+                 * возвращаем игрока к приветственному окну.
+                 *
+                 * При обычном F7-вызове метод ничего не меняет.
+                 */
+                CinematicDimensionManager.abortWelcomeIntro(
+                        serverPlayer
+                );
+
                 cancelLaunch();
 
                 return;
@@ -263,6 +278,23 @@ public final class CinematicCameraController {
                             success -> {
 
                                 if (!success) {
+
+                                    ServerPlayer failedPlayer =
+                                            server.getPlayerList()
+                                                    .getPlayer(playerId);
+
+                                    if (failedPlayer != null) {
+
+                                        CinematicDimensionManager.abortWelcomeIntro(
+                                                failedPlayer
+                                        );
+
+                                    } else {
+
+                                        CinematicDimensionManager.forgetWelcomeIntro(
+                                                playerId
+                                        );
+                                    }
 
                                     cancelLaunch();
 
@@ -285,6 +317,10 @@ public final class CinematicCameraController {
                         Component.literal(
                                 "One Block+: подготовка катсцены уже выполняется."
                         )
+                );
+
+                CinematicDimensionManager.abortWelcomeIntro(
+                        serverPlayer
                 );
 
                 cancelLaunch();
@@ -314,6 +350,10 @@ public final class CinematicCameraController {
                 );
 
         if (serverPlayer == null) {
+
+            CinematicDimensionManager.forgetWelcomeIntro(
+                    playerId
+            );
 
             cancelLaunch();
 
@@ -370,6 +410,10 @@ public final class CinematicCameraController {
             );
 
             CinematicWorldBuildManager.finish(level);
+
+            CinematicDimensionManager.abortWelcomeIntro(
+                    serverPlayer
+            );
 
             cancelLaunch();
 
@@ -650,6 +694,10 @@ public final class CinematicCameraController {
 
                 removeCameraEntity(camera);
 
+                CinematicDimensionManager.forgetWelcomeIntro(
+                        playerId
+                );
+
                 iterator.remove();
 
                 requestClientRestore();
@@ -905,10 +953,20 @@ public final class CinematicCameraController {
         removeCameraEntity(camera);
 
         /*
-         * После окончания сцены освобождаем территорию.
+         * После окончания движения камеры освобождаем территорию.
          */
         CinematicWorldBuildManager.finish(
                 (ServerLevel) camera.level()
+        );
+
+        /*
+         * Если сцена была запущена из приветственного окна,
+         * возвращаем игрока в основной мир.
+         *
+         * При обычном запуске через F7 этот метод ничего не меняет.
+         */
+        CinematicDimensionManager.finishWelcomeIntro(
+                player
         );
 
         requestClientRestore();
