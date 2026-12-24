@@ -770,7 +770,7 @@ public final class CinematicEndermanRampageManager {
                         position,
                         "minecraft:block.wood.break",
                         1.0F,
-                        0.75F + (level.random.nextFloat() * 0.35F)
+                        0.75F + (actor.entity.getRandom().nextFloat() * 0.35F)
                 );
             }
 
