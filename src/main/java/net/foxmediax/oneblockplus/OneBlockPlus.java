@@ -28,6 +28,8 @@ import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldBuildManager;
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
+import net.foxmediax.oneblockplus.particle.OneBlockParticles;
+import net.foxmediax.oneblockplus.particle.OneBlockParticleTestManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +43,9 @@ public class OneBlockPlus implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+
+		OneBlockParticles.register();
+		OneBlockParticleTestManager.register();
 
 		OneBlockTickManager.registerHandler(
 				new InfiniteBlockManager()
