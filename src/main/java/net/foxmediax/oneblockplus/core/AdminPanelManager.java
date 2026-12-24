@@ -690,7 +690,7 @@ public final class AdminPanelManager {
 
         int mode = MODE_UNAVAILABLE;
 
-        boolean blockCounterVisible = true;
+        boolean blockCounterVisible = false;
         boolean commandFeedbackEnabled = true;
 
         if (oneBlockWorld) {
