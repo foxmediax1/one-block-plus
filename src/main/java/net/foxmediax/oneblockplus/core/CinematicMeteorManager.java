@@ -3,6 +3,8 @@ package net.foxmediax.oneblockplus.core;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -13,9 +15,7 @@ import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.core.particles.ColorParticleOption;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -32,99 +32,83 @@ public final class CinematicMeteorManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    /*
-     * Радиус поиска домов вокруг центра деревни.
-     */
     private static final int TARGET_SEARCH_RADIUS = 64;
-
-    /*
-     * Размер ячейки, в которой группируются деревянные блоки.
-     */
     private static final int TARGET_BUCKET_SIZE = 12;
-
-    /*
-     * Минимальное количество найденных образцов досок
-     * для признания ячейки частью здания.
-     */
     private static final int MIN_BUCKET_PLANKS = 4;
 
-    /*
-     * Минимальное расстояние между целями,
-     * чтобы метеориты не били в одну крышу.
-     */
     private static final double MIN_TARGET_DISTANCE = 15.0D;
 
-    /*
-     * Ограничиваем поиск тремя реальными домами.
-     */
     private static final int MAX_METEORS = 3;
 
     /*
-     * Продолжительность одного полёта.
+     * Все метеориты теперь некоторое время видны одновременно.
      */
-    private static final int FLIGHT_TICKS = 62;
+    private static final int FLIGHT_TICKS = 58;
 
-    /*
-     * Интервалы между запусками.
-     */
     private static final int[] LAUNCH_DELAYS = {
             0,
-            42,
-            84
+            10,
+            20
     };
 
-    /*
-     * Направления подлёта для каждого метеорита.
-     */
     private static final double[][] APPROACH_OFFSETS = {
             {-34.0D, -26.0D},
             {32.0D, -30.0D},
             {-24.0D, 34.0D}
     };
 
-    /*
-     * Высота начала полёта над целью.
-     */
     private static final double START_HEIGHT = 42.0D;
 
-    /*
-     * Сила взрыва.
-     */
     private static final float EXPLOSION_POWER = 4.5F;
 
     /*
-     * Количество точек огненного следа.
+     * FallingBlockEntity использует затухание скорости
+     * при движении в воздухе.
      */
-    private static final int TRAIL_SAMPLES = 6;
+    private static final double AIR_DRAG = 0.98D;
 
-    private static final double TRAIL_SPACING = 1.15D;
-
-    private static final Map<ResourceKey<Level>, MeteorSession> SESSIONS =
-            new HashMap<>();
-
+    /*
+     * Только три блока в ядре вместо пяти.
+     */
     private static final List<PieceSpec> METEOR_PIECES =
             List.of(
                     new PieceSpec(
                             Blocks.MAGMA_BLOCK.defaultBlockState(),
-                            0.0D, 0.0D, 0.0D
+                            0.0D,
+                            0.0D,
+                            0.0D
                     ),
                     new PieceSpec(
                             Blocks.BLACKSTONE.defaultBlockState(),
-                            0.8D, 0.0D, 0.2D
+                            0.65D,
+                            -0.15D,
+                            0.25D
                     ),
                     new PieceSpec(
                             Blocks.NETHERRACK.defaultBlockState(),
-                            -0.7D, 0.2D, 0.0D
-                    ),
-                    new PieceSpec(
-                            Blocks.BASALT.defaultBlockState(),
-                            0.0D, -0.5D, 0.8D
-                    ),
-                    new PieceSpec(
-                            Blocks.MAGMA_BLOCK.defaultBlockState(),
-                            0.0D, 0.7D, -0.7D
+                            -0.65D,
+                            0.15D,
+                            -0.25D
                     )
             );
+
+    /*
+     * След из нескольких последовательных участков,
+     * а не десятков частиц в каждой точке.
+     */
+    private static final int TRAIL_SAMPLES = 3;
+
+    private static final double TRAIL_SPACING = 1.6D;
+
+    private static final Map<ResourceKey<Level>, MeteorSession> SESSIONS =
+            new HashMap<>();
+
+    /*
+     * Сохраняем найденные здания после окончания дождя.
+     * Менеджер эндерменов использует те же самые цели.
+     */
+    private static final Map<ResourceKey<Level>, List<Vec3>> LAST_TARGETS =
+            new HashMap<>();
 
     private static boolean registered;
 
@@ -146,10 +130,7 @@ public final class CinematicMeteorManager {
     }
 
     private record MeteorPiece(
-            FallingBlockEntity entity,
-            double offsetX,
-            double offsetY,
-            double offsetZ
+            FallingBlockEntity entity
     ) {
     }
 
@@ -265,9 +246,6 @@ public final class CinematicMeteorManager {
         }
     }
 
-    /**
-     * Регистрирует серверный обработчик полётов.
-     */
     public static void register() {
 
         if (registered) {
@@ -286,9 +264,20 @@ public final class CinematicMeteorManager {
     }
 
     /**
+     * Возвращает последние найденные позиции зданий.
+     */
+    public static List<Vec3> getLastTargets(
+            ServerLevel level
+    ) {
+
+        return LAST_TARGETS.getOrDefault(
+                level.dimension(),
+                List.of()
+        );
+    }
+
+    /**
      * Запускает метеоритный дождь.
-     *
-     * Вызывать только в серверном потоке.
      */
     public static void start(
             ServerLevel level
@@ -300,16 +289,12 @@ public final class CinematicMeteorManager {
         if (SESSIONS.containsKey(dimension)) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Meteor shower is already active in {}.",
-                    dimension.identifier()
+                    "Meteor shower is already active."
             );
 
             return;
         }
 
-        /*
-         * Находим настоящие деревянные постройки.
-         */
         List<MeteorTarget> targets =
                 findVillageTargets(level);
 
@@ -322,19 +307,29 @@ public final class CinematicMeteorManager {
             return;
         }
 
+        List<MeteorTarget> selectedTargets =
+                targets.subList(
+                        0,
+                        Math.min(
+                                MAX_METEORS,
+                                targets.size()
+                        )
+                );
+
+        LAST_TARGETS.put(
+                dimension,
+                selectedTargets.stream()
+                        .map(MeteorTarget::position)
+                        .toList()
+        );
+
         List<MeteorFlight> flights =
                 new ArrayList<>();
 
-        int meteorCount =
-                Math.min(
-                        MAX_METEORS,
-                        targets.size()
-                );
-
-        for (int i = 0; i < meteorCount; i++) {
+        for (int i = 0; i < selectedTargets.size(); i++) {
 
             MeteorTarget target =
-                    targets.get(i);
+                    selectedTargets.get(i);
 
             double[] offset =
                     APPROACH_OFFSETS[i];
@@ -356,34 +351,29 @@ public final class CinematicMeteorManager {
             );
 
             OneBlockPlus.LOGGER.info(
-                    "Meteor target {}: position={}, plank samples={}.",
+                    "Meteor {} target: {}, plank samples: {}.",
                     i + 1,
                     target.position(),
                     target.plankSamples()
             );
         }
 
-        MeteorSession session =
+        SESSIONS.put(
+                dimension,
                 new MeteorSession(
                         level,
                         flights
-                );
-
-        SESSIONS.put(
-                dimension,
-                session
+                )
         );
 
         OneBlockPlus.LOGGER.info(
-                "Meteor shower started. Active meteors: {}.",
+                "Meteor shower started. Concurrent meteors: {}.",
                 flights.size()
         );
     }
 
     /**
-     * Находит реальные деревянные здания в пределах деревни.
-     *
-     * Используется группировка досок по пространственным ячейкам.
+     * Поиск настоящих деревянных зданий.
      */
     private static List<MeteorTarget> findVillageTargets(
             ServerLevel level
@@ -404,19 +394,13 @@ public final class CinematicMeteorManager {
         int maxZ =
                 CENTER_Z + TARGET_SEARCH_RADIUS;
 
-        /*
-         * Проверяем каждый столбец территории.
-         *
-         * Высота ограничивается верхней поверхностью,
-         * а глубина позволяет найти стены и крыши домов.
-         */
         for (int x = minX; x <= maxX; x++) {
 
             for (int z = minZ; z <= maxZ; z++) {
 
                 int topY =
                         level.getHeight(
-                                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                                 x,
                                 z
                         );
@@ -430,11 +414,7 @@ public final class CinematicMeteorManager {
                 for (int y = fromY; y <= topY; y++) {
 
                     BlockPos position =
-                            new BlockPos(
-                                    x,
-                                    y,
-                                    z
-                            );
+                            new BlockPos(x, y, z);
 
                     if (!level.getBlockState(position)
                             .is(BlockTags.PLANKS)) {
@@ -458,25 +438,15 @@ public final class CinematicMeteorManager {
                             (((long) bucketX) << 32)
                                     ^ (bucketZ & 0xffffffffL);
 
-                    TargetAccumulator bucket =
-                            buckets.computeIfAbsent(
+                    buckets.computeIfAbsent(
                                     key,
                                     ignored -> new TargetAccumulator()
-                            );
-
-                    bucket.add(
-                            x,
-                            y,
-                            z
-                    );
+                            )
+                            .add(x, y, z);
                 }
             }
         }
 
-        /*
-         * Оставляем только ячейки, в которых
-         * обнаружено достаточное количество досок.
-         */
         List<MeteorTarget> candidates =
                 new ArrayList<>();
 
@@ -497,9 +467,6 @@ public final class CinematicMeteorManager {
                 ).reversed()
         );
 
-        /*
-         * Выбираем несколько отдельных домов.
-         */
         List<MeteorTarget> selected =
                 new ArrayList<>();
 
@@ -537,7 +504,10 @@ public final class CinematicMeteorManager {
     }
 
     /**
-     * Обновляет все активные метеориты.
+     * Основной цикл движения.
+     *
+     * Перемещение теперь выполняет физика сущности.
+     * Java не вызывает setPos() каждый тик.
      */
     private static void tick(
             MinecraftServer server
@@ -559,10 +529,6 @@ public final class CinematicMeteorManager {
                     continue;
                 }
 
-                /*
-                 * Пока не наступило время запуска,
-                 * метеорит остаётся за пределами кадра.
-                 */
                 if (!flight.launched) {
 
                     if (session.elapsedTicks < flight.launchDelay) {
@@ -573,6 +539,8 @@ public final class CinematicMeteorManager {
                             session,
                             flight
                     );
+
+                    continue;
                 }
 
                 updateFlight(
@@ -593,7 +561,7 @@ public final class CinematicMeteorManager {
     }
 
     /**
-     * Создаёт видимое ядро метеорита.
+     * Создаёт компактное ядро метеорита и задаёт ему скорость.
      */
     private static void launchMeteor(
             MeteorSession session,
@@ -607,27 +575,27 @@ public final class CinematicMeteorManager {
 
         for (PieceSpec spec : METEOR_PIECES) {
 
-            double x =
-                    flight.start.x + spec.offsetX();
+            Vec3 pieceStart =
+                    flight.start.add(
+                            spec.offsetX(),
+                            spec.offsetY(),
+                            spec.offsetZ()
+                    );
 
-            double y =
-                    flight.start.y + spec.offsetY();
-
-            double z =
-                    flight.start.z + spec.offsetZ();
+            Vec3 pieceEnd =
+                    flight.target.position().add(
+                            spec.offsetX(),
+                            spec.offsetY(),
+                            spec.offsetZ()
+                    );
 
             BlockPos spawnPosition =
                     new BlockPos(
-                            (int) Math.floor(x),
-                            (int) Math.floor(y),
-                            (int) Math.floor(z)
+                            (int) Math.floor(pieceStart.x),
+                            (int) Math.floor(pieceStart.y),
+                            (int) Math.floor(pieceStart.z)
                     );
 
-            /*
-             * Создаём настоящую визуальную сущность
-             * падающего блока, но отключаем гравитацию
-             * и управляем её положением самостоятельно.
-             */
             FallingBlockEntity entity =
                     FallingBlockEntity.fall(
                             level,
@@ -635,44 +603,47 @@ public final class CinematicMeteorManager {
                             spec.state()
                     );
 
+            entity.setPos(
+                    pieceStart.x,
+                    pieceStart.y,
+                    pieceStart.z
+            );
+
             entity.setNoGravity(true);
+
+            /*
+             * Метеорит не должен задевать деревья и крыши
+             * до своей конечной точки.
+             */
+            entity.noPhysics = true;
 
             entity.disableDrop();
 
-            entity.setDeltaMovement(
-                    Vec3.ZERO
-            );
+            entity.setRequiresPrecisePosition(true);
 
-            entity.setPos(
-                    x,
-                    y,
-                    z
+            entity.setDeltaMovement(
+                    calculateInitialVelocity(
+                            pieceStart,
+                            pieceEnd,
+                            flight.duration
+                    )
             );
 
             if (!entity.isRemoved()) {
 
                 flight.pieces.add(
-                        new MeteorPiece(
-                                entity,
-                                spec.offsetX(),
-                                spec.offsetY(),
-                                spec.offsetZ()
-                        )
+                        new MeteorPiece(entity)
                 );
             }
         }
 
-        /*
-         * Начальная вспышка.
-         */
-        level.sendParticles(
+        sendVisibleParticles(
+                level,
                 ColorParticleOption.create(
                         ParticleTypes.FLASH,
                         0xFFFFAA
                 ),
-                flight.start.x,
-                flight.start.y,
-                flight.start.z,
+                flight.start,
                 1,
                 0.0D,
                 0.0D,
@@ -680,15 +651,25 @@ public final class CinematicMeteorManager {
                 0.0D
         );
 
-        level.sendParticles(
+        sendVisibleParticles(
+                level,
                 ParticleTypes.LAVA,
-                flight.start.x,
-                flight.start.y,
-                flight.start.z,
+                flight.start,
+                8,
+                0.55D,
+                0.55D,
+                0.55D,
+                0.08D
+        );
+
+        sendVisibleParticles(
+                level,
+                ParticleTypes.FLAME,
+                flight.start,
                 12,
-                0.7D,
-                0.7D,
-                0.7D,
+                0.6D,
+                0.6D,
+                0.6D,
                 0.08D
         );
 
@@ -702,20 +683,36 @@ public final class CinematicMeteorManager {
     }
 
     /**
-     * Двигает метеорит по плавной траектории
-     * и непрерывно создаёт огненный след.
+     * Рассчитывает начальную скорость с учётом воздушного сопротивления.
+     */
+    private static Vec3 calculateInitialVelocity(
+            Vec3 start,
+            Vec3 end,
+            int duration
+    ) {
+
+        double dragFactor =
+                (1.0D - Math.pow(AIR_DRAG, duration))
+                        / (1.0D - AIR_DRAG);
+
+        Vec3 displacement =
+                end.subtract(start);
+
+        return displacement.scale(
+                1.0D / dragFactor
+        );
+    }
+
+    /**
+     * Читает фактическое положение летящего ядра,
+     * создаёт след и проверяет момент столкновения.
      */
     private static void updateFlight(
             ServerLevel level,
             MeteorFlight flight
     ) {
 
-        flight.age++;
-
-        double progress =
-                flight.age / (double) flight.duration;
-
-        if (progress >= 1.0D) {
+        if (flight.pieces.isEmpty()) {
 
             impact(
                     level,
@@ -727,61 +724,26 @@ public final class CinematicMeteorManager {
             return;
         }
 
-        /*
-         * Плавная траектория:
-         * метеорит идёт по диагонали вниз,
-         * сохраняя небольшую дугу.
-         */
-        double arc =
-                Math.sin(
-                        progress * Math.PI
-                ) * 2.5D;
+        FallingBlockEntity core =
+                flight.pieces.getFirst().entity();
 
-        Vec3 currentPosition =
-                new Vec3(
-                        lerp(
-                                flight.start.x,
-                                flight.target.position().x,
-                                progress
-                        ),
-                        lerp(
-                                flight.start.y,
-                                flight.target.position().y,
-                                progress
-                        ) + arc,
-                        lerp(
-                                flight.start.z,
-                                flight.target.position().z,
-                                progress
-                        )
-                );
+        if (core.isRemoved()) {
 
-        /*
-         * Перемещаем все блоки ядра вместе.
-         */
-        for (MeteorPiece piece : flight.pieces) {
-
-            FallingBlockEntity entity =
-                    piece.entity();
-
-            if (entity.isRemoved()) {
-                continue;
-            }
-
-            entity.setPos(
-                    currentPosition.x + piece.offsetX(),
-                    currentPosition.y + piece.offsetY(),
-                    currentPosition.z + piece.offsetZ()
+            impact(
+                    level,
+                    flight
             );
 
-            entity.setDeltaMovement(
-                    Vec3.ZERO
-            );
+            flight.completed = true;
+
+            return;
         }
 
-        /*
-         * Оставляем длинный след за текущей позицией.
-         */
+        flight.age++;
+
+        Vec3 currentPosition =
+                core.position();
+
         emitFireTrail(
                 level,
                 currentPosition,
@@ -791,10 +753,23 @@ public final class CinematicMeteorManager {
 
         flight.previousPosition =
                 currentPosition;
+
+        if (flight.age >= flight.duration) {
+
+            impact(
+                    level,
+                    flight
+            );
+
+            flight.completed = true;
+        }
     }
 
     /**
-     * Создаёт многослойный огненный след.
+     * Создаёт длинный видимый огненно-дымный след.
+     *
+     * Частицы принудительно отправляются игроку,
+     * даже если он далеко от траектории.
      */
     private static void emitFireTrail(
             ServerLevel level,
@@ -819,11 +794,6 @@ public final class CinematicMeteorManager {
             direction = direction.normalize();
         }
 
-        /*
-         * Несколько пространственных точек позади ядра.
-         * Благодаря этому след выглядит длинной полосой,
-         * а не одной вспышкой.
-         */
         for (int i = 0; i < TRAIL_SAMPLES; i++) {
 
             Vec3 trailPosition =
@@ -833,68 +803,63 @@ public final class CinematicMeteorManager {
                             )
                     );
 
-            /*
-             * Яркое пламя.
-             */
-            level.sendParticles(
+            sendVisibleParticles(
+                    level,
                     ParticleTypes.FLAME,
-                    trailPosition.x,
-                    trailPosition.y,
-                    trailPosition.z,
+                    trailPosition,
+                    3,
+                    0.12D,
+                    0.12D,
+                    0.12D,
+                    0.025D
+            );
+
+            if (i != 1) {
+                continue;
+            }
+
+            sendVisibleParticles(
+                    level,
+                    ParticleTypes.LARGE_SMOKE,
+                    trailPosition,
                     2,
                     0.16D,
                     0.16D,
                     0.16D,
-                    0.025D
+                    0.015D
             );
-
-            /*
-             * Тёмный дым.
-             */
-            level.sendParticles(
-                    ParticleTypes.LARGE_SMOKE,
-                    trailPosition.x,
-                    trailPosition.y,
-                    trailPosition.z,
-                    1,
-                    0.12D,
-                    0.12D,
-                    0.12D,
-                    0.012D
-            );
-
-            /*
-             * Раскалённые капли.
-             */
-            if (age % 3 == 0 && i < 3) {
-
-                level.sendParticles(
-                        ParticleTypes.LAVA,
-                        trailPosition.x,
-                        trailPosition.y,
-                        trailPosition.z,
-                        1,
-                        0.18D,
-                        0.18D,
-                        0.18D,
-                        0.02D
-                );
-            }
         }
 
         /*
-         * Периодические световые вспышки в ядре.
+         * Лавовые капли создаются реже,
+         * чтобы не перегружать сервер и клиента.
          */
-        if (age % 7 == 0) {
+        if (age % 5 == 0) {
 
-            level.sendParticles(
+            sendVisibleParticles(
+                    level,
+                    ParticleTypes.LAVA,
+                    current,
+                    2,
+                    0.14D,
+                    0.14D,
+                    0.14D,
+                    0.025D
+            );
+        }
+
+        /*
+         * Яркая вспышка ядра.
+         */
+        if (age % 12 == 0) {
+
+            sendVisibleParticles(
+                    level,
                     ColorParticleOption.create(
                             ParticleTypes.FLASH,
                             0xFFFFAA
                     ),
-                    current.x,
-                    current.y,
-                    current.z,
+                    current,
                     1,
                     0.0D,
                     0.0D,
@@ -905,7 +870,7 @@ public final class CinematicMeteorManager {
     }
 
     /**
-     * Обрабатывает фактическое столкновение с домом.
+     * Выполняет настоящий взрыв в точке попадания.
      */
     private static void impact(
             ServerLevel level,
@@ -916,7 +881,7 @@ public final class CinematicMeteorManager {
                 flight.target.position();
 
         /*
-         * Убираем визуальные части ядра.
+         * Удаляем все визуальные блоки ядра.
          */
         for (MeteorPiece piece : flight.pieces) {
 
@@ -929,10 +894,7 @@ public final class CinematicMeteorManager {
         }
 
         /*
-         * Настоящий серверный взрыв.
-         *
-         * BLOCK разрешает разрушать блоки.
-         * true включает возможность возникновения огня.
+         * Настоящий взрыв с разрушением блоков.
          */
         level.explode(
                 null,
@@ -944,14 +906,10 @@ public final class CinematicMeteorManager {
                 Level.ExplosionInteraction.BLOCK
         );
 
-        /*
-         * Дополнительная ударная вспышка.
-         */
-        level.sendParticles(
+        sendVisibleParticles(
+                level,
                 ParticleTypes.EXPLOSION_EMITTER,
-                position.x,
-                position.y,
-                position.z,
+                position,
                 1,
                 0.0D,
                 0.0D,
@@ -959,14 +917,13 @@ public final class CinematicMeteorManager {
                 0.0D
         );
 
-        level.sendParticles(
+        sendVisibleParticles(
+                level,
                 ColorParticleOption.create(
                         ParticleTypes.FLASH,
                         0xFFFFAA
                 ),
-                position.x,
-                position.y,
-                position.z,
+                position,
                 1,
                 0.0D,
                 0.0D,
@@ -974,54 +931,47 @@ public final class CinematicMeteorManager {
                 0.0D
         );
 
-        /*
-         * Огненный выброс.
-         */
-        level.sendParticles(
+        sendVisibleParticles(
+                level,
                 ParticleTypes.FLAME,
-                position.x,
-                position.y,
-                position.z,
-                65,
-                2.0D,
-                1.3D,
-                2.0D,
-                0.12D
-        );
-
-        /*
-         * Раскалённые осколки.
-         */
-        level.sendParticles(
-                ParticleTypes.LAVA,
-                position.x,
-                position.y,
-                position.z,
-                35,
+                position,
+                55,
                 1.8D,
                 1.2D,
                 1.8D,
                 0.12D
         );
 
-        /*
-         * Большое облако дыма.
-         */
-        level.sendParticles(
-                ParticleTypes.LARGE_SMOKE,
-                position.x,
-                position.y,
-                position.z,
-                48,
-                1.8D,
-                1.3D,
-                1.8D,
-                0.055D
+        sendVisibleParticles(
+                level,
+                ParticleTypes.LAVA,
+                position,
+                25,
+                1.5D,
+                1.0D,
+                1.5D,
+                0.1D
         );
 
-        /*
-         * Дополнительный громовой акцент.
-         */
+        sendVisibleParticles(
+                level,
+                ParticleTypes.LARGE_SMOKE,
+                position,
+                35,
+                1.6D,
+                1.1D,
+                1.6D,
+                0.045D
+        );
+
+        playSound(
+                level,
+                position,
+                "minecraft:entity.generic.explode",
+                2.0F,
+                0.65F
+        );
+
         playSound(
                 level,
                 position,
@@ -1037,11 +987,35 @@ public final class CinematicMeteorManager {
     }
 
     /**
-     * Проигрывает звук через серверную команду.
-     *
-     * Это также позволяет воспроизводить звук
-     * непосредственно в измерении катсцены.
+     * Отправляет видимые частицы без обычного ограничения дальности
+     * и без клиентского лимитера частиц.
      */
+    private static <T extends ParticleOptions> void sendVisibleParticles(
+            ServerLevel level,
+            T particle,
+            Vec3 position,
+            int count,
+            double spreadX,
+            double spreadY,
+            double spreadZ,
+            double speed
+    ) {
+
+        level.sendParticles(
+                particle,
+                true,
+                true,
+                position.x,
+                position.y,
+                position.z,
+                count,
+                spreadX,
+                spreadY,
+                spreadZ,
+                speed
+        );
+    }
+
     private static void playSound(
             ServerLevel level,
             Vec3 position,
@@ -1079,20 +1053,11 @@ public final class CinematicMeteorManager {
                 );
     }
 
-    private static double lerp(
-            double start,
-            double end,
-            double progress
-    ) {
-
-        return start
-                + (end - start) * progress;
-    }
-
     /**
      * Останавливает активные метеориты.
      *
-     * Вызывается при досрочном завершении катсцены.
+     * Позиции зданий сохраняются до конца катсцены,
+     * чтобы их мог использовать менеджер эндерменов.
      */
     public static void stop(
             ServerLevel level
@@ -1121,7 +1086,7 @@ public final class CinematicMeteorManager {
         }
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic meteor shower stopped and cleaned up."
+                "Cinematic meteor shower stopped."
         );
     }
 }
