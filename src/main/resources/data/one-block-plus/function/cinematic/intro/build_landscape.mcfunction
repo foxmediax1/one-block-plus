@@ -73,4 +73,4 @@ function one-block-plus:cinematic/intro/build_cliffs
 # НАЧАЛО СТРОИТЕЛЬСТВА ДЕРЕВНИ
 # --------------------------------------------------
 
-schedule function one-block-plus:cinematic/intro/build_village 20t replace
+schedule function one-block-plus:cinematic/intro/build_village_in_dimension 20t replace
