@@ -1,9 +1,11 @@
 # --------------------------------------------------
-# ПОДГОТОВКА КИНЕМАТОГРАФИЧЕСКОГО ИЗМЕРЕНИЯ
+# ПОДГОТОВКА ОТДЕЛЬНОГО ИЗМЕРЕНИЯ КАТ-СЦЕНЫ
 # --------------------------------------------------
 
-# Запрещаем строительство вне отдельного измерения кат-сцены.
 execute unless dimension one-block-plus:cinematic_world run return 0
+
+# Если деревня уже построена, не создаём вторую поверх неё.
+execute if block 70 300 86 minecraft:structure_void run return 0
 
 time rate 1
 time set 1000
@@ -15,14 +17,10 @@ gamerule minecraft:mob_griefing false
 
 weather clear
 
-# --------------------------------------------------
-# ОЧИСТКА ПРЕДЫДУЩЕГО МАКЕТА
-# --------------------------------------------------
-
 function one-block-plus:cinematic/intro/reset_fixed_layout
 
-# --------------------------------------------------
-# ПОСТРОЕНИЕ НОВОГО МАКЕТА
-# --------------------------------------------------
+# Загружаем территорию будущей деревни и маршрута камеры.
+forceload add -112 -112 96 96
 
-function one-block-plus:cinematic/intro/build_landscape
+# Даём время на загрузку чанков.
+schedule function one-block-plus:cinematic/intro/build_landscape_in_dimension 40t replace
