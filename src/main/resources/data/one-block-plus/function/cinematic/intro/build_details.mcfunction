@@ -1,4 +1,3 @@
-
 # --------------------------------------------------
 # ПРОГУЛОЧНЫЕ ДОРОЖКИ
 # --------------------------------------------------
@@ -7,7 +6,6 @@ fill -4 48 3 3 48 3 minecraft:gravel
 fill 3 48 3 3 48 10 minecraft:gravel
 fill 3 48 10 5 48 10 minecraft:gravel
 
-# Дополнительная дорожка возле рыночной площади
 fill -17 48 -5 -13 48 -5 minecraft:gravel
 fill -17 48 5 -13 48 5 minecraft:gravel
 
@@ -77,19 +75,15 @@ setblock -33 52 7 minecraft:lantern
 # ПАВИЛЬОН ОТДЫХА
 # --------------------------------------------------
 
-# Опорные столбы
 fill 3 49 11 3 52 11 minecraft:oak_fence
 fill 7 49 11 7 52 11 minecraft:oak_fence
 fill 3 49 15 3 52 15 minecraft:oak_fence
 fill 7 49 15 7 52 15 minecraft:oak_fence
 
-# Крыша
 fill 2 53 10 8 53 16 minecraft:spruce_slab
 
-# Освещение
 setblock 5 52 13 minecraft:lantern
 
-# Скамейки
 setblock 4 49 12 minecraft:oak_stairs[facing=east]
 setblock 6 49 12 minecraft:oak_stairs[facing=west]
 setblock 4 49 14 minecraft:oak_stairs[facing=east]
@@ -155,3 +149,11 @@ fill 10 49 -5 10 50 -5 minecraft:oak_fence
 setblock 10 51 -5 minecraft:lantern
 
 tellraw @a {"text":"One Block+: дополнительные украшения деревни построены.","color":"green"}
+
+# --------------------------------------------------
+# МАРКЕР ЗАВЕРШЕНИЯ МАКЕТА
+# --------------------------------------------------
+
+# Этот блок нельзя встретить в обычной постройке деревни.
+# Java-менеджер использует его для запуска камеры.
+setblock 30 49 46 minecraft:structure_void
