@@ -108,4 +108,4 @@ setblock -18 52 3 minecraft:lantern
 # ПЕРЕХОД К ФЕРМАМ И САДАМ
 # --------------------------------------------------
 
-schedule function one-block-plus:cinematic/intro/build_gardens 20t replace
+schedule function one-block-plus:cinematic/intro/build_gardens_in_dimension 20t replace

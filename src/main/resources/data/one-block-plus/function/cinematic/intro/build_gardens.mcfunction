@@ -84,4 +84,4 @@ setblock 16 49 14 minecraft:oak_fence_gate[facing=north]
 # ПЕРЕХОД К ПАРКУ И ФРУКТОВОМУ САДУ
 # --------------------------------------------------
 
-schedule function one-block-plus:cinematic/intro/build_meadow 20t replace
+schedule function one-block-plus:cinematic/intro/build_meadow_in_dimension 20t replace
