@@ -18,8 +18,6 @@ public final class CinematicIntroManager {
     private static final List<Identifier> REQUIRED_FUNCTIONS =
             List.of(
 
-                    PREVIEW_FUNCTION,
-
                     functionId("world_prepare"),
 
                     functionId("reset_fixed_layout"),
@@ -74,12 +72,8 @@ public final class CinematicIntroManager {
     }
 
     /**
-     * Запускает предпросмотр фиксированной деревни.
-     *
-     * Важно:
-     * Строительство никогда не запускается в текущем измерении
-     * напрямую. Вместо этого используется единая система перехода
-     * в one-block-plus:cinematic_world.
+     * Запускает предпросмотр деревни
+     * через отдельное измерение кат-сцены.
      */
     private static int previewScene(
             CommandSourceStack source
@@ -111,8 +105,7 @@ public final class CinematicIntroManager {
         }
 
         /*
-         * Проверяем всю цепочку строительства до перехода
-         * в отдельное измерение.
+         * Проверяем наличие всех необходимых функций.
          */
         for (Identifier functionId : REQUIRED_FUNCTIONS) {
 
@@ -137,13 +130,8 @@ public final class CinematicIntroManager {
         }
 
         /*
-         * Используем общий механизм перехода.
-         *
-         * Он:
-         * 1. Сохраняет исходный мир и позицию игрока.
-         * 2. Получает one-block-plus:cinematic_world.
-         * 3. Выполняет world_prepare именно там.
-         * 4. Перемещает игрока в отдельное измерение.
+         * Передаём управление менеджеру измерения.
+         * Он выполняет world_prepare именно в cinematic_world.
          */
         return CinematicDimensionManager.previewWorld(source);
     }
