@@ -28,6 +28,7 @@ import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldBuildManager;
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
+import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -96,6 +97,11 @@ public class OneBlockPlus implements ModInitializer {
 		 * Серверная система разрушения зданий эндерменами.
 		 */
 		CinematicEndermanRampageManager.register();
+
+		/*
+		 * Серверная система заражения бедроком.
+		 */
+		CinematicBedrockInfectionManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
