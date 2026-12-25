@@ -43,9 +43,9 @@ public final class CinematicWorldBuildManager {
      */
     private static final BlockPos LAYOUT_READY_POS =
             new BlockPos(
-                    30,
-                    49,
-                    46
+                    70,
+                    300,
+                    86
             );
 
     /*
