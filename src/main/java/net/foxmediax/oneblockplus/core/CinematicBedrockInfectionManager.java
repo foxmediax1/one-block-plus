@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.particles.ColorParticleOption;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -563,7 +564,10 @@ public final class CinematicBedrockInfectionManager {
          */
         sendParticles(
                 level,
-                ParticleTypes.FLASH,
+                ColorParticleOption.create(
+                        ParticleTypes.FLASH,
+                        0xFFFFFF
+                ),
                 impact,
                 1,
                 0.0D,
