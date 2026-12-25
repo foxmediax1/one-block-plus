@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -24,30 +23,39 @@ public final class CinematicIntroManager {
 
     private static final List<Identifier> REQUIRED_FUNCTIONS =
             List.of(
+
                     PREVIEW_FUNCTION,
-                    Identifier.fromNamespaceAndPath(
-                            "one-block-plus",
-                            "cinematic/intro/build_landscape"
-                    ),
-                    Identifier.fromNamespaceAndPath(
-                            "one-block-plus",
-                            "cinematic/intro/build_village"
-                    ),
-                    Identifier.fromNamespaceAndPath(
-                            "one-block-plus",
-                            "cinematic/intro/build_gardens"
-                    ),
-                    Identifier.fromNamespaceAndPath(
-                            "one-block-plus",
-                            "cinematic/intro/build_life"
-                    ),
-                    Identifier.fromNamespaceAndPath(
-                            "one-block-plus",
-                            "cinematic/intro/build_details"
-                    )
+
+                    functionId("world_prepare"),
+
+                    functionId("reset_fixed_layout"),
+
+                    functionId("build_landscape"),
+
+                    functionId("build_cliffs"),
+
+                    functionId("build_village"),
+
+                    functionId("build_gardens"),
+
+                    functionId("build_meadow"),
+
+                    functionId("build_life"),
+
+                    functionId("build_details")
             );
 
     private CinematicIntroManager() {
+    }
+
+    private static Identifier functionId(
+            String path
+    ) {
+
+        return Identifier.fromNamespaceAndPath(
+                "one-block-plus",
+                "cinematic/intro/" + path
+        );
     }
 
     public static void register() {
@@ -94,7 +102,8 @@ public final class CinematicIntroManager {
             return 0;
         }
 
-        MinecraftServer server = source.getServer();
+        MinecraftServer server =
+                source.getServer();
 
         if (!server.isSingleplayer()) {
 
@@ -109,9 +118,15 @@ public final class CinematicIntroManager {
 
         try {
 
+            /*
+             * Проверяем всю цепочку построения,
+             * чтобы не запускать неполный макет.
+             */
             for (Identifier functionId : REQUIRED_FUNCTIONS) {
 
-                if (server.getFunctions().get(functionId).isEmpty()) {
+                if (server.getFunctions()
+                        .get(functionId)
+                        .isEmpty()) {
 
                     OneBlockPlus.LOGGER.error(
                             "Required cinematic function is not loaded: {}",
@@ -129,10 +144,10 @@ public final class CinematicIntroManager {
                 }
             }
 
-            var function = server
-                    .getFunctions()
-                    .get(PREVIEW_FUNCTION)
-                    .orElseThrow();
+            var function =
+                    server.getFunctions()
+                            .get(PREVIEW_FUNCTION)
+                            .orElseThrow();
 
             server.getFunctions().execute(
                     function,
@@ -141,13 +156,13 @@ public final class CinematicIntroManager {
 
             source.sendSuccess(
                     () -> Component.literal(
-                            "One Block+: cinematic village generation started."
+                            "One Block+: построение фиксированной деревни запущено."
                     ),
                     false
             );
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic scene preview started by {}.",
+                    "Fixed cinematic village preview started by {}.",
                     player.getName().getString()
             );
 
@@ -156,7 +171,7 @@ public final class CinematicIntroManager {
         } catch (RuntimeException exception) {
 
             OneBlockPlus.LOGGER.error(
-                    "Failed to start cinematic scene preview.",
+                    "Failed to start fixed cinematic scene preview.",
                     exception
             );
 
