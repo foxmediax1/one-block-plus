@@ -15,16 +15,8 @@ import java.util.List;
 
 public final class CinematicIntroManager {
 
-    private static final Identifier PREVIEW_FUNCTION =
-            Identifier.fromNamespaceAndPath(
-                    "one-block-plus",
-                    "cinematic/intro/preview_start"
-            );
-
     private static final List<Identifier> REQUIRED_FUNCTIONS =
             List.of(
-
-                    PREVIEW_FUNCTION,
 
                     functionId("world_prepare"),
 
@@ -53,7 +45,7 @@ public final class CinematicIntroManager {
     ) {
 
         return Identifier.fromNamespaceAndPath(
-                "one-block-plus",
+                OneBlockPlus.MOD_ID,
                 "cinematic/intro/" + path
         );
     }
@@ -87,11 +79,19 @@ public final class CinematicIntroManager {
         );
     }
 
+    /**
+     * Запускает предпросмотр фиксированной деревни.
+     *
+     * Важно:
+     * Строительство никогда не запускается в текущем измерении
+     * напрямую. Вместо этого используется единая система перехода
+     * в one-block-plus:cinematic_world.
+     */
     private static int previewScene(
             CommandSourceStack source
-    ) {
+    ) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 
-        if (!(source.getEntity() instanceof ServerPlayer player)) {
+        if (!(source.getEntity() instanceof ServerPlayer)) {
 
             source.sendFailure(
                     Component.literal(
@@ -116,72 +116,41 @@ public final class CinematicIntroManager {
             return 0;
         }
 
-        try {
+        /*
+         * Проверяем всю цепочку строительства до перехода
+         * в отдельное измерение.
+         */
+        for (Identifier functionId : REQUIRED_FUNCTIONS) {
 
-            /*
-             * Проверяем всю цепочку построения,
-             * чтобы не запускать неполный макет.
-             */
-            for (Identifier functionId : REQUIRED_FUNCTIONS) {
+            if (server.getFunctions()
+                    .get(functionId)
+                    .isEmpty()) {
 
-                if (server.getFunctions()
-                        .get(functionId)
-                        .isEmpty()) {
+                OneBlockPlus.LOGGER.error(
+                        "Required cinematic function is not loaded: {}",
+                        functionId
+                );
 
-                    OneBlockPlus.LOGGER.error(
-                            "Required cinematic function is not loaded: {}",
-                            functionId
-                    );
+                source.sendFailure(
+                        Component.literal(
+                                "One Block+: function is missing or failed to load: "
+                                        + functionId
+                        )
+                );
 
-                    source.sendFailure(
-                            Component.literal(
-                                    "One Block+: function is missing or failed to load: "
-                                            + functionId
-                            )
-                    );
-
-                    return 0;
-                }
+                return 0;
             }
-
-            var function =
-                    server.getFunctions()
-                            .get(PREVIEW_FUNCTION)
-                            .orElseThrow();
-
-            server.getFunctions().execute(
-                    function,
-                    source
-            );
-
-            source.sendSuccess(
-                    () -> Component.literal(
-                            "One Block+: построение фиксированной деревни запущено."
-                    ),
-                    false
-            );
-
-            OneBlockPlus.LOGGER.info(
-                    "Fixed cinematic village preview started by {}.",
-                    player.getName().getString()
-            );
-
-            return 1;
-
-        } catch (RuntimeException exception) {
-
-            OneBlockPlus.LOGGER.error(
-                    "Failed to start fixed cinematic scene preview.",
-                    exception
-            );
-
-            source.sendFailure(
-                    Component.literal(
-                            "Failed to start cinematic scene. Check latest.log."
-                    )
-            );
-
-            return 0;
         }
+
+        /*
+         * Используем общий механизм перехода.
+         *
+         * Он:
+         * 1. Сохраняет исходный мир и позицию игрока.
+         * 2. Получает one-block-plus:cinematic_world.
+         * 3. Выполняет world_prepare именно там.
+         * 4. Перемещает игрока в отдельное измерение.
+         */
+        return CinematicDimensionManager.previewWorld(source);
     }
 }
