@@ -12,6 +12,7 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
+import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
 
 import java.util.List;
 
@@ -53,6 +54,11 @@ public final class CinematicNarrationHud {
      * Эндермены появляются после попаданий метеоритов.
      */
     private static final int ENDERMEN_START_TICK = 1280;
+
+    /*
+     * ПАДЕНИЕ БЕДРОКА И НАЧАЛО ЗАРАЖЕНИЯ.
+     */
+    private static final int BEDROCK_INFECTION_START_TICK = 1450;
 
     /*
      * РАСКРЫТИЕ ПОСЛЕДНЕГО БЛОКА.
@@ -112,6 +118,12 @@ public final class CinematicNarrationHud {
             ),
 
             new NarrationCue(
+                    1450,
+                    1531,
+                    "Но сама земля начала превращаться во что-то ужасное..."
+            ),
+
+            new NarrationCue(
                     1531,
                     1745,
                     "Но даже среди руин оставалась надежда..."
@@ -143,6 +155,8 @@ public final class CinematicNarrationHud {
     private static boolean meteorShowerStarted;
 
     private static boolean endermanRampageStarted;
+
+    private static boolean bedrockInfectionStarted;
 
     /*
      * Флаг раскрытия последнего блока.
@@ -216,6 +230,8 @@ public final class CinematicNarrationHud {
             finalTransitionStartNanos = 0L;
 
             finalTransitionRevealStartNanos = 0L;
+
+            bedrockInfectionStarted = false;
 
             Minecraft startClient =
                     Minecraft.getInstance();
@@ -332,6 +348,24 @@ public final class CinematicNarrationHud {
             }
 
             /*
+             * ЗАРАЖЕНИЕ БЕДРОКОМ.
+             *
+             * После разрушения деревни появляется падающее ядро,
+             * которое заражает землю и оставшиеся постройки.
+             */
+            if (!bedrockInfectionStarted
+                    && elapsedTicks >= BEDROCK_INFECTION_START_TICK) {
+
+                bedrockInfectionStarted = true;
+
+                startBedrockInfection();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic bedrock infection started."
+                );
+            }
+
+            /*
              * ВТОРАЯ СЮЖЕТНАЯ СЦЕНА.
              *
              * После разрушения деревни раскрывается
@@ -403,6 +437,8 @@ public final class CinematicNarrationHud {
              * Останавливаем эндерменов и их скрипт разрушения.
              */
             stopEndermanRampage();
+
+            stopBedrockInfection();
 
             /*
              * Убираем временных мобов старой системы
@@ -565,6 +601,71 @@ public final class CinematicNarrationHud {
 
             if (level != null) {
                 CinematicEndermanRampageManager.stop(level);
+            }
+        });
+    }
+
+    /**
+     * Запускает заражение бедроком.
+     */
+    private static void startBedrockInfection() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cannot start bedrock infection: server or scene dimension unavailable."
+            );
+
+            return;
+        }
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+
+                CinematicBedrockInfectionManager.start(level);
+            }
+        });
+    }
+
+    /**
+     * Останавливает заражение бедроком.
+     */
+    private static void stopBedrockInfection() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
+            return;
+        }
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+
+                CinematicBedrockInfectionManager.stop(level);
             }
         });
     }
