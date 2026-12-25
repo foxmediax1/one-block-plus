@@ -8,11 +8,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.Blocks;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -27,54 +24,40 @@ import java.util.function.Consumer;
 public final class CinematicWorldBuildManager {
 
     private static final int CENTER_X = -18;
+
     private static final int CENTER_Z = 0;
 
     /*
-     * Радиус принудительной загрузки территории.
+     * Радиус загружаемой области.
+     *
+     * Он покрывает западную и южную стороны деревни,
+     * восточную точку обзора и переход к последнему блоку.
      */
     private static final int CHUNK_LOAD_RADIUS = 88;
 
     /*
-     * Область, в которой проверяется наличие деревни
-     * вдоль маршрута камеры.
+     * Контрольный блок ставится последней командой
+     * build_details.mcfunction.
+     *
+     * До его появления макет считается незавершённым.
      */
-    private static final int CAMERA_FRAME_RADIUS = 64;
-
-    private static final int SCAN_WIDTH =
-            CAMERA_FRAME_RADIUS * 2 + 1;
-
-    private static final int TOTAL_COLUMNS =
-            SCAN_WIDTH * SCAN_WIDTH;
+    private static final BlockPos LAYOUT_READY_POS =
+            new BlockPos(
+                    30,
+                    49,
+                    46
+            );
 
     /*
-     * Проверяем постройки над поверхностью земли.
+     * Максимальное время ожидания завершения строительства.
      */
-    private static final int MAX_BUILDING_HEIGHT = 42;
-
-    private static final int GROUND_SCAN_DEPTH = 3;
-
-    /*
-     * Минимальное количество деревянных блоков,
-     * необходимое для подтверждения наличия деревни.
-     */
-    private static final int MIN_VILLAGE_PLANKS = 35;
+    private static final long LAYOUT_TIMEOUT_NANOS =
+            30_000_000_000L;
 
     /*
      * Количество чанков, загружаемых за один тик.
      */
     private static final int CHUNKS_PER_TICK = 16;
-
-    /*
-     * Количество колонок, проверяемых за один тик.
-     */
-    private static final int COLUMNS_PER_TICK = 1200;
-
-    /*
-     * Даём серверу закончить размещение структуры
-     * до повторной проверки.
-     */
-    private static final long VILLAGE_GENERATION_DELAY_NANOS =
-            1_500_000_000L;
 
     private static final Map<ResourceKey<Level>, BuildSession> SESSIONS =
             new HashMap<>();
@@ -88,9 +71,7 @@ public final class CinematicWorldBuildManager {
 
         LOADING_CHUNKS,
 
-        SCANNING,
-
-        WAITING_FOR_VILLAGE,
+        WAITING_FOR_LAYOUT,
 
         COMPLETE,
 
@@ -109,7 +90,7 @@ public final class CinematicWorldBuildManager {
 
         private final UUID playerId;
 
-        private Consumer<Boolean> completion;
+        private final Consumer<Boolean> completion;
 
         private final List<ChunkCoordinate> chunks =
                 new ArrayList<>();
@@ -119,13 +100,7 @@ public final class CinematicWorldBuildManager {
 
         private int chunkIndex;
 
-        private int columnIndex;
-
-        private int villagePlankCount;
-
-        private int generationAttempts;
-
-        private long retryAtNanos;
+        private long layoutDeadlineNanos;
 
         private BuildSession(
                 ServerLevel level,
@@ -157,17 +132,15 @@ public final class CinematicWorldBuildManager {
         registered = true;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic world build manager registered."
+                "Cinematic fixed world build manager registered."
         );
     }
 
     /**
-     * Начинает подготовку мира.
+     * Начинает подготовку кинематографического измерения.
      *
-     * Никакие блоки не удаляются и не устанавливаются
-     * анимированно. Обычная генерация Minecraft сохраняется.
-     *
-     * Камера запускается только после подтверждения наличия деревни.
+     * Загружает всю область маршрута и ждёт,
+     * пока функции построения поставят контрольный блок.
      */
     public static boolean begin(
             ServerPlayer player,
@@ -236,8 +209,10 @@ public final class CinematicWorldBuildManager {
         try {
 
             /*
-             * Загружаем территорию маршрута камеры.
-             * Существующие блоки не изменяются.
+             * Принудительно загружаем область камеры.
+             *
+             * Сами чанки будут физически загружаться
+             * постепенно в серверном обработчике.
              */
             for (int chunkX = minChunkX;
                  chunkX <= maxChunkX;
@@ -281,12 +256,12 @@ public final class CinematicWorldBuildManager {
 
         player.sendSystemMessage(
                 Component.literal(
-                        "One Block+: проверяем территорию и наличие деревни..."
+                        "One Block+: загружаем область фиксированной деревни..."
                 )
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic world preparation started for {}. Chunks: {}.",
+                "Cinematic fixed layout preparation started for {}. Chunks: {}.",
                 player.getName().getString(),
                 session.chunks.size()
         );
@@ -310,7 +285,7 @@ public final class CinematicWorldBuildManager {
                     iterator.next().getValue();
 
             /*
-             * Завершённые и неудачные сессии.
+             * Сессии с ошибкой освобождают загруженные чанки.
              */
             if (session.stage == Stage.FAILED) {
 
@@ -328,25 +303,11 @@ public final class CinematicWorldBuildManager {
                     case LOADING_CHUNKS ->
                             loadChunks(session);
 
-                    case SCANNING ->
-                            scanVillage(session);
-
-                    case WAITING_FOR_VILLAGE -> {
-
-                        if (System.nanoTime()
-                                >= session.retryAtNanos) {
-
-                            session.columnIndex = 0;
-
-                            session.villagePlankCount = 0;
-
-                            session.stage = Stage.SCANNING;
-                        }
-                    }
+                    case WAITING_FOR_LAYOUT ->
+                            waitForLayout(session);
 
                     case COMPLETE -> {
                         /*
-                         * Ничего не перестраиваем.
                          * Чанки остаются загруженными
                          * до завершения движения камеры.
                          */
@@ -360,20 +321,20 @@ public final class CinematicWorldBuildManager {
             } catch (RuntimeException exception) {
 
                 OneBlockPlus.LOGGER.error(
-                        "Cinematic village inspection failed.",
+                        "Cinematic fixed layout preparation failed.",
                         exception
                 );
 
                 failSession(
                         session,
-                        "Ошибка при проверке или генерации деревни. Подробности находятся в latest.log."
+                        "Ошибка при подготовке фиксированной деревни. Подробности находятся в latest.log."
                 );
             }
         }
     }
 
     /**
-     * Загружает чанки территории катсцены.
+     * Постепенно загружает чанки территории кат-сцены.
      */
     private static void loadChunks(
             BuildSession session
@@ -400,211 +361,55 @@ public final class CinematicWorldBuildManager {
                             chunk.z() * 16 + 8
                     );
 
-            /*
-             * Чанк полностью загружается штатными средствами.
-             * Генерация рельефа выполняется Minecraft.
-             */
             session.level.getChunkAt(position);
         }
 
         if (session.chunkIndex >= session.chunks.size()) {
 
-            session.stage = Stage.SCANNING;
+            session.stage =
+                    Stage.WAITING_FOR_LAYOUT;
 
-            session.columnIndex = 0;
-
-            session.villagePlankCount = 0;
+            session.layoutDeadlineNanos =
+                    System.nanoTime()
+                            + LAYOUT_TIMEOUT_NANOS;
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic chunks loaded. Inspecting camera area."
+                    "Cinematic chunks loaded. Waiting for fixed village construction."
             );
         }
     }
 
     /**
-     * Проверяет, присутствует ли деревня в области маршрута камеры.
+     * Проверяет, завершилось ли строительство макета.
      */
-    private static void scanVillage(
+    private static void waitForLayout(
             BuildSession session
     ) {
 
-        int end =
-                Math.min(
-                        session.columnIndex + COLUMNS_PER_TICK,
-                        TOTAL_COLUMNS
-                );
+        boolean layoutReady =
+                session.level.getBlockState(
+                        LAYOUT_READY_POS
+                ).is(Blocks.STRUCTURE_VOID);
 
-        for (; session.columnIndex < end;
-             session.columnIndex++) {
+        if (layoutReady) {
 
-            int localX =
-                    session.columnIndex % SCAN_WIDTH;
-
-            int localZ =
-                    session.columnIndex / SCAN_WIDTH;
-
-            int x =
-                    CENTER_X - CAMERA_FRAME_RADIUS + localX;
-
-            int z =
-                    CENTER_Z - CAMERA_FRAME_RADIUS + localZ;
-
-            /*
-             * Используем высоту естественного рельефа.
-             * Она не должна зависеть от крыш домов.
-             */
-            int groundY =
-                    session.level.getHeight(
-                            Heightmap.Types.OCEAN_FLOOR_WG,
-                            x,
-                            z
-                    ) - 1;
-
-            int minY =
-                    Math.max(
-                            session.level.getMinY(),
-                            groundY - GROUND_SCAN_DEPTH
-                    );
-
-            int maxY =
-                    groundY + MAX_BUILDING_HEIGHT;
-
-            /*
-             * Ищем деревянные блоки стандартных построек.
-             */
-            for (int y = minY; y <= maxY; y++) {
-
-                BlockPos position =
-                        new BlockPos(
-                                x,
-                                y,
-                                z
-                        );
-
-                if (session.level.getBlockState(position)
-                        .is(BlockTags.PLANKS)) {
-
-                    session.villagePlankCount++;
-
-                    /*
-                     * Достаточное количество блоков
-                     * подтверждает наличие деревянной постройки.
-                     */
-                    if (session.villagePlankCount
-                            >= MIN_VILLAGE_PLANKS) {
-
-                        completeSession(session);
-
-                        return;
-                    }
-                }
-            }
-        }
-
-        /*
-         * Закончили сканирование всей области,
-         * но деревню не обнаружили.
-         */
-        if (session.columnIndex >= TOTAL_COLUMNS) {
-
-            handleMissingVillage(session);
-        }
-    }
-
-    /**
-     * Если деревня отсутствует, создаёт настоящую
-     * равнинную деревню Minecraft.
-     */
-    private static void handleMissingVillage(
-            BuildSession session
-    ) {
-
-        if (session.generationAttempts == 0) {
-
-            session.generationAttempts++;
-
-            OneBlockPlus.LOGGER.warn(
-                    "No village detected in camera frame. Generating vanilla plains village."
-            );
-
-            /*
-             * Это одна команда генерации всей структуры.
-             *
-             * Minecraft сам создаёт дома, дороги,
-             * фонари, фермы и остальные элементы.
-             *
-             * Никакого последующего удаления или
-             * поблочного восстановления не выполняется.
-             */
-            placeVanillaVillage(session);
-
-            session.retryAtNanos =
-                    System.nanoTime()
-                            + VILLAGE_GENERATION_DELAY_NANOS;
-
-            session.stage =
-                    Stage.WAITING_FOR_VILLAGE;
+            completeSession(session);
 
             return;
         }
 
-        /*
-         * Повторное сканирование уже выполнено.
-         * Если деревня отсутствует, пустую катсцену
-         * запускать нельзя.
-         */
-        failSession(
-                session,
-                "Деревня не найдена после генерации. Катсцена остановлена, чтобы камера не показывала пустую местность."
-        );
+        if (System.nanoTime()
+                >= session.layoutDeadlineNanos) {
+
+            failSession(
+                    session,
+                    "Фиксированная деревня не завершила строительство за отведённое время. Проверь цепочку функций build_landscape → build_village → build_gardens → build_meadow → build_life → build_details."
+            );
+        }
     }
 
     /**
-     * Размещает стандартную деревню Minecraft целиком.
-     */
-    private static void placeVanillaVillage(
-            BuildSession session
-    ) {
-
-        String command =
-                "place structure minecraft:village_plains "
-                        + CENTER_X
-                        + " 64 "
-                        + CENTER_Z;
-
-        var server =
-                session.level.getServer();
-
-        var source =
-                server.createCommandSourceStack()
-                        .withLevel(session.level)
-                        .withPosition(
-                                new Vec3(
-                                        CENTER_X,
-                                        64.0D,
-                                        CENTER_Z
-                                )
-                        )
-                        .withPermission(
-                                PermissionSet.ALL_PERMISSIONS
-                        );
-
-        server.getCommands().performPrefixedCommand(
-                source,
-                command
-        );
-
-        OneBlockPlus.LOGGER.info(
-                "Vanilla village placement command executed at {}, 64, {}.",
-                CENTER_X,
-                CENTER_Z
-        );
-    }
-
-    /**
-     * Успешная проверка деревни.
-     *
-     * Существующие блоки остаются в исходном состоянии.
+     * Строительство полностью завершено.
      */
     private static void completeSession(
             BuildSession session
@@ -614,7 +419,8 @@ public final class CinematicWorldBuildManager {
             return;
         }
 
-        session.stage = Stage.COMPLETE;
+        session.stage =
+                Stage.COMPLETE;
 
         ServerPlayer player =
                 session.level.getServer()
@@ -627,14 +433,13 @@ public final class CinematicWorldBuildManager {
 
             player.sendSystemMessage(
                     Component.literal(
-                            "One Block+: деревня обнаружена. Вступительная сцена готова."
+                            "One Block+: фиксированная деревня полностью построена. Камера готова."
                     )
             );
         }
 
         OneBlockPlus.LOGGER.info(
-                "Village verified in camera area. Found {} plank blocks. Starting cinematic camera.",
-                session.villagePlankCount
+                "Fixed cinematic village is ready. Starting camera."
         );
 
         notifyCompletion(
@@ -657,7 +462,8 @@ public final class CinematicWorldBuildManager {
             return;
         }
 
-        session.stage = Stage.FAILED;
+        session.stage =
+                Stage.FAILED;
 
         ServerPlayer player =
                 session.level.getServer()
@@ -701,15 +507,15 @@ public final class CinematicWorldBuildManager {
             return;
         }
 
-        session.completion = null;
-
+        /*
+         * Callback хранится в final-поле.
+         * stage гарантирует однократное выполнение.
+         */
         completion.accept(success);
     }
 
     /**
      * Завершает сцену и освобождает загруженные чанки.
-     *
-     * Вызывается после окончания движения камеры.
      */
     public static void finish(
             ServerLevel level
@@ -727,7 +533,7 @@ public final class CinematicWorldBuildManager {
         releaseChunks(session);
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic scene finished. Forced chunks released."
+                "Cinematic fixed layout finished. Forced chunks released."
         );
     }
 
