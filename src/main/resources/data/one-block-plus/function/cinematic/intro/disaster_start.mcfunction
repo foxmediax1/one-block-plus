@@ -1,14 +1,70 @@
-# Помечаем жителей деревни.
-tag @e[type=minecraft:villager,x=-64,y=48,z=-32,dx=90,dy=8,dz=64] add oneblockplus_intro_villager
+# --------------------------------------------------
+# НАЧАЛО КАТАСТРОФЫ
+# --------------------------------------------------
 
-# Ускоряем жителей, чтобы паника выглядела заметнее.
+# Страховые проверки: катастрофа запускается
+# исключительно в измерении вступительной сцены.
+
+execute unless dimension one-block-plus:cinematic_world run return 0
+
+# --------------------------------------------------
+# ПОМЕЧАЕМ ВСЕХ ЖИТЕЛЕЙ ДЕРЕВНИ
+# --------------------------------------------------
+
+# Область поиска соответствует радиусу обнаружения
+# построек стандартной деревни вокруг центра (-18, 0).
+
+tag @e[
+    type=minecraft:villager,
+    x=-82,
+    y=-64,
+    z=-64,
+    dx=128,
+    dy=384,
+    dz=128
+] add oneblockplus_intro_villager
+
+# Ускоряем жителей: они начинают убегать от угроз.
 effect give @e[tag=oneblockplus_intro_villager] minecraft:speed 45 1 true
 
-# Источники паники возле домов.
-summon minecraft:zombie -42 49 -7 {Silent:1b,PersistenceRequired:1b,Tags:["oneblockplus_intro_panic_source"]}
-summon minecraft:zombie -26 49 -18 {Silent:1b,PersistenceRequired:1b,Tags:["oneblockplus_intro_panic_source"]}
-summon minecraft:zombie -26 49 12 {Silent:1b,PersistenceRequired:1b,Tags:["oneblockplus_intro_panic_source"]}
-summon minecraft:zombie -6 49 -12 {Silent:1b,PersistenceRequired:1b,Tags:["oneblockplus_intro_panic_source"]}
+# Короткая подсветка для визуального акцента паники.
+effect give @e[tag=oneblockplus_intro_villager] minecraft:glowing 8 0 true
 
-playsound minecraft:entity.zombie.ambient master @a -23 49 0 1.0 0.65
-playsound minecraft:entity.zombie.ambient master @a -39 49 -7 0.8 0.8
+# --------------------------------------------------
+# ПОЯВЛЕНИЕ ИСТОЧНИКОВ ПАНИКИ
+# --------------------------------------------------
+
+# Зомби появляются возле реальных жителей,
+# а не в заранее заданных координатах старых домов.
+#
+# Позиция каждого моба вычисляется относительно
+# выбранного жителя. Высота также берётся от него.
+
+execute as @e[
+    type=minecraft:villager,
+    tag=oneblockplus_intro_villager,
+    limit=6,
+    sort=random
+] at @s run summon minecraft:zombie ~6 ~1 ~6 {
+    PersistenceRequired:1b,
+    Tags:["oneblockplus_intro_panic_source"]
+}
+
+# --------------------------------------------------
+# ЗВУКОВОЕ ОФОРМЛЕНИЕ
+# --------------------------------------------------
+
+# Звуки возле появившихся угроз.
+execute as @e[tag=oneblockplus_intro_panic_source] at @s run playsound minecraft:entity.zombie.ambient master @a ~ ~ ~ 1.0 0.65
+
+# Дополнительный общий тревожный звук.
+playsound minecraft:entity.villager.no master @a -18 70 0 1.4 0.65
+
+# --------------------------------------------------
+# ЗАВЕРШЕНИЕ
+# --------------------------------------------------
+
+tellraw @a {
+    "text":"One Block+: катастрофа началась...",
+    "color":"dark_red"
+}
