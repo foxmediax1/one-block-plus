@@ -741,10 +741,24 @@ public final class CinematicDimensionManager {
             ServerLevel level
     ) {
 
+        /*
+         * Останавливаем заражение и удаляем падающее ядро.
+         */
+        CinematicBedrockInfectionManager.stop(level);
+
+        /*
+         * Останавливаем метеориты.
+         */
         CinematicMeteorManager.stop(level);
 
+        /*
+         * Останавливаем эндерменов.
+         */
         CinematicEndermanRampageManager.stop(level);
 
+        /*
+         * Завершаем подготовку кинематографического мира.
+         */
         CinematicWorldBuildManager.finish(level);
 
         executeFunction(
