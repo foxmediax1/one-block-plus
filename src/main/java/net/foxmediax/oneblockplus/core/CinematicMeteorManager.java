@@ -38,7 +38,7 @@ public final class CinematicMeteorManager {
 
     private static final double MIN_TARGET_DISTANCE = 15.0D;
 
-    private static final int MAX_METEORS = 3;
+    private static final int MAX_METEORS = 8;
 
     /*
      * Все метеориты теперь некоторое время видны одновременно.
@@ -47,14 +47,24 @@ public final class CinematicMeteorManager {
 
     private static final int[] LAUNCH_DELAYS = {
             0,
-            10,
-            20
+            7,
+            14,
+            21,
+            28,
+            35,
+            42,
+            49
     };
 
     private static final double[][] APPROACH_OFFSETS = {
             {-34.0D, -26.0D},
             {32.0D, -30.0D},
-            {-24.0D, 34.0D}
+            {-24.0D, 34.0D},
+            {28.0D, 32.0D},
+            {-36.0D, 4.0D},
+            {36.0D, -4.0D},
+            {-4.0D, -36.0D},
+            {4.0D, 36.0D}
     };
 
     private static final double START_HEIGHT = 42.0D;
@@ -334,11 +344,33 @@ public final class CinematicMeteorManager {
             double[] offset =
                     APPROACH_OFFSETS[i];
 
+            /*
+             * Ограничиваем начальные координаты областью
+             * принудительно загруженных чанков кат-сцены.
+             */
+            double startX =
+                    Math.max(
+                            CENTER_X - 72.0D,
+                            Math.min(
+                                    CENTER_X + 72.0D,
+                                    target.position().x + offset[0]
+                            )
+                    );
+
+            double startZ =
+                    Math.max(
+                            CENTER_Z - 72.0D,
+                            Math.min(
+                                    CENTER_Z + 72.0D,
+                                    target.position().z + offset[1]
+                            )
+                    );
+
             Vec3 start =
-                    target.position().add(
-                            offset[0],
-                            START_HEIGHT,
-                            offset[1]
+                    new Vec3(
+                            startX,
+                            target.position().y + START_HEIGHT,
+                            startZ
                     );
 
             flights.add(
