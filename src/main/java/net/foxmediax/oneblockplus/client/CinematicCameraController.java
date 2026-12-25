@@ -367,10 +367,13 @@ public final class CinematicCameraController {
          * Маршрут рассчитывается по высоте уже загруженного мира.
          */
         List<Keyframe> path =
-                createGeneratedVillagePath(
+                CinematicVillageRoutePlanner.adapt(
                         level,
-                        initialPosition,
-                        initialLookAt
+                        createGeneratedVillagePath(
+                                level,
+                                initialPosition,
+                                initialLookAt
+                        )
                 );
 
         clientKeyframes =
