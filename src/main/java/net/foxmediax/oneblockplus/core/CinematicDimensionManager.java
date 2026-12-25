@@ -149,7 +149,7 @@ public final class CinematicDimensionManager {
     /**
      * Запускает генерацию и перемещение в тестовое измерение.
      */
-    private static int previewWorld(
+    public static int previewWorld(
             net.minecraft.commands.CommandSourceStack source
     ) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
 
