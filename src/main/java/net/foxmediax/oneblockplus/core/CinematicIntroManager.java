@@ -18,23 +18,17 @@ public final class CinematicIntroManager {
     private static final List<Identifier> REQUIRED_FUNCTIONS =
             List.of(
 
+                    PREVIEW_FUNCTION,
+
                     functionId("world_prepare"),
 
                     functionId("reset_fixed_layout"),
 
+                    functionId("build_landscape_in_dimension"),
+
                     functionId("build_landscape"),
 
-                    functionId("build_cliffs"),
-
-                    functionId("build_village"),
-
-                    functionId("build_gardens"),
-
-                    functionId("build_meadow"),
-
-                    functionId("build_life"),
-
-                    functionId("build_details")
+                    functionId("build_village")
             );
 
     private CinematicIntroManager() {
