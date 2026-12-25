@@ -2,18 +2,13 @@ package net.foxmediax.oneblockplus.client;
 
 import net.minecraft.server.level.ServerLevel;
 
-import net.minecraft.world.phys.Vec3;
-
 import java.util.List;
 
 /**
- * Выбирает постоянный кинематографический маршрут One Block+.
+ * Планировщик маршрута камеры для стандартной деревни Minecraft.
  *
- * Ранее этот класс пытался адаптировать маршрут
- * к случайным высотам окружающих построек.
- *
- * Теперь используется заранее подготовленный макет деревни,
- * поэтому маршрут всегда имеет фиксированные координаты.
+ * Использует маршрут, высоты которого рассчитываются
+ * по фактической поверхности кинематографического измерения.
  */
 public final class CinematicVillageRoutePlanner {
 
@@ -21,17 +16,21 @@ public final class CinematicVillageRoutePlanner {
     }
 
     /**
-     * Возвращает фиксированный маршрут.
+     * Возвращает маршрут с адаптированными высотами.
      *
-     * Параметры level и originalPath оставлены,
-     * чтобы не менять существующий вызов в
-     * CinematicCameraController.java.
+     * Геометрия маршрута рассчитывается в
+     * CinematicCameraController.createGeneratedVillagePath().
      */
     public static List<CinematicCameraController.Keyframe> adapt(
             ServerLevel level,
             List<CinematicCameraController.Keyframe> originalPath
     ) {
 
-        return CinematicVillageRoute.createFixedIntro();
+        if (originalPath == null || originalPath.isEmpty()) {
+
+            return CinematicVillageRoute.createFixedIntro();
+        }
+
+        return List.copyOf(originalPath);
     }
 }
