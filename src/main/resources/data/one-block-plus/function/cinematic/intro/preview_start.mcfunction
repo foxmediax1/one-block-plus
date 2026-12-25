@@ -1,2 +1,4 @@
-execute if entity @e[type=minecraft:marker,tag=oneblockplus_intro_built,limit=1] run tellraw @s {"text":"One Block+: деревня уже построена. Для повторного теста используй новый мир.","color":"yellow"}
-execute unless entity @e[type=minecraft:marker,tag=oneblockplus_intro_built,limit=1] run function one-block-plus:cinematic/intro/build_landscape
+# Предварительный просмотр использует
+# тот же макет, что и автоматическая кат-сцена.
+
+function one-block-plus:cinematic/intro/world_prepare
