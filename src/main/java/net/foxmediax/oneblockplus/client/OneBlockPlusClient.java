@@ -20,7 +20,6 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
-import net.foxmediax.oneblockplus.client.OneBlockParticlesClient;
 
 public final class OneBlockPlusClient implements ClientModInitializer {
 
@@ -38,8 +37,6 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-
-        OneBlockParticlesClient.register();
 
         CinematicCameraController.registerServerTick();
 
