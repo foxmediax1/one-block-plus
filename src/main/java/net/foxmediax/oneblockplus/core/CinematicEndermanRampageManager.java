@@ -34,7 +34,7 @@ import java.util.Set;
 
 public final class CinematicEndermanRampageManager {
 
-    private static final int MAX_ENDERMEN = 3;
+    private static final int MAX_ENDERMEN = 8;
 
     private static final int BUILDING_RADIUS = 7;
 
