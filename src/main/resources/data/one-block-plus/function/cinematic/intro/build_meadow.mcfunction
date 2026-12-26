@@ -121,5 +121,6 @@ summon minecraft:bee ~13 ~2 ~21
 
 tellraw @a {"text":"One Block+: парковая зона и фруктовый сад готовы!","color":"green"}
 
-# Начинаем появление жителей и животных.
-schedule function one-block-plus:cinematic/intro/build_life_in_dimension 20t replace
+# Не используем schedule:
+# следующий этап сохраняет исходную точку строительства.
+function one-block-plus:cinematic/intro/build_life
