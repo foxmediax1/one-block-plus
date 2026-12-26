@@ -3,9 +3,12 @@ package net.foxmediax.oneblockplus.client;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import net.minecraft.resources.ResourceKey;
+
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.resources.ResourceKey;
+
 import net.minecraft.world.level.Level;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -14,8 +17,13 @@ import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
+import net.foxmediax.oneblockplus.core.CinematicBedrockClusterManager;
+import net.foxmediax.oneblockplus.core.CinematicSculkSpreadManager;
+import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
+import net.foxmediax.oneblockplus.core.CinematicUnderworldCleanupManager;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public final class CinematicNarrationHud {
 
@@ -25,196 +33,298 @@ public final class CinematicNarrationHud {
     private static final int SUBTITLE_FADE_TICKS = 8;
 
     /*
-     * ЗАКАТ.
+     * --------------------------------------------------
+     * ЗАКАТ
+     * --------------------------------------------------
      */
-    private static final int SUNSET_START_TICK = 600;
 
-    private static final int SUNSET_END_TICK = 700;
+    private static final int SUNSET_START_TICK = 1880;
 
-    private static final int SUNSET_TIME_RATE = 110;
+    private static final int SUNSET_END_TICK = 3080;
 
     /*
-     * ЗАТЕМНЕНИЕ.
+     * За 1200 реальных тиков время мира должно пройти
+     * примерно 12000 игровых тиков.
      */
-    private static final int BLACK_FADE_START_TICK = 850;
-
-    private static final int BLACK_FADE_DURATION_TICKS = 200;
-
-    private static final int BLACK_HOLD_END_TICK = 1050;
-
-    private static final int IMAGE_RESTORE_DURATION_TICKS = 50;
+    private static final int SUNSET_TIME_RATE = 10;
 
     /*
-     * КАТАСТРОФА.
+     * --------------------------------------------------
+     * ПЕРВОЕ ЗАТЕМНЕНИЕ
+     * --------------------------------------------------
      */
-    private static final int DISASTER_START_TICK = 1070;
 
-    private static final int METEOR_START_TICK = 1105;
+    private static final int BLACK_FADE_START_TICK = 3080;
+
+    private static final int BLACK_FADE_DURATION_TICKS = 20;
+
+    private static final int BLACK_HOLD_END_TICK = 3460;
+
+    private static final int IMAGE_RESTORE_DURATION_TICKS = 20;
 
     /*
-     * Эндермены появляются после попаданий метеоритов.
+     * --------------------------------------------------
+     * КАТАСТРОФА
+     * --------------------------------------------------
      */
-    private static final int ENDERMEN_START_TICK = 1280;
+
+    private static final int DISASTER_START_TICK = 3460;
+
+    private static final int METEOR_START_TICK = 3660;
+
+    private static final int ENDERMEN_START_TICK = 3860;
 
     /*
-     * ПАДЕНИЕ БЕДРОКА И НАЧАЛО ЗАРАЖЕНИЯ.
+     * --------------------------------------------------
+     * БЕДРОК И ЗАРАЖЕНИЕ
+     * --------------------------------------------------
      */
-    /*
-     * ПАДЕНИЕ БЕДРОКА И НАЧАЛО ЗАРАЖЕНИЯ.
-     */
-    private static final int BEDROCK_INFECTION_START_TICK = 1450;
 
-    /*
-     * ПОДЪЁМ И РАЗРУШЕНИЕ МИРА.
-     */
-    private static final int WORLD_SHATTER_START_TICK = 1740;
+    private static final int BEDROCK_INFECTION_START_TICK = 4660;
 
-    /*
-     * ИСЧЕЗНОВЕНИЕ МИРА И ПЕРЕХОД В ПУСТОТУ.
-     */
-    private static final int VOID_FADE_START_TICK = 1860;
+    private static final int SCULK_SPREAD_START_TICK = 4960;
 
-    private static final int VOID_FADE_DURATION_TICKS = 12;
+    private static final int BEDROCK_SLAM_START_TICK = 5760;
 
-    private static final int VOID_HOLD_END_TICK = 2072;
+    private static final int WORLD_SHATTER_START_TICK = 5960;
 
-    private static final int VOID_REVEAL_DURATION_TICKS = 30;
+    private static final int UNDERWORLD_CLEANUP_START_TICK = 6080;
+
+    private static final int BEDROCK_CLUSTER_STOP_TICK = 6160;
 
     /*
-     * РАСКРЫТИЕ ПОСЛЕДНЕГО БЛОКА.
+     * --------------------------------------------------
+     * ПЕРЕХОД В ПУСТОТУ
+     * --------------------------------------------------
      */
-    private static final int ONE_BLOCK_REVEAL_START_TICK =
-            VOID_HOLD_END_TICK;
+
+    private static final int VOID_FADE_START_TICK = 6320;
+
+    private static final int VOID_FADE_DURATION_TICKS = 20;
 
     /*
-     * ФИНАЛЬНЫЙ ПЕРЕХОД В ИГРОВОЙ МИР.
+     * Чёрный экран удерживается до 7540 тиков.
+     * После первоначального затемнения это ровно 60 секунд.
      */
-    private static final int FINAL_TRANSITION_START_TICK = 2255;
+    private static final int VOID_HOLD_END_TICK = 7540;
 
-    private static final int FINAL_FLASH_DURATION_TICKS = 3;
-
-    private static final int FINAL_FADE_TO_BLACK_DURATION_TICKS = 12;
-
-    private static final int FINAL_FADE_IN_DURATION_TICKS = 60;
+    private static final int VOID_REVEAL_DURATION_TICKS = 20;
 
     /*
-     * Реплики рассказчика.
+     * --------------------------------------------------
+     * ОДИНОЧНЫЙ БЛОК
+     * --------------------------------------------------
      */
-    private static final List<NarrationCue> CUES = List.of(
 
-            new NarrationCue(
-                    12,
-                    110,
-                    "Эх... Мир прекрасен...."
-            ),
+    private static final int ONE_BLOCK_REVEAL_START_TICK = 7540;
 
-            new NarrationCue(
-                    180,
-                    340,
-                    "Уже как много миллионов лет, жизнь в этом мире процветает."
-            ),
+    /*
+     * --------------------------------------------------
+     * ФИНАЛЬНАЯ МОЛНИЯ
+     * --------------------------------------------------
+     */
 
-            new NarrationCue(
-                    390,
-                    550,
-                    "И будет продолжать процветать!"
-            ),
+    private static final int FINAL_TRANSITION_START_TICK = 8460;
 
-            new NarrationCue(
-                    1000,
-                    1105,
-                    "Но их счастье продлилось не долго."
-            ),
+    /*
+     * Белая вспышка длится 6 секунд.
+     */
+    private static final int FINAL_FLASH_DURATION_TICKS = 120;
 
-            new NarrationCue(
-                    1105,
-                    1275,
-                    "С неба начали падать метеориты."
-            ),
+    /*
+     * После возврата белый экран плавно исчезает.
+     */
+    private static final int FINAL_REVEAL_DURATION_TICKS = 20;
 
-            new NarrationCue(
-                    1280,
-                    1450,
-                    "А Эндер-мены стали разрушать всё на своём пути..."
-            ),
+    /*
+     * --------------------------------------------------
+     * ЗВУКИ ВО ВРЕМЯ ЗАТЕМНЕНИЯ
+     * --------------------------------------------------
+     */
 
-            new NarrationCue(
-                    1450,
-                    1531,
-                    "Но сама земля начала превращаться во что-то ужасное..."
-            ),
+    private static final int VOID_THUNDER_START_TICK = 6740;
 
-            new NarrationCue(
-                    1531,
-                    1740,
-                    "Но даже среди руин оставалась надежда..."
-            ),
+    /*
+     * --------------------------------------------------
+     * РЕПЛИКИ РАССКАЗЧИКА
+     * --------------------------------------------------
+     */
 
-            new NarrationCue(
-                    1740,
-                    1860,
-                    "И вскоре от этого мира не осталось ничего..."
-            ),
+    private static final List<NarrationCue> CUES =
+            List.of(
 
-            new NarrationCue(
-                    1865,
-                    2010,
-                    "Вот таким образом и начинается ваша история...."
-            ),
+                    /*
+                     * Первое появление деревни.
+                     */
+                    new NarrationCue(
+                            24,
+                            200,
+                            "Эх... Мир прекрасен...."
+                    ),
 
-            new NarrationCue(
-                    2105,
-                    2185,
-                    "Хм.... Так то лучше будет!"
-            ),
+                    /*
+                     * Дорожки и повседневная жизнь.
+                     */
+                    new NarrationCue(
+                            250,
+                            480,
+                            "Уже как много миллионов лет, жизнь в этом мире процветает."
+                    ),
 
-            new NarrationCue(
-                    2185,
-                    2215,
-                    "......"
-            ),
+                    /*
+                     * Камера отдаляется от деревни.
+                     */
+                    new NarrationCue(
+                            1530,
+                            1780,
+                            "И будет продолжать процветать!"
+                    ),
 
-            new NarrationCue(
-                    2215,
-                    2255,
-                    "Выпускай!"
-            )
-    );
+                    /*
+                     * Начало катастрофы.
+                     */
+                    new NarrationCue(
+                            3460,
+                            3660,
+                            "Но их счастье продлилось не долго."
+                    ),
+
+                    /*
+                     * Падение метеоритов.
+                     */
+                    new NarrationCue(
+                            3660,
+                            3860,
+                            "С неба начали падать метеориты."
+                    ),
+
+                    /*
+                     * Эндермены уничтожают дома.
+                     */
+                    new NarrationCue(
+                            3860,
+                            4260,
+                            "А Эндер-мены стали разрушать всё на своём пути..."
+                    ),
+
+                    /*
+                     * Появление бедрокового массива.
+                     */
+                    new NarrationCue(
+                            4660,
+                            4780,
+                            "И вдруг неожиданно с неба падает бедрок..."
+                    ),
+
+                    /*
+                     * Заражение мира.
+                     */
+                    new NarrationCue(
+                            4960,
+                            5360,
+                            "И весь мир исчезает с моментальной скоростью...."
+                    ),
+
+                    /*
+                     * Мир исчезает.
+                     */
+                    new NarrationCue(
+                            6160,
+                            6320,
+                            "Вот таким образом и начинается ваша история...."
+                    ),
+
+                    /*
+                     * Появление одиночного блока.
+                     */
+                    new NarrationCue(
+                            7740,
+                            7820,
+                            "Хм.... Так то лучше будет!"
+                    ),
+
+                    new NarrationCue(
+                            7820,
+                            7900,
+                            "Но.... что-то тут не хватает?"
+                    ),
+
+                    /*
+                     * Короткая реплика после тишины.
+                     */
+                    new NarrationCue(
+                            8100,
+                            8180,
+                            "...."
+                    ),
+
+                    /*
+                     * Финальная команда.
+                     */
+                    new NarrationCue(
+                            8380,
+                            8460,
+                            "Ноч, выпускай!"
+                    )
+            );
 
     private static volatile long sceneStartTimeNanos;
 
     private static boolean previousActive;
 
+    /*
+     * Состояние заката.
+     */
     private static boolean sunsetStarted;
 
     private static boolean sunsetFinished;
 
+    /*
+     * Состояние катастрофы.
+     */
     private static boolean disasterStarted;
 
     private static boolean meteorShowerStarted;
 
     private static boolean endermanRampageStarted;
 
+    /*
+     * Состояние бедрокового заражения.
+     */
     private static boolean bedrockInfectionStarted;
 
-    private static boolean worldShatterStarted;
+    private static boolean bedrockClusterStarted;
+
+    private static boolean sculkSpreadStarted;
+
+    private static boolean bedrockSlamStarted;
 
     /*
-     * Флаг раскрытия последнего блока.
+     * Состояние разрушения мира.
+     */
+    private static boolean worldShatterStarted;
+
+    private static boolean underworldCleanupStarted;
+
+    private static boolean bedrockClusterStopped;
+
+    /*
+     * Состояние одиночного блока.
      */
     private static boolean oneBlockRevealStarted;
 
     /*
+     * Звуки во время финального затемнения.
+     */
+    private static boolean voidThunderStarted;
+
+    /*
      * Измерение, в котором запущена сцена.
-     *
-     * Важно: после возврата игрока в основной мир
-     * команды очистки всё равно должны выполняться
-     * в cinematic_world.
      */
     private static ResourceKey<Level> sceneDimensionKey;
 
     /*
-     * Состояние финальной вспышки и раскрытия игрового мира.
+     * Финальная вспышка.
      */
     private static boolean finalTransitionTriggered;
 
@@ -235,36 +345,47 @@ public final class CinematicNarrationHud {
     public static void register() {
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic narration Mixin renderer initialized."
+                "Cinematic narration renderer initialized."
         );
     }
 
     /**
-     * Синхронизация сценария с камерой.
+     * Главная временная шкала сцены.
      */
     public static void tick(
             boolean cinematicActive
     ) {
 
         /*
-         * ЗАПУСК СЦЕНЫ.
+         * --------------------------------------------------
+         * НАЧАЛО КАТ-СЦЕНЫ
+         * --------------------------------------------------
          */
+
         if (cinematicActive && !previousActive) {
 
             sceneStartTimeNanos =
                     System.nanoTime();
 
             sunsetStarted = false;
-
             sunsetFinished = false;
 
             disasterStarted = false;
-
             meteorShowerStarted = false;
-
             endermanRampageStarted = false;
 
+            bedrockInfectionStarted = false;
+            bedrockClusterStarted = false;
+            sculkSpreadStarted = false;
+            bedrockSlamStarted = false;
+
+            worldShatterStarted = false;
+            underworldCleanupStarted = false;
+            bedrockClusterStopped = false;
+
             oneBlockRevealStarted = false;
+
+            voidThunderStarted = false;
 
             finalTransitionTriggered = false;
 
@@ -272,31 +393,32 @@ public final class CinematicNarrationHud {
 
             finalTransitionRevealStartNanos = 0L;
 
-            bedrockInfectionStarted = false;
-            worldShatterStarted = false;
-
-            Minecraft startClient =
+            Minecraft client =
                     Minecraft.getInstance();
 
             sceneDimensionKey =
-                    startClient.level == null
+                    client.level == null
                             ? null
-                            : startClient.level.dimension();
+                            : client.level.dimension();
 
             executeServerCommands(
                     "time set 1000",
                     "time rate 1",
-                    "gamerule minecraft:advance_time false"
+                    "gamerule minecraft:advance_time false",
+                    "weather clear"
             );
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic narration timeline started."
+                    "Cinematic story timeline started."
             );
         }
 
         /*
-         * ОСНОВНАЯ ВРЕМЕННАЯ ШКАЛА.
+         * --------------------------------------------------
+         * ОСНОВНАЯ ВРЕМЕННАЯ ШКАЛА
+         * --------------------------------------------------
          */
+
         if (cinematicActive && sceneStartTimeNanos > 0L) {
 
             double elapsedTicks =
@@ -304,8 +426,11 @@ public final class CinematicNarrationHud {
                             / NANOS_PER_TICK;
 
             /*
-             * ЗАКАТ.
+             * --------------------------------------------------
+             * ЗАКАТ И ПЕРЕХОД В НОЧЬ
+             * --------------------------------------------------
              */
+
             if (!sunsetStarted
                     && elapsedTicks >= SUNSET_START_TICK) {
 
@@ -329,18 +454,21 @@ public final class CinematicNarrationHud {
 
                 executeServerCommands(
                         "time rate 1",
-                        "time set 12000",
+                        "time set 13000",
                         "gamerule minecraft:advance_time false"
                 );
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic sunset transition completed."
+                        "Cinematic sunset completed."
                 );
             }
 
             /*
-             * НАЧАЛО КАТАСТРОФЫ.
+             * --------------------------------------------------
+             * НАЧАЛО КАТАСТРОФЫ
+             * --------------------------------------------------
              */
+
             if (!disasterStarted
                     && elapsedTicks >= DISASTER_START_TICK) {
 
@@ -356,8 +484,11 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * МЕТЕОРИТНЫЙ ДОЖДЬ.
+             * --------------------------------------------------
+             * МЕТЕОРИТНЫЙ ДОЖДЬ
+             * --------------------------------------------------
              */
+
             if (!meteorShowerStarted
                     && elapsedTicks >= METEOR_START_TICK) {
 
@@ -371,12 +502,11 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * ПОГРОМ ЭНДЕРМЕНОВ.
-             *
-             * Вместо фиксированных fill-команд
-             * запускается Java-менеджер, который
-             * разрушает реальные найденные здания.
+             * --------------------------------------------------
+             * ПОГРОМ ЭНДЕРМЕНОВ
+             * --------------------------------------------------
              */
+
             if (!endermanRampageStarted
                     && elapsedTicks >= ENDERMEN_START_TICK) {
 
@@ -390,11 +520,12 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * ЗАРАЖЕНИЕ БЕДРОКОМ.
-             *
-             * После разрушения деревни появляется падающее ядро,
-             * которое заражает землю и оставшиеся постройки.
+             * --------------------------------------------------
+             * ПАДЕНИЕ БЕДРОКОВОГО МАССИВА
+             * И НАЧАЛО ЗАРАЖЕНИЯ
+             * --------------------------------------------------
              */
+
             if (!bedrockInfectionStarted
                     && elapsedTicks >= BEDROCK_INFECTION_START_TICK) {
 
@@ -407,16 +538,69 @@ public final class CinematicNarrationHud {
                 );
             }
 
+            if (!bedrockClusterStarted
+                    && elapsedTicks >= BEDROCK_INFECTION_START_TICK) {
+
+                bedrockClusterStarted = true;
+
+                startBedrockCluster();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic bedrock cluster started."
+                );
+            }
+
             /*
-             * ПОДЪЁМ И РАЗРУШЕНИЕ МИРА.
-             *
-             * Блоки поднимаются и разлетаются,
-             * после чего территория исчезает.
+             * --------------------------------------------------
+             * РАСПРОСТРАНЕНИЕ СКАЛКА
+             * --------------------------------------------------
              */
+
+            if (!sculkSpreadStarted
+                    && elapsedTicks >= SCULK_SPREAD_START_TICK) {
+
+                sculkSpreadStarted = true;
+
+                startSculkSpread();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic sculk spread started."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * ПОДЪЁМ И УДАР БЕДРОКОВОГО МАССИВА
+             * --------------------------------------------------
+             */
+
+            if (!bedrockSlamStarted
+                    && elapsedTicks >= BEDROCK_SLAM_START_TICK) {
+
+                bedrockSlamStarted = true;
+
+                beginBedrockSlam();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic bedrock slam started."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * РАЗРУШЕНИЕ МИРА
+             * --------------------------------------------------
+             */
+
             if (!worldShatterStarted
                     && elapsedTicks >= WORLD_SHATTER_START_TICK) {
 
                 worldShatterStarted = true;
+
+                executeServerCommands(
+                        "time set 18000",
+                        "weather thunder 600"
+                );
 
                 startWorldShatter();
 
@@ -426,11 +610,98 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * ВТОРАЯ СЮЖЕТНАЯ СЦЕНА.
-             *
-             * После разрушения деревни раскрывается
-             * одинокий парящий блок травы.
+             * --------------------------------------------------
+             * УДАЛЕНИЕ НИЖНЕГО СЛОЯ ТЕРРИТОРИИ
+             * --------------------------------------------------
              */
+
+            if (!underworldCleanupStarted
+                    && elapsedTicks >= UNDERWORLD_CLEANUP_START_TICK) {
+
+                underworldCleanupStarted = true;
+
+                startUnderworldCleanup();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic underworld cleanup started."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * ОСТАНОВКА БЕДРОКОВОГО МАССИВА
+             * --------------------------------------------------
+             */
+
+            if (!bedrockClusterStopped
+                    && elapsedTicks >= BEDROCK_CLUSTER_STOP_TICK) {
+
+                bedrockClusterStopped = true;
+
+                stopBedrockCluster();
+
+                stopBedrockInfection();
+
+                stopSculkSpread();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic bedrock effects stopped."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * ЗАТЕМНЕНИЕ И ПЕРЕХОД В ПУСТОТУ
+             * --------------------------------------------------
+             */
+
+            if (elapsedTicks >= VOID_FADE_START_TICK
+                    && elapsedTicks < VOID_HOLD_END_TICK) {
+
+                /*
+                 * Затемнение экрана выполняется в renderScene().
+                 * Дополнительный эффект темноты помогает
+                 * убрать остаточное освещение мира.
+                 */
+                if (Math.abs(
+                        elapsedTicks - VOID_FADE_START_TICK
+                ) < 1.0D) {
+
+                    executeServerCommands(
+                            "effect give @a minecraft:darkness 60 0 true"
+                    );
+                }
+            }
+
+            /*
+             * --------------------------------------------------
+             * МОЛНИИ И ВЗРЫВЫ ЧЕРЕЗ 20 СЕКУНД
+             * ПОСЛЕ НАЧАЛА ФИНАЛЬНОЙ ТЕМНОТЫ
+             * --------------------------------------------------
+             */
+
+            if (!voidThunderStarted
+                    && elapsedTicks >= VOID_THUNDER_START_TICK) {
+
+                voidThunderStarted = true;
+
+                executeServerCommands(
+                        "playsound minecraft:entity.lightning_bolt.thunder master @a -18 64 0 4 0.7",
+                        "playsound minecraft:entity.generic.explode master @a -18 48 0 3 0.6",
+                        "playsound minecraft:entity.ender_dragon.growl master @a -18 64 0 2 0.5"
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "Void thunder and explosion sounds played."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * ПОЯВЛЕНИЕ ОДИНОЧНОГО БЛОКА
+             * --------------------------------------------------
+             */
+
             if (!oneBlockRevealStarted
                     && elapsedTicks >= ONE_BLOCK_REVEAL_START_TICK) {
 
@@ -440,18 +711,19 @@ public final class CinematicNarrationHud {
                         "function one-block-plus:cinematic/intro/reveal_one_block"
                 );
 
+                startOneBlockAnimation();
+
                 OneBlockPlus.LOGGER.info(
                         "Cinematic One Block reveal started."
                 );
             }
 
             /*
-             * ФИНАЛЬНЫЙ ПЕРЕХОД.
-             *
-             * Вспышка запускается в конце последнего кадра,
-             * после чего экран остаётся чёрным до возврата
-             * в основной игровой мир.
+             * --------------------------------------------------
+             * ФИНАЛЬНАЯ МОЛНИЯ
+             * --------------------------------------------------
              */
+
             if (!finalTransitionTriggered
                     && elapsedTicks >= FINAL_TRANSITION_START_TICK) {
 
@@ -465,18 +737,21 @@ public final class CinematicNarrationHud {
                 );
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic final world transition started."
+                        "Cinematic final lightning flash started."
                 );
             }
         }
 
         /*
-         * ЗАВЕРШЕНИЕ СЦЕНЫ.
+         * --------------------------------------------------
+         * ЗАВЕРШЕНИЕ СЦЕНЫ
+         * --------------------------------------------------
          */
+
         if (!cinematicActive && previousActive) {
 
             /*
-             * Возвращаем нормальную скорость игровых часов.
+             * Восстанавливаем нормальную скорость времени.
              */
             if (sunsetStarted && !sunsetFinished) {
 
@@ -488,26 +763,22 @@ public final class CinematicNarrationHud {
                 sunsetFinished = true;
             }
 
-            /*
-             * Останавливаем оставшиеся метеориты.
-             */
             stopMeteorShower();
 
-            /*
-             * Останавливаем эндерменов и их скрипт разрушения.
-             */
             stopEndermanRampage();
 
             stopBedrockInfection();
+
+            stopBedrockCluster();
+
+            stopSculkSpread();
+
             stopWorldShatter();
 
-            /*
-             * Убираем временных мобов старой системы
-             * и ускорение жителей.
-             *
-             * disaster_cleanup также вызывает
-             * очистку временного последнего блока.
-             */
+            stopUnderworldCleanup();
+
+            stopOneBlockAnimation();
+
             if (disasterStarted) {
 
                 executeServerCommands(
@@ -515,10 +786,14 @@ public final class CinematicNarrationHud {
                 );
             }
 
-            oneBlockRevealStarted = false;
-
             if (finalTransitionTriggered) {
 
+                /*
+                 * Камера завершилась после шестисекундной
+                 * белой вспышки и возвращения игрока.
+                 *
+                 * Начинаем плавно убирать белый экран.
+                 */
                 finalTransitionRevealStartNanos =
                         System.nanoTime();
 
@@ -529,13 +804,13 @@ public final class CinematicNarrationHud {
                 finalTransitionRevealStartNanos = 0L;
             }
 
+            sceneStartTimeNanos = 0L;
+
             /*
-             * Команды очистки уже поставлены в очередь
-             * для sceneDimensionKey, поэтому можно сбросить ключ.
+             * Команды остановки уже поставлены в очередь
+             * для правильного измерения.
              */
             sceneDimensionKey = null;
-
-            sceneStartTimeNanos = 0L;
 
             OneBlockPlus.LOGGER.info(
                     "Cinematic narration timeline finished."
@@ -546,259 +821,205 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Запускает метеоритный менеджер.
+     * Выполняет действие в измерении текущей кат-сцены.
      */
+    private static void runOnSceneLevel(
+            Consumer<ServerLevel> action
+    ) {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
+            return;
+        }
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+                action.accept(level);
+            }
+        });
+    }
+
+    /*
+     * --------------------------------------------------
+     * МЕТЕОРИТЫ
+     * --------------------------------------------------
+     */
+
     private static void startMeteorShower() {
 
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Cannot start meteors: server or scene dimension unavailable."
-            );
-
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-                CinematicMeteorManager.start(level);
-            }
-        });
+        runOnSceneLevel(
+                CinematicMeteorManager::start
+        );
     }
 
-    /**
-     * Запускает Java-сценарий разрушения деревни эндерменами.
-     */
-    private static void startEndermanRampage() {
-
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-                CinematicEndermanRampageManager.start(level);
-            }
-        });
-    }
-
-    /**
-     * Останавливает метеориты.
-     */
     private static void stopMeteorShower() {
 
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-                CinematicMeteorManager.stop(level);
-            }
-        });
+        runOnSceneLevel(
+                CinematicMeteorManager::stop
+        );
     }
 
-    /**
-     * Останавливает эндерменов и удаляет их временные сущности.
+    /*
+     * --------------------------------------------------
+     * ЭНДЕРМЕНЫ
+     * --------------------------------------------------
      */
+
+    private static void startEndermanRampage() {
+
+        runOnSceneLevel(
+                CinematicEndermanRampageManager::start
+        );
+    }
+
     private static void stopEndermanRampage() {
 
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-                CinematicEndermanRampageManager.stop(level);
-            }
-        });
+        runOnSceneLevel(
+                CinematicEndermanRampageManager::stop
+        );
     }
 
-    /**
-     * Запускает заражение бедроком.
+    /*
+     * --------------------------------------------------
+     * БЕДРОКОВОЕ ЗАРАЖЕНИЕ
+     * --------------------------------------------------
      */
+
     private static void startBedrockInfection() {
 
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Cannot start bedrock infection: server or scene dimension unavailable."
-            );
-
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-
-                CinematicBedrockInfectionManager.start(level);
-            }
-        });
+        runOnSceneLevel(
+                CinematicBedrockInfectionManager::start
+        );
     }
 
-    /**
-     * Останавливает заражение бедроком.
-     */
     private static void stopBedrockInfection() {
 
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-
-                CinematicBedrockInfectionManager.stop(level);
-            }
-        });
+        runOnSceneLevel(
+                CinematicBedrockInfectionManager::stop
+        );
     }
 
-    /**
-     * Запускает подъём и исчезновение мира.
+    /*
+     * --------------------------------------------------
+     * БЕДРОКОВЫЙ МАССИВ
+     * --------------------------------------------------
      */
+
+    private static void startBedrockCluster() {
+
+        runOnSceneLevel(
+                CinematicBedrockClusterManager::start
+        );
+    }
+
+    private static void beginBedrockSlam() {
+
+        runOnSceneLevel(
+                CinematicBedrockClusterManager::beginSlam
+        );
+    }
+
+    private static void stopBedrockCluster() {
+
+        runOnSceneLevel(
+                CinematicBedrockClusterManager::stop
+        );
+    }
+
+    /*
+     * --------------------------------------------------
+     * СКАЛК
+     * --------------------------------------------------
+     */
+
+    private static void startSculkSpread() {
+
+        runOnSceneLevel(
+                CinematicSculkSpreadManager::start
+        );
+    }
+
+    private static void stopSculkSpread() {
+
+        runOnSceneLevel(
+                CinematicSculkSpreadManager::stop
+        );
+    }
+
+    /*
+     * --------------------------------------------------
+     * РАЗРУШЕНИЕ МИРА
+     * --------------------------------------------------
+     */
+
     private static void startWorldShatter() {
 
-        Minecraft client =
-                Minecraft.getInstance();
-
-        MinecraftServer server =
-                client.getSingleplayerServer();
-
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
-
-        if (server == null || dimensionKey == null) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Cannot start world shatter: server or scene dimension unavailable."
-            );
-
-            return;
-        }
-
-        server.execute(() -> {
-
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
-
-            if (level != null) {
-
-                CinematicWorldShatterManager.start(level);
-            }
-        });
+        runOnSceneLevel(
+                CinematicWorldShatterManager::start
+        );
     }
 
-    /**
-     * Останавливает разрушение мира.
-     */
     private static void stopWorldShatter() {
 
-        Minecraft client =
-                Minecraft.getInstance();
+        runOnSceneLevel(
+                CinematicWorldShatterManager::stop
+        );
+    }
 
-        MinecraftServer server =
-                client.getSingleplayerServer();
+    /*
+     * --------------------------------------------------
+     * УДАЛЕНИЕ НИЖНЕЙ ТЕРРИТОРИИ
+     * --------------------------------------------------
+     */
 
-        ResourceKey<Level> dimensionKey =
-                sceneDimensionKey;
+    private static void startUnderworldCleanup() {
 
-        if (server == null || dimensionKey == null) {
-            return;
-        }
+        runOnSceneLevel(
+                CinematicUnderworldCleanupManager::start
+        );
+    }
 
-        server.execute(() -> {
+    private static void stopUnderworldCleanup() {
 
-            ServerLevel level =
-                    server.getLevel(dimensionKey);
+        runOnSceneLevel(
+                CinematicUnderworldCleanupManager::stop
+        );
+    }
 
-            if (level != null) {
+    /*
+     * --------------------------------------------------
+     * АНИМАЦИЯ ОДИНОЧНОГО БЛОКА
+     * --------------------------------------------------
+     */
 
-                CinematicWorldShatterManager.stop(level);
-            }
-        });
+    private static void startOneBlockAnimation() {
+
+        runOnSceneLevel(
+                CinematicOneBlockAnimationManager::start
+        );
+    }
+
+    private static void stopOneBlockAnimation() {
+
+        runOnSceneLevel(
+                CinematicOneBlockAnimationManager::stop
+        );
     }
 
     /**
-     * Выполняет серверные команды
-     * в измерении текущей кат-сцены.
+     * Выполняет команды в измерении кат-сцены.
      */
     private static void executeServerCommands(
             String... commands
@@ -831,7 +1052,12 @@ public final class CinematicNarrationHud {
                             .withLevel(targetLevel);
 
             for (String command : commands) {
-                server.getCommands().performPrefixedCommand(source, command);
+
+                server.getCommands()
+                        .performPrefixedCommand(
+                                source,
+                                command
+                        );
             }
         });
     }
@@ -875,7 +1101,7 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Рендерит затемнение и реплики основной кат-сцены.
+     * Рендерит затемнение и реплики рассказчика.
      */
     private static void renderScene(
             GuiGraphicsExtractor graphics,
@@ -899,7 +1125,10 @@ public final class CinematicNarrationHud {
                     0,
                     screenWidth,
                     screenHeight,
-                    withAlpha(0x000000, blackAlpha)
+                    withAlpha(
+                            0x000000,
+                            blackAlpha
+                    )
             );
         }
 
@@ -915,6 +1144,7 @@ public final class CinematicNarrationHud {
                     && elapsedTicks < cue.endTick()) {
 
                 activeCue = cue;
+
                 break;
             }
         }
@@ -924,18 +1154,15 @@ public final class CinematicNarrationHud {
         }
 
         int alpha =
-                calculateSubtitleAlpha(elapsedTicks, activeCue);
+                calculateSubtitleAlpha(
+                        elapsedTicks,
+                        activeCue
+                );
 
         if (alpha <= 0) {
             return;
         }
 
-        /*
-         * Отображение диалога через новый визуальный рендерер.
-         *
-         * Временная шкала и управление репликами остаются
-         * в CinematicNarrationHud.
-         */
         NarratorDialogueRenderer.render(
                 graphics,
                 client,
@@ -947,7 +1174,11 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Финальная вспышка, затемнение и раскрытие стартового острова.
+     * Финальная белая вспышка.
+     *
+     * Белый экран сохраняется на протяжении 120 тиков.
+     * После возврата игрока в основной мир он плавно
+     * исчезает, открывая игровой экран.
      */
     private static void renderFinalTransition(
             GuiGraphicsExtractor graphics,
@@ -965,16 +1196,16 @@ public final class CinematicNarrationHud {
         long now =
                 System.nanoTime();
 
-        int whiteAlpha = 0;
-        int blackAlpha = 0;
-
         long revealStart =
                 finalTransitionRevealStartNanos;
+
+        int whiteAlpha;
 
         if (revealStart <= 0L) {
 
             double transitionTicks =
-                    (now - transitionStart) / NANOS_PER_TICK;
+                    (now - transitionStart)
+                            / NANOS_PER_TICK;
 
             if (transitionTicks < FINAL_FLASH_DURATION_TICKS) {
 
@@ -982,42 +1213,44 @@ public final class CinematicNarrationHud {
 
             } else {
 
-                double fadeProgress =
-                        Math.clamp(
-                                (transitionTicks - FINAL_FLASH_DURATION_TICKS)
-                                        / FINAL_FADE_TO_BLACK_DURATION_TICKS,
-                                0.0D,
-                                1.0D
-                        );
-
-                blackAlpha =
-                        (int) (255.0D * smoothStep(fadeProgress));
+                /*
+                 * Камера должна завершить маршрут
+                 * одновременно с концом вспышки.
+                 *
+                 * В случае задержки сохраняем белый экран,
+                 * пока игрок не будет возвращён.
+                 */
+                whiteAlpha = 255;
             }
 
         } else {
 
             double revealTicks =
-                    (now - revealStart) / NANOS_PER_TICK;
+                    (now - revealStart)
+                            / NANOS_PER_TICK;
 
-            if (revealTicks >= FINAL_FADE_IN_DURATION_TICKS) {
+            if (revealTicks >= FINAL_REVEAL_DURATION_TICKS) {
 
                 finalTransitionStartNanos = 0L;
+
                 finalTransitionRevealStartNanos = 0L;
+
                 finalTransitionTriggered = false;
 
                 return;
             }
 
-            double revealProgress =
+            double progress =
                     Math.clamp(
-                            revealTicks / FINAL_FADE_IN_DURATION_TICKS,
+                            revealTicks / FINAL_REVEAL_DURATION_TICKS,
                             0.0D,
                             1.0D
                     );
 
-            blackAlpha =
+            whiteAlpha =
                     (int) (
-                            255.0D * (1.0D - smoothStep(revealProgress))
+                            255.0D
+                                    * (1.0D - smoothStep(progress))
                     );
         }
 
@@ -1028,24 +1261,16 @@ public final class CinematicNarrationHud {
                     0,
                     screenWidth,
                     screenHeight,
-                    withAlpha(0xFFFFFF, whiteAlpha)
-            );
-        }
-
-        if (blackAlpha > 0) {
-
-            graphics.fill(
-                    0,
-                    0,
-                    screenWidth,
-                    screenHeight,
-                    withAlpha(0x000000, blackAlpha)
+                    withAlpha(
+                            0xFFFFFF,
+                            whiteAlpha
+                    )
             );
         }
     }
 
     /**
-     * Затемнение вступительной сцены и переход в пустоту.
+     * Рассчитывает первое и второе затемнение.
      */
     private static int calculateBlackAlpha(
             double elapsedTicks
@@ -1101,7 +1326,7 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Второе затемнение после полного разрушения мира.
+         * Второе затемнение после исчезновения мира.
          */
         int voidAlpha;
 
@@ -1167,11 +1392,12 @@ public final class CinematicNarrationHud {
             double value
     ) {
 
-        return value * value * (3.0D - 2.0D * value);
+        return value * value
+                * (3.0D - 2.0D * value);
     }
 
     /**
-     * Плавное появление и исчезновение субтитров.
+     * Плавное появление и исчезновение реплик.
      */
     private static int calculateSubtitleAlpha(
             double elapsedTicks,
@@ -1199,9 +1425,6 @@ public final class CinematicNarrationHud {
         );
     }
 
-    /**
-     * Добавляет альфа-канал к цвету.
-     */
     private static int withAlpha(
             int color,
             int alpha
