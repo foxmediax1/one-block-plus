@@ -17,14 +17,16 @@ import org.lwjgl.glfw.GLFW;
 import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+
 import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
+
 import net.foxmediax.oneblockplus.network.WelcomeScreenPayload;
 import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
 public final class OneBlockPlusClient implements ClientModInitializer {
 
     /*
-     * Состояние HUD до начала катсцены.
+     * Состояние HUD до начала кат-сцены.
      */
     private static boolean previousHudHidden;
 
@@ -46,25 +48,53 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         CinematicNarrationHud.register();
 
         /*
-         * Обработка приветственного экрана.
+         * --------------------------------------------------
+         * ПРИВЕТСТВЕННЫЙ ЭКРАН И ПЕРЕХОД К ЗАГРУЗКЕ
+         * --------------------------------------------------
          */
+
         ClientPlayNetworking.registerGlobalReceiver(
                 WelcomeScreenPayload.TYPE,
                 (payload, context) -> {
 
-                    Minecraft client = context.client();
+                    Minecraft client =
+                            context.client();
 
                     client.execute(() -> {
 
                         /*
-                         * Шаг 10 означает, что сервер начал
-                         * переход к вступительной кат-сцене.
-                         *
-                         * Шаг меньше 10 может прийти после ошибки
-                         * и возвращает интерфейс к предыдущему шагу.
+                         * Сервер подтвердил прохождение всех
+                         * десяти шагов и начал подготовку сцены.
                          */
-                        welcomeIntroPending =
-                                payload.step() >= 10;
+                        if (payload.step() >= 10) {
+
+                            welcomeIntroPending = true;
+
+                            /*
+                             * Не оставляем WelcomeScreen ждать
+                             * автоматического закрытия.
+                             *
+                             * Сразу переключаем его на отдельный
+                             * экран загрузки.
+                             */
+                            if (!(client.screen
+                                    instanceof CinematicLoadingScreen)) {
+
+                                client.setScreen(
+                                        new CinematicLoadingScreen()
+                                );
+                            }
+
+                            return;
+                        }
+
+                        /*
+                         * Сервер вернул прогресс меньше 10/10.
+                         *
+                         * Это происходит, если подготовка сцены
+                         * завершилась ошибкой или была отменена.
+                         */
+                        welcomeIntroPending = false;
 
                         if (client.screen instanceof WelcomeScreen screen) {
 
@@ -73,7 +103,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                                     payload.language()
                             );
 
-                        } else if (payload.step() < 10) {
+                        } else {
 
                             client.setScreen(
                                     new WelcomeScreen(
@@ -87,17 +117,22 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         );
 
         /*
-         * Получение состояния административной панели.
+         * --------------------------------------------------
+         * СОСТОЯНИЕ АДМИНИСТРАТИВНОЙ ПАНЕЛИ
+         * --------------------------------------------------
          */
+
         ClientPlayNetworking.registerGlobalReceiver(
                 AdminPanelStatePayload.TYPE,
                 (payload, context) -> {
 
-                    Minecraft client = context.client();
+                    Minecraft client =
+                            context.client();
 
                     client.execute(() -> {
 
-                        if (client.screen instanceof AdminPanelScreen screen) {
+                        if (client.screen
+                                instanceof AdminPanelScreen screen) {
 
                             screen.updateServerState(payload);
                         }
@@ -106,8 +141,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         );
 
         /*
-         * Категория клавиш One Block+.
+         * --------------------------------------------------
+         * КАТЕГОРИЯ КЛАВИШ ONE BLOCK+
+         * --------------------------------------------------
          */
+
         KeyMapping.Category uiCategory =
                 KeyMapping.Category.register(
                         Identifier.fromNamespaceAndPath(
@@ -156,19 +194,30 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Обработка клиентских обновлений.
+         * --------------------------------------------------
+         * КЛИЕНТСКИЙ ЦИКЛ
+         * --------------------------------------------------
          */
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
+            /*
+             * Обновление клиентской камеры.
+             */
             CinematicCameraController.tick(client);
 
             /*
-             * Автоматически запускаем кат-сцену,
-             * когда игрок окажется в cinematic_world
-             * и приветственное окно уже закроется.
+             * --------------------------------------------------
+             * АВТОМАТИЧЕСКИЙ ЗАПУСК КАТ-СЦЕНЫ
+             * --------------------------------------------------
+             *
+             * Экран загрузки остаётся открытым.
+             *
+             * Поэтому здесь намеренно отсутствует проверка
+             * client.screen == null.
              */
+
             if (welcomeIntroPending
-                    && client.screen == null
                     && client.player != null
                     && client.level != null
                     && client.level.dimension().equals(
@@ -187,15 +236,40 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * Синхронизируем реплики с камерой.
+             * --------------------------------------------------
+             * ЗАКРЫТИЕ ЭКРАНА ЗАГРУЗКИ
+             * --------------------------------------------------
+             *
+             * Закрываем загрузку только после фактического
+             * запуска кинематографической камеры.
              */
+
+            if (client.screen instanceof CinematicLoadingScreen
+                    && CinematicCameraController.isActive()) {
+
+                client.setScreen(null);
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic loading screen closed. Camera is active."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * СИНХРОНИЗАЦИЯ РЕПЛИК РАССКАЗЧИКА
+             * --------------------------------------------------
+             */
+
             CinematicNarrationHud.tick(
                     CinematicCameraController.isActive()
             );
 
             /*
-             * Скрываем игровой HUD во время катсцены.
+             * --------------------------------------------------
+             * СКРЫТИЕ И ВОССТАНОВЛЕНИЕ HUD
+             * --------------------------------------------------
              */
+
             if (CinematicCameraController.isActive()) {
 
                 if (!hudStateCaptured) {
@@ -210,9 +284,6 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
             } else if (hudStateCaptured) {
 
-                /*
-                 * Возвращаем пользовательскую настройку HUD.
-                 */
                 client.options.hideGui =
                         previousHudHidden;
 
@@ -220,8 +291,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * F7 — кинематографический облёт деревни.
+             * --------------------------------------------------
+             * F7 — ПРЕДПРОСМОТР КАМЕРЫ
+             * --------------------------------------------------
              */
+
             while (playCameraTest.consumeClick()) {
 
                 if (client.player == null
@@ -242,8 +316,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * Shift + F6 — открыть или закрыть админ-панель.
+             * --------------------------------------------------
+             * SHIFT + F6 — АДМИНИСТРАТИВНАЯ ПАНЕЛЬ
+             * --------------------------------------------------
              */
+
             while (openAdminPanel.consumeClick()) {
 
                 boolean shiftDown =
@@ -284,8 +361,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * F8 — демонстрационный экран ApricityUI.
+             * --------------------------------------------------
+             * F8 — ДЕМОНСТРАЦИОННЫЙ ЭКРАН APRICITYUI
+             * --------------------------------------------------
              */
+
             while (openApricityDemo.consumeClick()) {
 
                 if (client.player == null
