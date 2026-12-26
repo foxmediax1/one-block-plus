@@ -106,7 +106,6 @@ setblock ~17 ~1 ~8 minecraft:allium
 setblock ~18 ~1 ~8 minecraft:pink_tulip
 setblock ~19 ~1 ~8 minecraft:blue_orchid
 
-# Вторая клумба.
 fill ~27 ~ ~6 ~29 ~ ~8 minecraft:dirt
 
 setblock ~27 ~1 ~6 minecraft:poppy
@@ -119,13 +118,14 @@ setblock ~29 ~1 ~7 minecraft:azure_bluet
 setblock ~28 ~1 ~8 minecraft:oxeye_daisy
 
 # --------------------------------------------------
-# ДОПОЛНИТЕЛЬНОЕ ДЕРЕВО И ЦВЕТОЧНАЯ ЛУЖАЙКА
+# ШТАТНОЕ БЕРЁЗОВОЕ ДЕРЕВО
 # --------------------------------------------------
 
-fill ~-32 ~1 ~5 ~-32 ~4 ~5 minecraft:birch_log
+place feature minecraft:birch ~-32 ~ ~5
 
-fill ~-34 ~4 ~3 ~-30 ~6 ~7 minecraft:birch_leaves[persistent=true]
-fill ~-33 ~5 ~4 ~-31 ~7 ~6 minecraft:birch_leaves[persistent=true]
+# --------------------------------------------------
+# ЦВЕТОЧНАЯ ЛУЖАЙКА
+# --------------------------------------------------
 
 setblock ~-29 ~1 ~5 minecraft:poppy
 setblock ~-28 ~1 ~5 minecraft:dandelion
@@ -133,6 +133,11 @@ setblock ~-27 ~1 ~6 minecraft:cornflower
 setblock ~-29 ~1 ~7 minecraft:azure_bluet
 setblock ~-26 ~1 ~8 minecraft:oxeye_daisy
 setblock ~-28 ~1 ~9 minecraft:pink_tulip
+
+setblock ~-34 ~1 ~8 minecraft:fern
+setblock ~-33 ~1 ~10 minecraft:short_grass
+setblock ~-31 ~1 ~11 minecraft:fern
+setblock ~-26 ~1 ~11 minecraft:short_grass
 
 # --------------------------------------------------
 # ДЕКОР ФЕРМЫ
@@ -143,14 +148,13 @@ setblock ~26 ~1 ~-10 minecraft:hay_block
 setblock ~25 ~1 ~-9 minecraft:barrel[facing=west]
 setblock ~26 ~1 ~-9 minecraft:composter
 
-# Небольшие декоративные фонари.
 fill ~25 ~1 ~-5 ~25 ~2 ~-5 minecraft:oak_fence
 setblock ~25 ~3 ~-5 minecraft:lantern
 
 fill ~28 ~1 ~-5 ~28 ~2 ~-5 minecraft:oak_fence
 setblock ~28 ~3 ~-5 minecraft:lantern
 
-tellraw @a {"text":"One Block+: дополнительные украшения деревни построены.","color":"green"}
+tellraw @a {"text":"One Block+: дополнительные украшения деревни готовы.","color":"green"}
 
 # --------------------------------------------------
 # МАРКЕР ЗАВЕРШЕНИЯ МАКЕТА
@@ -159,7 +163,5 @@ tellraw @a {"text":"One Block+: дополнительные украшения 
 # Центр площадки: X=-18, Z=0.
 # Маркер располагается на 125 блоков выше
 # рассчитанной высоты поверхности.
-#
-# CinematicWorldBuildManager ожидает именно эту позицию.
 
 setblock ~88 ~125 ~86 minecraft:structure_void
