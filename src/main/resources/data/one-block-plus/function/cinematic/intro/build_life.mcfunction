@@ -47,4 +47,4 @@ tellraw @a {"text":"One Block+: жители и животные появили�
 # ФИНАЛЬНЫЕ УКРАШЕНИЯ
 # --------------------------------------------------
 
-schedule function one-block-plus:cinematic/intro/build_details_in_dimension 20t replace
+function one-block-plus:cinematic/intro/build_details
