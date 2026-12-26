@@ -40,13 +40,13 @@ public final class CinematicNarrationHud {
 
     private static final int SUNSET_START_TICK = 1880;
 
-    private static final int SUNSET_END_TICK = 3080;
+    private static final int SUNSET_END_TICK = 2480;
 
     /*
      * За 1200 реальных тиков время мира должно пройти
      * примерно 12000 игровых тиков.
      */
-    private static final int SUNSET_TIME_RATE = 10;
+    private static final int SUNSET_TIME_RATE = 20;
 
     /*
      * --------------------------------------------------
@@ -54,11 +54,11 @@ public final class CinematicNarrationHud {
      * --------------------------------------------------
      */
 
-    private static final int BLACK_FADE_START_TICK = 3080;
+    private static final int BLACK_FADE_START_TICK = 2480;
 
     private static final int BLACK_FADE_DURATION_TICKS = 20;
 
-    private static final int BLACK_HOLD_END_TICK = 3460;
+    private static final int BLACK_HOLD_END_TICK = 2860;
 
     private static final int IMAGE_RESTORE_DURATION_TICKS = 20;
 
@@ -68,11 +68,11 @@ public final class CinematicNarrationHud {
      * --------------------------------------------------
      */
 
-    private static final int DISASTER_START_TICK = 3460;
+    private static final int DISASTER_START_TICK = 2860;
 
-    private static final int METEOR_START_TICK = 3660;
+    private static final int METEOR_START_TICK = 3060;
 
-    private static final int ENDERMEN_START_TICK = 3860;
+    private static final int ENDERMEN_START_TICK = 3260;
 
     /*
      * --------------------------------------------------
@@ -80,17 +80,17 @@ public final class CinematicNarrationHud {
      * --------------------------------------------------
      */
 
-    private static final int BEDROCK_INFECTION_START_TICK = 4660;
+    private static final int BEDROCK_INFECTION_START_TICK = 4060;
 
-    private static final int SCULK_SPREAD_START_TICK = 4960;
+    private static final int SCULK_SPREAD_START_TICK = 4360;
 
-    private static final int BEDROCK_SLAM_START_TICK = 5760;
+    private static final int BEDROCK_SLAM_START_TICK = 5160;
 
-    private static final int WORLD_SHATTER_START_TICK = 5960;
+    private static final int WORLD_SHATTER_START_TICK = 5360;
 
-    private static final int UNDERWORLD_CLEANUP_START_TICK = 6080;
+    private static final int UNDERWORLD_CLEANUP_START_TICK = 5480;
 
-    private static final int BEDROCK_CLUSTER_STOP_TICK = 6160;
+    private static final int BEDROCK_CLUSTER_STOP_TICK = 5560;
 
     /*
      * --------------------------------------------------
@@ -98,7 +98,7 @@ public final class CinematicNarrationHud {
      * --------------------------------------------------
      */
 
-    private static final int VOID_FADE_START_TICK = 6320;
+    private static final int VOID_FADE_START_TICK = 5720;
 
     private static final int VOID_FADE_DURATION_TICKS = 20;
 
@@ -106,7 +106,7 @@ public final class CinematicNarrationHud {
      * Чёрный экран удерживается до 7540 тиков.
      * После первоначального затемнения это ровно 60 секунд.
      */
-    private static final int VOID_HOLD_END_TICK = 7540;
+    private static final int VOID_HOLD_END_TICK = 6340;
 
     private static final int VOID_REVEAL_DURATION_TICKS = 20;
 
@@ -116,7 +116,7 @@ public final class CinematicNarrationHud {
      * --------------------------------------------------
      */
 
-    private static final int ONE_BLOCK_REVEAL_START_TICK = 7540;
+    private static final int ONE_BLOCK_REVEAL_START_TICK = 6340;
 
     /*
      * --------------------------------------------------
@@ -124,7 +124,7 @@ public final class CinematicNarrationHud {
      * --------------------------------------------------
      */
 
-    private static final int FINAL_TRANSITION_START_TICK = 8460;
+    private static final int FINAL_TRANSITION_START_TICK = 7260;
 
     /*
      * Белая вспышка длится 6 секунд.
@@ -135,6 +135,12 @@ public final class CinematicNarrationHud {
      * После возврата белый экран плавно исчезает.
      */
     private static final int FINAL_REVEAL_DURATION_TICKS = 20;
+
+    /*
+     * Затемнение остаётся заметным, но экран
+     * больше не становится полностью чёрным.
+     */
+    private static final int BLACK_SCREEN_ALPHA = 224;
 
     /*
      * --------------------------------------------------
@@ -152,118 +158,81 @@ public final class CinematicNarrationHud {
 
     private static final List<NarrationCue> CUES =
             List.of(
-
-                    /*
-                     * Первое появление деревни.
-                     */
                     new NarrationCue(
                             24,
                             200,
                             "Эх... Мир прекрасен...."
                     ),
 
-                    /*
-                     * Дорожки и повседневная жизнь.
-                     */
                     new NarrationCue(
                             250,
                             480,
                             "Уже как много миллионов лет, жизнь в этом мире процветает."
                     ),
 
-                    /*
-                     * Камера отдаляется от деревни.
-                     */
                     new NarrationCue(
                             1530,
                             1780,
                             "И будет продолжать процветать!"
                     ),
 
-                    /*
-                     * Начало катастрофы.
-                     */
                     new NarrationCue(
-                            3460,
-                            3660,
+                            2860,
+                            3060,
                             "Но их счастье продлилось не долго."
                     ),
 
-                    /*
-                     * Падение метеоритов.
-                     */
                     new NarrationCue(
-                            3660,
-                            3860,
+                            3060,
+                            3260,
                             "С неба начали падать метеориты."
                     ),
 
-                    /*
-                     * Эндермены уничтожают дома.
-                     */
                     new NarrationCue(
-                            3860,
-                            4260,
+                            3260,
+                            3660,
                             "А Эндер-мены стали разрушать всё на своём пути..."
                     ),
 
-                    /*
-                     * Появление бедрокового массива.
-                     */
                     new NarrationCue(
-                            4660,
-                            4780,
+                            4060,
+                            4180,
                             "И вдруг неожиданно с неба падает бедрок..."
                     ),
 
-                    /*
-                     * Заражение мира.
-                     */
                     new NarrationCue(
-                            4960,
-                            5360,
+                            4360,
+                            4760,
                             "И весь мир исчезает с моментальной скоростью...."
                     ),
 
-                    /*
-                     * Мир исчезает.
-                     */
                     new NarrationCue(
-                            6160,
-                            6320,
+                            5560,
+                            5720,
                             "Вот таким образом и начинается ваша история...."
                     ),
 
-                    /*
-                     * Появление одиночного блока.
-                     */
                     new NarrationCue(
-                            7740,
-                            7820,
+                            6540,
+                            6620,
                             "Хм.... Так то лучше будет!"
                     ),
 
                     new NarrationCue(
-                            7820,
-                            7900,
+                            6620,
+                            6700,
                             "Но.... что-то тут не хватает?"
                     ),
 
-                    /*
-                     * Короткая реплика после тишины.
-                     */
                     new NarrationCue(
-                            8100,
-                            8180,
+                            6900,
+                            6980,
                             "...."
                     ),
 
-                    /*
-                     * Финальная команда.
-                     */
                     new NarrationCue(
-                            8380,
-                            8460,
+                            7180,
+                            7260,
                             "Ноч, выпускай!"
                     )
             );
@@ -1301,12 +1270,12 @@ public final class CinematicNarrationHud {
 
             initialAlpha =
                     (int) (
-                            255.0D * smoothStep(progress)
+                            BLACK_SCREEN_ALPHA * smoothStep(progress)
                     );
 
         } else if (elapsedTicks < BLACK_HOLD_END_TICK) {
 
-            initialAlpha = 255;
+            initialAlpha = BLACK_SCREEN_ALPHA;
 
         } else {
 
@@ -1320,7 +1289,7 @@ public final class CinematicNarrationHud {
 
             initialAlpha =
                     (int) (
-                            255.0D
+                            BLACK_SCREEN_ALPHA
                                     * (1.0D - smoothStep(restoreProgress))
                     );
         }
@@ -1354,7 +1323,7 @@ public final class CinematicNarrationHud {
 
             voidAlpha =
                     (int) (
-                            255.0D * smoothStep(progress)
+                            BLACK_SCREEN_ALPHA * smoothStep(progress)
                     );
 
         } else if (elapsedTicks < VOID_HOLD_END_TICK) {
@@ -1373,7 +1342,7 @@ public final class CinematicNarrationHud {
 
             voidAlpha =
                     (int) (
-                            255.0D
+                            BLACK_SCREEN_ALPHA
                                     * (1.0D - smoothStep(progress))
                     );
 
