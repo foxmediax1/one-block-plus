@@ -20,26 +20,60 @@ import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
-import java.util.ArrayDeque;
+import java.util.BitSet;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
 
 public final class CinematicSculkSpreadManager {
 
-    private static final int CENTER_X = -18;
-    private static final int CENTER_Z = 0;
+    /*
+     * Границы 144 чанков,
+     * подготавливаемых CinematicWorldBuildManager.
+     *
+     * X: от -112 до 79.
+     * Z: от -96 до 95.
+     */
+    private static final int MIN_X = -112;
+    private static final int MAX_X = 79;
 
-    private static final int SPREAD_RADIUS = 58;
+    private static final int MIN_Z = -96;
+    private static final int MAX_Z = 95;
 
-    private static final int MAX_INFECTED_BLOCKS = 1600;
+    private static final int WORLD_WIDTH =
+            MAX_X - MIN_X + 1;
 
-    private static final int BLOCKS_PER_TICK = 12;
+    private static final int WORLD_DEPTH =
+            MAX_Z - MIN_Z + 1;
 
-    private static final int MAX_ATTEMPTS_PER_TICK = 96;
+    /*
+     * Глубина и высота заражения относительно поверхности.
+     *
+     * Это позволяет поглощать не только верхний слой,
+     * но и склоны, стены, дома и часть подземного рельефа.
+     */
+    private static final int SURFACE_DEPTH = 16;
+    private static final int SURFACE_HEIGHT = 24;
+
+    /*
+     * Количество слоёв в каждой вертикальной колонке.
+     */
+    private static final int VERTICAL_RANGE =
+            SURFACE_DEPTH + SURFACE_HEIGHT + 1;
+
+    /*
+     * Общее количество адресуемых блоков.
+     */
+    private static final int TOTAL_POSITIONS =
+            WORLD_WIDTH * WORLD_DEPTH * VERTICAL_RANGE;
+
+    /*
+     * Производительность обработки.
+     */
+    private static final int BLOCKS_PER_TICK = 6_000;
+    private static final int MAX_ATTEMPTS_PER_TICK = 24_000;
+
+    private static final int PARTICLE_INTERVAL = 512;
 
     private static final Map<
             ResourceKey<Level>,
@@ -55,11 +89,30 @@ public final class CinematicSculkSpreadManager {
 
         private final ServerLevel level;
 
-        private final Queue<BlockPos> frontier =
-                new ArrayDeque<>();
+        /*
+         * Высоты всех колонок кешируются один раз.
+         */
+        private final int[] surfaceHeights =
+                new int[WORLD_WIDTH * WORLD_DEPTH];
 
-        private final Set<BlockPos> queued =
-                new HashSet<>();
+        /*
+         * Компактная очередь.
+         *
+         * Индекс хранится как:
+         * columnIndex * VERTICAL_RANGE + layer.
+         */
+        private final int[] frontier =
+                new int[TOTAL_POSITIONS];
+
+        /*
+         * BitSet предотвращает повторное добавление
+         * одной и той же позиции.
+         */
+        private final BitSet queued =
+                new BitSet(TOTAL_POSITIONS);
+
+        private int frontierHead;
+        private int frontierTail;
 
         private int infected;
 
@@ -68,6 +121,158 @@ public final class CinematicSculkSpreadManager {
         ) {
 
             this.level = level;
+
+            cacheSurfaceHeights();
+        }
+
+        /**
+         * Сохраняет высоту поверхности каждой колонки.
+         */
+        private void cacheSurfaceHeights() {
+
+            for (int x = MIN_X; x <= MAX_X; x++) {
+
+                for (int z = MIN_Z; z <= MAX_Z; z++) {
+
+                    int columnIndex =
+                            getColumnIndex(x, z);
+
+                    surfaceHeights[columnIndex] =
+                            level.getHeight(
+                                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                    x,
+                                    z
+                            );
+                }
+            }
+        }
+
+        private int getSurfaceY(
+                int x,
+                int z
+        ) {
+
+            return surfaceHeights[
+                    getColumnIndex(x, z)
+                    ];
+        }
+
+        private int getColumnIndex(
+                int x,
+                int z
+        ) {
+
+            return (x - MIN_X) * WORLD_DEPTH
+                    + (z - MIN_Z);
+        }
+
+        /**
+         * Добавляет позицию в очередь только один раз.
+         */
+        private void enqueue(
+                int index
+        ) {
+
+            if (index < 0 || index >= TOTAL_POSITIONS) {
+                return;
+            }
+
+            if (queued.get(index)) {
+                return;
+            }
+
+            if (frontierTail >= frontier.length) {
+                return;
+            }
+
+            queued.set(index);
+
+            frontier[frontierTail++] = index;
+        }
+
+        /**
+         * Добавляет все соседние позиции.
+         */
+        private void enqueueNeighbors(
+                int index
+        ) {
+
+            int columnIndex =
+                    index / VERTICAL_RANGE;
+
+            int layer =
+                    index % VERTICAL_RANGE;
+
+            int x =
+                    MIN_X + columnIndex / WORLD_DEPTH;
+
+            int z =
+                    MIN_Z + columnIndex % WORLD_DEPTH;
+
+            for (int dx = -1; dx <= 1; dx++) {
+
+                for (int dy = -1; dy <= 1; dy++) {
+
+                    for (int dz = -1; dz <= 1; dz++) {
+
+                        if (dx == 0 && dy == 0 && dz == 0) {
+                            continue;
+                        }
+
+                        int nextX = x + dx;
+                        int nextZ = z + dz;
+                        int nextLayer = layer + dy;
+
+                        if (nextX < MIN_X || nextX > MAX_X
+                                || nextZ < MIN_Z || nextZ > MAX_Z
+                                || nextLayer < 0
+                                || nextLayer >= VERTICAL_RANGE) {
+
+                            continue;
+                        }
+
+                        int nextColumnIndex =
+                                getColumnIndex(
+                                        nextX,
+                                        nextZ
+                                );
+
+                        int nextIndex =
+                                nextColumnIndex * VERTICAL_RANGE
+                                        + nextLayer;
+
+                        enqueue(nextIndex);
+                    }
+                }
+            }
+        }
+
+        /**
+         * Преобразует индекс очереди в координату Minecraft.
+         */
+        private BlockPos getBlockPosition(
+                int index
+        ) {
+
+            int columnIndex =
+                    index / VERTICAL_RANGE;
+
+            int layer =
+                    index % VERTICAL_RANGE;
+
+            int x =
+                    MIN_X + columnIndex / WORLD_DEPTH;
+
+            int z =
+                    MIN_Z + columnIndex % WORLD_DEPTH;
+
+            int surfaceY =
+                    surfaceHeights[columnIndex];
+
+            int y =
+                    surfaceY - SURFACE_DEPTH + layer;
+
+            return new BlockPos(x, y, z);
         }
     }
 
@@ -89,7 +294,8 @@ public final class CinematicSculkSpreadManager {
     }
 
     /**
-     * Запускает вторую волну заражения скалком.
+     * Запускает вторую волну заражения
+     * по всей подготовленной области.
      */
     public static void start(
             ServerLevel level
@@ -98,6 +304,11 @@ public final class CinematicSculkSpreadManager {
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Sculk spread cancelled: wrong dimension."
+            );
+
             return;
         }
 
@@ -107,55 +318,45 @@ public final class CinematicSculkSpreadManager {
                 new SculkSession(level);
 
         /*
-         * Начинаем распространение кольцом вокруг
-         * центрального очага бедрокового заражения.
-         *
-         * Несколько стартовых точек позволяют создать
-         * широкую волну, а не узкую дорожку.
+         * Начальная волна формируется по каждой колонке.
+         * Это гарантирует покрытие всей поверхности,
+         * даже если отдельные склоны не соединены блоками.
          */
-        int[][] seeds = {
-                {8, 0},
-                {-8, 0},
-                {0, 8},
-                {0, -8},
-                {6, 6},
-                {-6, 6},
-                {6, -6},
-                {-6, -6},
-                {10, 4},
-                {-10, 4},
-                {10, -4},
-                {-10, -4}
-        };
+        int startingPoints = 0;
 
-        for (int[] seed : seeds) {
+        for (int x = MIN_X; x <= MAX_X; x++) {
 
-            int x =
-                    CENTER_X + seed[0];
+            for (int z = MIN_Z; z <= MAX_Z; z++) {
 
-            int z =
-                    CENTER_Z + seed[1];
+                int surfaceY =
+                        session.getSurfaceY(x, z);
 
-            int surfaceY =
-                    level.getHeight(
-                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                            x,
-                            z
-                    );
+                int columnIndex =
+                        session.getColumnIndex(x, z);
 
-            BlockPos position =
-                    new BlockPos(
-                            x,
-                            surfaceY - 1,
-                            z
-                    ).immutable();
+                /*
+                 * Верхний блок поверхности находится
+                 * на один блок ниже высоты heightmap.
+                 */
+                int layer =
+                        SURFACE_DEPTH - 1;
 
-            if (session.queued.add(position)) {
-                session.frontier.add(position);
+                int index =
+                        columnIndex * VERTICAL_RANGE
+                                + layer;
+
+                session.enqueue(index);
+
+                startingPoints++;
             }
         }
 
-        if (session.frontier.isEmpty()) {
+        if (session.frontierTail == 0) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Sculk spread has no valid starting positions."
+            );
+
             return;
         }
 
@@ -166,23 +367,19 @@ public final class CinematicSculkSpreadManager {
 
         Vec3 center =
                 new Vec3(
-                        CENTER_X + 0.5D,
-                        level.getHeight(
-                                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                                CENTER_X,
-                                CENTER_Z
-                        ),
-                        CENTER_Z + 0.5D
+                        -17.5D,
+                        session.getSurfaceY(-18, 0),
+                        0.5D
                 );
 
         sendParticles(
                 level,
                 ParticleTypes.PORTAL,
                 center,
-                85,
-                2.0D,
-                1.0D,
-                2.0D,
+                100,
+                3.0D,
+                1.5D,
+                3.0D,
                 0.2D
         );
 
@@ -190,18 +387,23 @@ public final class CinematicSculkSpreadManager {
                 level,
                 ParticleTypes.ELECTRIC_SPARK,
                 center,
-                50,
-                2.0D,
-                1.0D,
-                2.0D,
+                60,
+                3.0D,
+                1.5D,
+                3.0D,
                 0.15D
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic sculk infection started."
+                "Cinematic full-world sculk infection started. Initial surface points: {}. Total addressable positions: {}.",
+                startingPoints,
+                TOTAL_POSITIONS
         );
     }
 
+    /**
+     * Главный серверный цикл.
+     */
     private static void tick(
             MinecraftServer server
     ) {
@@ -217,12 +419,17 @@ public final class CinematicSculkSpreadManager {
             SculkSession session =
                     iterator.next().getValue();
 
-            if (session.level.players().isEmpty()
-                    || session.infected >= MAX_INFECTED_BLOCKS
-                    || session.frontier.isEmpty()) {
+            if (session.level.players().isEmpty()) {
+
+                iterator.remove();
+
+                continue;
+            }
+
+            if (session.frontierHead >= session.frontierTail) {
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic sculk spread finished. Replaced blocks: {}.",
+                        "Cinematic full-world sculk spread finished. Replaced blocks: {}.",
                         session.infected
                 );
 
@@ -235,58 +442,76 @@ public final class CinematicSculkSpreadManager {
         }
     }
 
+    /**
+     * Обрабатывает одну порцию блоков.
+     */
     private static void spreadBatch(
             SculkSession session
     ) {
 
         int changedThisTick = 0;
-
         int attempts = 0;
 
         while (changedThisTick < BLOCKS_PER_TICK
                 && attempts < MAX_ATTEMPTS_PER_TICK
-                && !session.frontier.isEmpty()
-                && session.infected < MAX_INFECTED_BLOCKS) {
+                && session.frontierHead < session.frontierTail) {
 
             attempts++;
 
+            int index =
+                    session.frontier[
+                            session.frontierHead++
+                            ];
+
             BlockPos position =
-                    session.frontier.poll();
+                    session.getBlockPosition(index);
 
-            if (position == null) {
-                break;
-            }
-
-            if (!isInsideArea(position)) {
-                continue;
-            }
-
-            if (!infectBlock(session, position)) {
+            if (!infectBlock(
+                    session,
+                    position
+            )) {
                 continue;
             }
 
             changedThisTick++;
+
+            session.enqueueNeighbors(index);
+        }
+
+        if (session.frontierHead >= session.frontierTail) {
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic sculk wave reached its end. Replaced blocks: {}.",
+                    session.infected
+            );
         }
     }
 
+    /**
+     * Заменяет блок скалком.
+     */
     private static boolean infectBlock(
             SculkSession session,
             BlockPos position
     ) {
 
+        ServerLevel level =
+                session.level;
+
         BlockState oldState =
-                session.level.getBlockState(position);
+                level.getBlockState(position);
 
         if (!isInfectable(
-                session.level,
+                level,
                 position,
                 oldState
         )) {
+
             return false;
         }
 
         boolean replaced =
-                session.level.setBlock(
+                level.setBlock(
                         position,
                         Blocks.SCULK.defaultBlockState(),
                         3
@@ -298,45 +523,42 @@ public final class CinematicSculkSpreadManager {
 
         session.infected++;
 
-        Vec3 center =
-                Vec3.atCenterOf(position);
+        if (session.infected % PARTICLE_INTERVAL == 0) {
 
-        if (session.infected % 3 == 0) {
+            Vec3 center =
+                    Vec3.atCenterOf(position);
 
             sendParticles(
-                    session.level,
+                    level,
                     ParticleTypes.PORTAL,
                     center,
-                    4,
-                    0.25D,
-                    0.2D,
-                    0.25D,
-                    0.04D
+                    12,
+                    0.7D,
+                    0.4D,
+                    0.7D,
+                    0.08D
             );
-        }
-
-        if (session.infected % 7 == 0) {
 
             sendParticles(
-                    session.level,
+                    level,
                     ParticleTypes.ELECTRIC_SPARK,
                     center,
-                    3,
-                    0.2D,
-                    0.25D,
-                    0.2D,
+                    8,
+                    0.5D,
+                    0.4D,
+                    0.5D,
                     0.06D
             );
         }
 
-        enqueueNeighbors(
-                session,
-                position
-        );
-
         return true;
     }
 
+    /**
+     * Проверяет, можно ли заменить блок.
+     *
+     * Вода и бедрок разрешены для заражения.
+     */
     private static boolean isInfectable(
             ServerLevel level,
             BlockPos position,
@@ -347,18 +569,16 @@ public final class CinematicSculkSpreadManager {
             return false;
         }
 
-        if (!state.getFluidState().isEmpty()) {
-            return false;
-        }
-
-        if (state.is(Blocks.BEDROCK)
-                || state.is(Blocks.SCULK)
+        if (state.is(Blocks.SCULK)
                 || state.is(Blocks.BARRIER)
                 || state.is(Blocks.STRUCTURE_VOID)) {
 
             return false;
         }
 
+        /*
+         * Сохраняем контейнеры и блоки с BlockEntity.
+         */
         if (level.getBlockEntity(position) != null) {
             return false;
         }
@@ -366,69 +586,9 @@ public final class CinematicSculkSpreadManager {
         return true;
     }
 
-    private static boolean isInsideArea(
-            BlockPos position
-    ) {
-
-        double dx =
-                position.getX() - CENTER_X;
-
-        double dz =
-                position.getZ() - CENTER_Z;
-
-        return dx * dx + dz * dz
-                <= SPREAD_RADIUS * SPREAD_RADIUS;
-    }
-
     /**
-     * Соседние позиции на той же поверхности.
-     *
-     * Равнинное измерение имеет постоянную высоту,
-     * поэтому волна хорошо расходится по горизонтали.
+     * Отправляет частицы игрокам измерения.
      */
-    private static void enqueueNeighbors(
-            SculkSession session,
-            BlockPos position
-    ) {
-
-        enqueue(
-                session,
-                position.offset(1, 0, 0)
-        );
-
-        enqueue(
-                session,
-                position.offset(-1, 0, 0)
-        );
-
-        enqueue(
-                session,
-                position.offset(0, 0, 1)
-        );
-
-        enqueue(
-                session,
-                position.offset(0, 0, -1)
-        );
-    }
-
-    private static void enqueue(
-            SculkSession session,
-            BlockPos position
-    ) {
-
-        BlockPos immutable =
-                position.immutable();
-
-        if (!isInsideArea(immutable)) {
-            return;
-        }
-
-        if (session.queued.add(immutable)) {
-            session.frontier.add(immutable);
-        }
-    }
-
     private static <T extends ParticleOptions> void sendParticles(
             ServerLevel level,
             T particle,
@@ -455,6 +615,9 @@ public final class CinematicSculkSpreadManager {
         );
     }
 
+    /**
+     * Останавливает распространение.
+     */
     public static void stop(
             ServerLevel level
     ) {
@@ -470,6 +633,10 @@ public final class CinematicSculkSpreadManager {
                     "Cinematic sculk spread stopped. Replaced blocks: {}.",
                     session.infected
             );
+
+            session.frontierHead = 0;
+            session.frontierTail = 0;
+            session.queued.clear();
         }
     }
 }
