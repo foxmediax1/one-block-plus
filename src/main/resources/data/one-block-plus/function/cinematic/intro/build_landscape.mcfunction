@@ -12,16 +12,12 @@ gamerule minecraft:advance_weather false
 gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing true
 
-# Область камеры остаётся загруженной.
-forceload add -112 -112 96 96
-
-# Строительство выполняется относительно точки:
-# X=-18, Y=фактическая высота поверхности, Z=0.
-#
 # Сначала устанавливаем штатные дома.
 function one-block-plus:cinematic/intro/build_village
 
-# Затем ферму, пасеку, парк и сад.
+# Затем ферму, пасеку, парк, жителей и декорации.
+# Все этапы вызываются непосредственно,
+# чтобы сохранить исходную позицию строительства.
 function one-block-plus:cinematic/intro/build_gardens
 
-tellraw @a {"text":"One Block+: строительство деревни на поверхности началось.","color":"green"}
+tellraw @a {"text":"One Block+: строительство деревни на поверхности завершено.","color":"green"}
