@@ -7,7 +7,10 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public final class CinematicVillageRoutePlanner {
@@ -17,11 +20,8 @@ public final class CinematicVillageRoutePlanner {
 
     private static final int SCAN_RADIUS = 60;
 
-    private static final double MIN_CAMERA_RADIUS = 44.0D;
-    private static final double MAX_CAMERA_RADIUS = 60.0D;
-
-    private static final int CAMERA_CLEARANCE = 25;
-    private static final int WIDE_CAMERA_CLEARANCE = 38;
+    private static final int CAMERA_CLEARANCE = 12;
+    private static final int WIDE_CAMERA_CLEARANCE = 48;
 
     private static final Vec3 LAST_BLOCK =
             new Vec3(64.5D, 180.5D, 0.5D);
@@ -36,6 +36,7 @@ public final class CinematicVillageRoutePlanner {
             int maxZ,
             int maxPlankY
     ) {
+
         double centerX() {
             return (minX + maxX) / 2.0D;
         }
@@ -43,18 +44,16 @@ public final class CinematicVillageRoutePlanner {
         double centerZ() {
             return (minZ + maxZ) / 2.0D;
         }
-
-        double halfWidth() {
-            return (maxX - minX) / 2.0D;
-        }
-
-        double halfDepth() {
-            return (maxZ - minZ) / 2.0D;
-        }
     }
 
     /**
-     * Строит маршрут на основе фактических построек деревни.
+     * Создаёт полный маршрут вступительной сцены.
+     *
+     * Общая длительность маршрута:
+     * 8580 тиков = 7 минут 9 секунд.
+     *
+     * Длительность сегмента задаётся в Keyframe,
+     * который является конечной точкой сегмента.
      */
     public static List<CinematicCameraController.Keyframe> adapt(
             ServerLevel level,
@@ -62,7 +61,7 @@ public final class CinematicVillageRoutePlanner {
     ) {
 
         if (!level.dimension().equals(
-                net.foxmediax.oneblockplus.core.CinematicDimensionManager.DIMENSION_KEY
+                CinematicDimensionManager.DIMENSION_KEY
         )) {
 
             OneBlockPlus.LOGGER.error(
@@ -82,13 +81,17 @@ public final class CinematicVillageRoutePlanner {
             );
 
             int groundY =
-                    getSurfaceY(level, ANCHOR_X, ANCHOR_Z);
+                    getSurfaceY(
+                            level,
+                            ANCHOR_X,
+                            ANCHOR_Z
+                    );
 
             bounds = new VillageBounds(
-                    ANCHOR_X - 22,
-                    ANCHOR_X + 22,
-                    ANCHOR_Z - 22,
-                    ANCHOR_Z + 22,
+                    ANCHOR_X - 28,
+                    ANCHOR_X + 28,
+                    ANCHOR_Z - 28,
+                    ANCHOR_Z + 28,
                     groundY + 8
             );
         }
@@ -107,270 +110,703 @@ public final class CinematicVillageRoutePlanner {
                 );
 
         int roofY =
-                bounds.maxPlankY();
-
-        double radius =
-                Math.clamp(
-                        Math.max(
-                                bounds.halfWidth(),
-                                bounds.halfDepth()
-                        ) + 24.0D,
-                        MIN_CAMERA_RADIUS,
-                        MAX_CAMERA_RADIUS
+                Math.max(
+                        bounds.maxPlankY(),
+                        groundY + 8
                 );
 
-        Vec3 center =
+        Vec3 villageCenter =
                 new Vec3(
                         centerX,
-                        groundY + 4.0D,
+                        groundY + 5.0D,
                         centerZ
                 );
 
         /*
-         * Точки для осмотра отдельных частей деревни.
+         * Дорожки возле центральной части деревни.
          */
-        Vec3 northWest =
-                targetAt(
-                        bounds,
-                        0.25D,
-                        0.25D,
-                        groundY
+        Vec3 roadTarget =
+                new Vec3(
+                        -14.0D,
+                        groundY + 2.0D,
+                        3.0D
                 );
-
-        Vec3 southWest =
-                targetAt(
-                        bounds,
-                        0.25D,
-                        0.75D,
-                        groundY
-                );
-
-        Vec3 northEast =
-                targetAt(
-                        bounds,
-                        0.75D,
-                        0.25D,
-                        groundY
-                );
-
-        Vec3 southEast =
-                targetAt(
-                        bounds,
-                        0.75D,
-                        0.75D,
-                        groundY
-                );
-
-        int wideHeight =
-                roofY + WIDE_CAMERA_CLEARANCE;
-
-        int closeHeight =
-                roofY + CAMERA_CLEARANCE;
 
         /*
-         * Сохраняем продолжительность исходных сегментов.
-         *
-         * Поэтому существующая временная шкала сцены
-         * остаётся прежней.
+         * Грядка и фермерское поле.
          */
-        return List.of(
-
-                // 1. Общий обзор с северной стороны.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
+        Vec3 farmTarget =
+                new Vec3(
                         0.0D,
-                        -1.0D,
-                        center,
-                        wideHeight,
-                        0
-                ),
+                        groundY + 2.0D,
+                        -12.0D
+                );
 
-                // 2. Западная часть деревни.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        -1.0D,
-                        -0.4D,
-                        northWest,
-                        closeHeight,
-                        180
-                ),
+        /*
+         * Пасека и пчёлы.
+         */
+        Vec3 beeTarget =
+                new Vec3(
+                        -7.0D,
+                        groundY + 4.0D,
+                        20.0D
+                );
 
-                // 3. Юго-западная часть.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        -1.0D,
-                        0.45D,
-                        southWest,
-                        closeHeight,
-                        160
-                ),
+        /*
+         * Реальный дом выбирается по расположению
+         * деревянных блоков уже построенной деревни.
+         */
+        Vec3 houseTarget =
+                targetAt(
+                        bounds,
+                        0.25D,
+                        0.35D,
+                        groundY
+                );
 
-                // 4. Южная часть.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        0.0D,
-                        1.0D,
-                        southWest,
-                        closeHeight,
-                        160
-                ),
+        List<CinematicCameraController.Keyframe> frames =
+                new ArrayList<>();
 
-                // 5. Юго-восточная часть.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        0.45D,
-                        southEast,
-                        closeHeight,
-                        160
-                ),
+        /*
+         * --------------------------------------------------
+         * 00:00–00:12
+         * ОБЩИЙ ПЛАН ДЕРЕВНИ
+         * --------------------------------------------------
+         */
 
-                // 6. Северо-восточная часть.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        -0.45D,
-                        northEast,
-                        closeHeight,
-                        200
-                ),
-
-                // 7. Переход к общей панораме.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        -0.7D,
-                        center,
-                        wideHeight,
-                        1
-                ),
-
-                // 8. Удержание общего плана.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        -0.7D,
-                        center,
-                        wideHeight,
-                        290
-                ),
-
-                // 9. Первый участок деревни.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        -0.3D,
-                        northWest,
-                        closeHeight,
-                        100
-                ),
-
-                // 10. Второй участок.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        0.1D,
-                        northEast,
-                        closeHeight,
-                        90
-                ),
-
-                // 11. Третий участок.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        0.55D,
-                        southEast,
-                        closeHeight,
-                        90
-                ),
-
-                // 12. Возвращение к общей панораме.
-                frame(
-                        level,
-                        centerX,
-                        centerZ,
-                        radius,
-                        1.0D,
-                        -0.7D,
-                        center,
-                        wideHeight,
-                        100
-                ),
-
-                // 13. Переход к последнему блоку.
-                new CinematicCameraController.Keyframe(
-                        new Vec3(
-                                64.5D,
-                                148.0D,
-                                -48.0D
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 0.5D,
+                        Math.max(
+                                roofY + WIDE_CAMERA_CLEARANCE,
+                                groundY + 48.0D
                         ),
-                        LAST_BLOCK,
-                        220
+                        centerZ - 70.0D
                 ),
-
-                // 14. Приближение к последнему блоку.
-                new CinematicCameraController.Keyframe(
-                        new Vec3(
-                                52.0D,
-                                176.0D,
-                                -18.0D
-                        ),
-                        LAST_BLOCK,
-                        120
-                ),
-
-                // 15. Удержание финального кадра.
-                new CinematicCameraController.Keyframe(
-                        new Vec3(
-                                52.0D,
-                                176.0D,
-                                -18.0D
-                        ),
-                        LAST_BLOCK,
-                        80
-                )
+                villageCenter,
+                0,
+                240
         );
+
+        /*
+         * --------------------------------------------------
+         * 00:12–00:24
+         * ДОРОЖКИ И ПРОГУЛИВАЮЩИЕСЯ ЖИТЕЛИ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX - 34.0D,
+                        groundY + CAMERA_CLEARANCE,
+                        centerZ - 18.0D
+                ),
+                roadTarget,
+                40,
+                200
+        );
+
+        /*
+         * --------------------------------------------------
+         * 00:24–00:39
+         * ФЕРМА И ФЕРМЕР
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        15.0D,
+                        groundY + 13.0D,
+                        -15.0D
+                ),
+                farmTarget,
+                40,
+                260
+        );
+
+        /*
+         * --------------------------------------------------
+         * 00:39–01:09
+         * ПАСЕКА И ПЧЁЛЫ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        -25.0D,
+                        groundY + 15.0D,
+                        27.0D
+                ),
+                beeTarget,
+                60,
+                540
+        );
+
+        /*
+         * --------------------------------------------------
+         * 01:09–01:16.5
+         * ПРИБЛИЖЁННЫЙ ВИД ДЕРЕВНИ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX - 42.0D,
+                        roofY + 30.0D,
+                        centerZ - 30.0D
+                ),
+                villageCenter,
+                60,
+                90
+        );
+
+        /*
+         * --------------------------------------------------
+         * 01:16.5–01:34
+         * ПЛАВНОЕ ОТДАЛЕНИЕ ОТ ДЕРЕВНИ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 58.0D,
+                        groundY + 55.0D,
+                        centerZ + 60.0D
+                ),
+                villageCenter,
+                350,
+                0
+        );
+
+        /*
+         * --------------------------------------------------
+         * 01:34–02:34
+         * ЗАКАТ И ПЕРЕХОД В НОЧЬ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 88.0D,
+                        groundY + 68.0D,
+                        centerZ + 42.0D
+                ),
+                villageCenter,
+                40,
+                1160
+        );
+
+        /*
+         * --------------------------------------------------
+         * 02:34–02:53
+         * ПЛАВНОЕ ЗАТЕМНЕНИЕ И ЧЁРНЫЙ ЭКРАН
+         * --------------------------------------------------
+         */
+
+        Vec3 sunsetPosition =
+                new Vec3(
+                        centerX + 88.0D,
+                        groundY + 68.0D,
+                        centerZ + 42.0D
+                );
+
+        addShot(
+                frames,
+                sunsetPosition,
+                villageCenter,
+                20,
+                360
+        );
+
+        /*
+         * --------------------------------------------------
+         * 02:53–03:03
+         * ЖИТЕЛИ НАЧИНАЮТ УБЕГАТЬ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX - 36.0D,
+                        groundY + 14.0D,
+                        centerZ + 5.0D
+                ),
+                roadTarget,
+                40,
+                160
+        );
+
+        /*
+         * --------------------------------------------------
+         * 03:03–03:13
+         * МЕТЕОРИТНЫЙ ДОЖДЬ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX - 8.0D,
+                        groundY + 37.0D,
+                        centerZ - 34.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 30.0D,
+                        centerZ
+                ),
+                40,
+                160
+        );
+
+        /*
+         * --------------------------------------------------
+         * 03:13–03:33
+         * ЭНДЕРМЕНЫ РАЗРУШАЮТ ДОМА
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        houseTarget.x - 19.0D,
+                        groundY + 17.0D,
+                        houseTarget.z - 19.0D
+                ),
+                houseTarget,
+                40,
+                360
+        );
+
+        /*
+         * --------------------------------------------------
+         * 03:33–03:53
+         * ОБЗОР РАЗРУШАЮЩЕЙСЯ ДЕРЕВНИ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 55.0D,
+                        groundY + 42.0D,
+                        centerZ + 48.0D
+                ),
+                villageCenter,
+                40,
+                360
+        );
+
+        /*
+         * --------------------------------------------------
+         * 03:53–03:59
+         * КАМЕРА ПОВОРАЧИВАЕТСЯ К НЕБУ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX - 10.0D,
+                        groundY + 27.0D,
+                        centerZ - 30.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 58.0D,
+                        centerZ
+                ),
+                40,
+                80
+        );
+
+        /*
+         * --------------------------------------------------
+         * 03:59–04:08
+         * ПОЯВЛЕНИЕ И ПАДЕНИЕ БЕДРОКА
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX - 4.0D,
+                        groundY + 25.0D,
+                        centerZ - 18.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 24.0D,
+                        centerZ
+                ),
+                40,
+                140
+        );
+
+        /*
+         * --------------------------------------------------
+         * 04:08–04:28
+         * БОКОВОЙ ВИД РАСПРОСТРАНЕНИЯ ЗАРАЖЕНИЯ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 68.0D,
+                        groundY + 27.0D,
+                        centerZ + 6.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 5.0D,
+                        centerZ
+                ),
+                40,
+                360
+        );
+
+        /*
+         * --------------------------------------------------
+         * 04:28–04:48
+         * ВОЛНЫ ЗАРАЖЕНИЯ И МОЛНИИ
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 55.0D,
+                        groundY + 38.0D,
+                        centerZ + 36.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 12.0D,
+                        centerZ
+                ),
+                40,
+                360
+        );
+
+        /*
+         * --------------------------------------------------
+         * 04:48–04:58
+         * ПОДЪЁМ И УДАР БЕДРОКОВОГО МАССИВА
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 18.0D,
+                        groundY + 46.0D,
+                        centerZ - 24.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 10.0D,
+                        centerZ
+                ),
+                40,
+                160
+        );
+
+        /*
+         * --------------------------------------------------
+         * 04:58–05:08
+         * РАЗЛЁТ БЛОКОВ И ИСЧЕЗНОВЕНИЕ МИРА
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 64.0D,
+                        groundY + 58.0D,
+                        centerZ + 60.0D
+                ),
+                villageCenter,
+                40,
+                160
+        );
+
+        /*
+         * --------------------------------------------------
+         * 05:08–05:16
+         * ПУСТОТА
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 12.0D,
+                        groundY + 82.0D,
+                        centerZ + 12.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 4.0D,
+                        centerZ
+                ),
+                40,
+                120
+        );
+
+        /*
+         * --------------------------------------------------
+         * 05:16–06:17
+         * КАМЕРА ПЕРЕМЕЩАЕТСЯ К ОДИНОЧНОМУ БЛОКУ
+         *
+         * Первые 2 секунды — перемещение.
+         * Остаток времени камера неподвижна.
+         *
+         * Экран в это время затемнён.
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                40,
+                1180
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:17–06:27
+         * ПОЯВЛЕНИЕ И ТРЯСКА ОДИНОЧНОГО БЛОКА
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                40,
+                160
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:27–06:31
+         * «Хм.... Так то лучше будет!»
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                80
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:31–06:35
+         * «Но.... что-то тут не хватает?»
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                80
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:35–06:45
+         * ТИШИНА — 10 СЕКУНД
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                200
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:45–06:49
+         * «....»
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                80
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:49–06:59
+         * ТИШИНА — ЕЩЁ 10 СЕКУНД
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                200
+        );
+
+        /*
+         * --------------------------------------------------
+         * 06:59–07:03
+         * «Ноч, выпускай!»
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                80
+        );
+
+        /*
+         * --------------------------------------------------
+         * 07:03–07:09
+         * МОЛНИЯ И БЕЛАЯ ВСПЫШКА — 6 СЕКУНД
+         * --------------------------------------------------
+         */
+
+        addShot(
+                frames,
+                new Vec3(
+                        52.0D,
+                        176.0D,
+                        -18.0D
+                ),
+                LAST_BLOCK,
+                0,
+                120
+        );
+
+        int totalDuration =
+                frames.stream()
+                        .mapToInt(
+                                CinematicCameraController.Keyframe::durationTicks
+                        )
+                        .sum();
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic story route created. Total duration: {} ticks ({} seconds).",
+                totalDuration,
+                totalDuration / 20
+        );
+
+        return List.copyOf(frames);
     }
 
     /**
-     * Ищет деревянные блоки построек в окрестности деревни.
+     * Добавляет один кадр и время удержания.
      *
-     * Естественные деревья не учитываются,
-     * поскольку проверяются именно доски.
+     * moveTicks — продолжительность перемещения
+     * от предыдущего кадра до текущего.
+     *
+     * holdTicks — время удержания текущего ракурса.
+     */
+    private static void addShot(
+            List<CinematicCameraController.Keyframe> frames,
+            Vec3 position,
+            Vec3 lookAt,
+            int moveTicks,
+            int holdTicks
+    ) {
+
+        if (frames.isEmpty()) {
+
+            frames.add(
+                    new CinematicCameraController.Keyframe(
+                            position,
+                            lookAt,
+                            0
+                    )
+            );
+
+        } else {
+
+            frames.add(
+                    new CinematicCameraController.Keyframe(
+                            position,
+                            lookAt,
+                            moveTicks
+                    )
+            );
+        }
+
+        if (holdTicks > 0) {
+
+            frames.add(
+                    new CinematicCameraController.Keyframe(
+                            position,
+                            lookAt,
+                            holdTicks
+                    )
+            );
+        }
+    }
+
+    /**
+     * Ищет деревянные блоки построек деревни.
+     *
+     * Используются реальные координаты уже построенных домов.
      */
     private static VillageBounds scanVillage(
             ServerLevel level
@@ -407,8 +843,7 @@ public final class CinematicVillageRoutePlanner {
                                 surfaceY - 32
                         );
 
-                boolean found =
-                        false;
+                boolean found = false;
 
                 for (int y = surfaceY;
                      y >= minimumY;
@@ -471,10 +906,9 @@ public final class CinematicVillageRoutePlanner {
     }
 
     /**
-     * Приблизительно определяет высоту земли.
+     * Определяет примерную высоту поверхности.
      *
-     * Используется медиана нескольких точек,
-     * чтобы крыша отдельного дома не искажала результат.
+     * Медиана девяти точек защищает от влияния крыш.
      */
     private static int estimateGroundY(
             ServerLevel level,
@@ -503,63 +937,13 @@ public final class CinematicVillageRoutePlanner {
             }
         }
 
-        java.util.Arrays.sort(heights);
+        Arrays.sort(heights);
 
         return heights[4];
     }
 
     /**
-     * Возвращает безопасную позицию камеры.
-     */
-    private static CinematicCameraController.Keyframe frame(
-            ServerLevel level,
-            double centerX,
-            double centerZ,
-            double radius,
-            double directionX,
-            double directionZ,
-            Vec3 lookAt,
-            double minimumY,
-            int duration
-    ) {
-
-        double length =
-                Math.sqrt(
-                        directionX * directionX
-                                + directionZ * directionZ
-                );
-
-        directionX /= length;
-        directionZ /= length;
-
-        double x =
-                centerX + directionX * radius;
-
-        double z =
-                centerZ + directionZ * radius;
-
-        int surfaceY =
-                getSurfaceY(
-                        level,
-                        (int) Math.floor(x),
-                        (int) Math.floor(z)
-                );
-
-        double y =
-                Math.max(
-                        surfaceY + CAMERA_CLEARANCE,
-                        minimumY
-                );
-
-        return new CinematicCameraController.Keyframe(
-                new Vec3(x, y, z),
-                lookAt,
-                duration
-        );
-    }
-
-    /**
-     * Создаёт целевую точку внутри границ поселения.
+     * Создаёт цель камеры внутри границ поселения.
      */
     private static Vec3 targetAt(
             VillageBounds bounds,
@@ -580,7 +964,7 @@ public final class CinematicVillageRoutePlanner {
 
         return new Vec3(
                 x,
-                groundY + 4.0D,
+                groundY + 5.0D,
                 z
         );
     }
