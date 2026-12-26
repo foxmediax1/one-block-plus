@@ -125,6 +125,19 @@ public final class CinematicVillageRoutePlanner {
                         groundY + 8
                 );
 
+        /*
+         * Отдельно определяем поверхность непосредственно
+         * под местом появления бедрокового массива.
+         *
+         * Его координаты не зависят от центра домов.
+         */
+        int bedrockGroundY =
+                getSurfaceY(
+                        level,
+                        ANCHOR_X,
+                        ANCHOR_Z
+                ) - 1;
+
         Vec3 villageCenter =
                 new Vec3(
                         centerX,
@@ -154,12 +167,14 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * Пасека и пчёлы.
+         *
+         * Цель перенесена к новому навесу с ульями.
          */
         Vec3 beeTarget =
                 new Vec3(
-                        -7.0D,
-                        groundY + 4.0D,
-                        20.0D
+                        0.0D,
+                        groundY + 5.0D,
+                        24.0D
                 );
 
         /*
@@ -247,9 +262,9 @@ public final class CinematicVillageRoutePlanner {
         addShot(
                 frames,
                 new Vec3(
-                        -25.0D,
-                        groundY + 15.0D,
-                        27.0D
+                        -24.0D,
+                        groundY + 17.0D,
+                        38.0D
                 ),
                 beeTarget,
                 60,
@@ -415,54 +430,63 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * --------------------------------------------------
-         * 03:23–03:29
-         * КАМЕРА ПОВОРАЧИВАЕТСЯ К НЕБУ
+         * 03:23–03:31
+         * ПАДЕНИЕ БЕДРОКОВОГО МАССИВА
          * --------------------------------------------------
          *
-         * Камера находится дальше от центра,
-         * чтобы не смотреть на массив снизу под неудобным углом.
+         * Камера находится дальше от массива,
+         * чтобы показать всю его форму и траекторию падения.
+         *
+         * Цель — фактический центр бедрока,
+         * а не центр деревни.
+         *
+         * 40 тиков перемещение + 120 тиков удержания
+         * = 160 тиков, или 8 секунд.
          */
 
         addShot(
                 frames,
                 new Vec3(
-                        centerX - 18.0D,
-                        groundY + 32.0D,
-                        centerZ - 28.0D
+                        ANCHOR_X - 34.0D,
+                        bedrockGroundY + 24.0D,
+                        ANCHOR_Z - 42.0D
                 ),
                 new Vec3(
-                        centerX,
-                        groundY + 48.0D,
-                        centerZ
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 28.0D,
+                        ANCHOR_Z + 0.5D
                 ),
                 40,
-                80
+                120
         );
 
         /*
          * --------------------------------------------------
-         * 03:29–03:38
-         * ПОЯВЛЕНИЕ И ПАДЕНИЕ БЕДРОКА
+         * 03:31–03:38
+         * УДАР БЕДРОКА И РАСПРОСТРАНЕНИЕ ЭНЕРГИИ
          * --------------------------------------------------
          *
-         * Камера показывает весь массив, а не только
-         * его нижнюю часть.
+         * Камера перемещается на противоположную сторону
+         * и показывает область удара, пыль и волну частиц.
+         *
+         * 40 тиков перемещение + 100 тиков удержания
+         * = 140 тиков, или 7 секунд.
          */
 
         addShot(
                 frames,
                 new Vec3(
-                        centerX - 26.0D,
-                        groundY + 18.0D,
-                        centerZ - 30.0D
+                        ANCHOR_X + 34.0D,
+                        bedrockGroundY + 20.0D,
+                        ANCHOR_Z - 36.0D
                 ),
                 new Vec3(
-                        centerX,
-                        groundY + 4.0D,
-                        centerZ
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 3.0D,
+                        ANCHOR_Z + 0.5D
                 ),
                 40,
-                140
+                100
         );
 
         /*
