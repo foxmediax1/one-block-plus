@@ -80,7 +80,10 @@ fill ~-27 ~1 ~26 ~-10 ~22 ~44 minecraft:air replace minecraft:structure_block
 # ГЛАВНЫЕ ДОРОГИ
 # ==================================================
 
+# Центральная дорога с севера на юг.
 fill ~0 ~ ~-42 ~0 ~ ~40 minecraft:dirt_path
+
+# Центральная дорога с запада на восток.
 fill ~-40 ~ ~0 ~56 ~ ~0 minecraft:dirt_path
 
 # --------------------------------------------------
@@ -103,9 +106,11 @@ fill ~-20 ~ ~27 ~30 ~ ~27 minecraft:dirt_path
 
 fill ~-4 ~ ~-4 ~4 ~ ~4 minecraft:gravel
 
+# Центральный фонарь.
 fill ~-3 ~1 ~-2 ~-3 ~4 ~-2 minecraft:oak_fence
 setblock ~-3 ~5 ~-2 minecraft:lantern
 
+# Дополнительный фонарь на северной дороге.
 fill ~0 ~1 ~-31 ~0 ~4 ~-31 minecraft:oak_fence
 setblock ~0 ~5 ~-31 minecraft:lantern
 
