@@ -29,6 +29,7 @@ import net.foxmediax.oneblockplus.core.CinematicWorldBuildManager;
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
+import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,25 +84,18 @@ public class OneBlockPlus implements ModInitializer {
 		CinematicIntroManager.register();
 		CinematicDimensionManager.register();
 
-		/*
-		 * Подготовка отдельного мира и проверка деревни.
-		 */
 		CinematicWorldBuildManager.register();
 
-		/*
-		 * Серверная система метеоритов.
-		 */
 		CinematicMeteorManager.register();
 
-		/*
-		 * Серверная система разрушения зданий эндерменами.
-		 */
 		CinematicEndermanRampageManager.register();
 
-		/*
-		 * Серверная система заражения бедроком.
-		 */
 		CinematicBedrockInfectionManager.register();
+
+		/*
+		 * Подъём, разлёт блоков и исчезновение мира.
+		 */
+		CinematicWorldShatterManager.register();
 
 		LOGGER.info("One Block+ initialized.");
 	}
