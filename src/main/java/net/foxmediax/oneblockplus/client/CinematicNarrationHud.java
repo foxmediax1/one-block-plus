@@ -13,6 +13,7 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
+import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
 
 import java.util.List;
 
@@ -58,17 +59,37 @@ public final class CinematicNarrationHud {
     /*
      * ПАДЕНИЕ БЕДРОКА И НАЧАЛО ЗАРАЖЕНИЯ.
      */
+    /*
+     * ПАДЕНИЕ БЕДРОКА И НАЧАЛО ЗАРАЖЕНИЯ.
+     */
     private static final int BEDROCK_INFECTION_START_TICK = 1450;
+
+    /*
+     * ПОДЪЁМ И РАЗРУШЕНИЕ МИРА.
+     */
+    private static final int WORLD_SHATTER_START_TICK = 1740;
+
+    /*
+     * ИСЧЕЗНОВЕНИЕ МИРА И ПЕРЕХОД В ПУСТОТУ.
+     */
+    private static final int VOID_FADE_START_TICK = 1860;
+
+    private static final int VOID_FADE_DURATION_TICKS = 12;
+
+    private static final int VOID_HOLD_END_TICK = 2072;
+
+    private static final int VOID_REVEAL_DURATION_TICKS = 30;
 
     /*
      * РАСКРЫТИЕ ПОСЛЕДНЕГО БЛОКА.
      */
-    private static final int ONE_BLOCK_REVEAL_START_TICK = 1531;
+    private static final int ONE_BLOCK_REVEAL_START_TICK =
+            VOID_HOLD_END_TICK;
 
     /*
      * ФИНАЛЬНЫЙ ПЕРЕХОД В ИГРОВОЙ МИР.
      */
-    private static final int FINAL_TRANSITION_START_TICK = 1911;
+    private static final int FINAL_TRANSITION_START_TICK = 2255;
 
     private static final int FINAL_FLASH_DURATION_TICKS = 3;
 
@@ -125,20 +146,38 @@ public final class CinematicNarrationHud {
 
             new NarrationCue(
                     1531,
-                    1745,
+                    1740,
                     "Но даже среди руин оставалась надежда..."
             ),
 
             new NarrationCue(
-                    1745,
-                    1871,
-                    "Всё может начаться с одного блока."
+                    1740,
+                    1860,
+                    "И вскоре от этого мира не осталось ничего..."
             ),
 
             new NarrationCue(
-                    1871,
-                    1911,
-                    "Теперь начинается твоя история."
+                    1865,
+                    2010,
+                    "Вот таким образом и начинается ваша история...."
+            ),
+
+            new NarrationCue(
+                    2105,
+                    2185,
+                    "Хм.... Так то лучше будет!"
+            ),
+
+            new NarrationCue(
+                    2185,
+                    2215,
+                    "......"
+            ),
+
+            new NarrationCue(
+                    2215,
+                    2255,
+                    "Выпускай!"
             )
     );
 
@@ -157,6 +196,8 @@ public final class CinematicNarrationHud {
     private static boolean endermanRampageStarted;
 
     private static boolean bedrockInfectionStarted;
+
+    private static boolean worldShatterStarted;
 
     /*
      * Флаг раскрытия последнего блока.
@@ -232,6 +273,7 @@ public final class CinematicNarrationHud {
             finalTransitionRevealStartNanos = 0L;
 
             bedrockInfectionStarted = false;
+            worldShatterStarted = false;
 
             Minecraft startClient =
                     Minecraft.getInstance();
@@ -366,6 +408,24 @@ public final class CinematicNarrationHud {
             }
 
             /*
+             * ПОДЪЁМ И РАЗРУШЕНИЕ МИРА.
+             *
+             * Блоки поднимаются и разлетаются,
+             * после чего территория исчезает.
+             */
+            if (!worldShatterStarted
+                    && elapsedTicks >= WORLD_SHATTER_START_TICK) {
+
+                worldShatterStarted = true;
+
+                startWorldShatter();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic world shatter started."
+                );
+            }
+
+            /*
              * ВТОРАЯ СЮЖЕТНАЯ СЦЕНА.
              *
              * После разрушения деревни раскрывается
@@ -439,6 +499,7 @@ public final class CinematicNarrationHud {
             stopEndermanRampage();
 
             stopBedrockInfection();
+            stopWorldShatter();
 
             /*
              * Убираем временных мобов старой системы
@@ -666,6 +727,71 @@ public final class CinematicNarrationHud {
             if (level != null) {
 
                 CinematicBedrockInfectionManager.stop(level);
+            }
+        });
+    }
+
+    /**
+     * Запускает подъём и исчезновение мира.
+     */
+    private static void startWorldShatter() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cannot start world shatter: server or scene dimension unavailable."
+            );
+
+            return;
+        }
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+
+                CinematicWorldShatterManager.start(level);
+            }
+        });
+    }
+
+    /**
+     * Останавливает разрушение мира.
+     */
+    private static void stopWorldShatter() {
+
+        Minecraft client =
+                Minecraft.getInstance();
+
+        MinecraftServer server =
+                client.getSingleplayerServer();
+
+        ResourceKey<Level> dimensionKey =
+                sceneDimensionKey;
+
+        if (server == null || dimensionKey == null) {
+            return;
+        }
+
+        server.execute(() -> {
+
+            ServerLevel level =
+                    server.getLevel(dimensionKey);
+
+            if (level != null) {
+
+                CinematicWorldShatterManager.stop(level);
             }
         });
     }
@@ -919,21 +1045,26 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Затемнение и постепенное возвращение изображения.
+     * Затемнение вступительной сцены и переход в пустоту.
      */
     private static int calculateBlackAlpha(
             double elapsedTicks
     ) {
 
-        int fadeEnd =
+        /*
+         * Первое затемнение перед катастрофой.
+         */
+        int initialAlpha;
+
+        int initialFadeEnd =
                 BLACK_FADE_START_TICK
                         + BLACK_FADE_DURATION_TICKS;
 
         if (elapsedTicks < BLACK_FADE_START_TICK) {
-            return 0;
-        }
 
-        if (elapsedTicks <= fadeEnd) {
+            initialAlpha = 0;
+
+        } else if (elapsedTicks <= initialFadeEnd) {
 
             double progress =
                     Math.clamp(
@@ -943,25 +1074,92 @@ public final class CinematicNarrationHud {
                             1.0D
                     );
 
-            return (int) (
-                    255.0D * smoothStep(progress)
-            );
+            initialAlpha =
+                    (int) (
+                            255.0D * smoothStep(progress)
+                    );
+
+        } else if (elapsedTicks < BLACK_HOLD_END_TICK) {
+
+            initialAlpha = 255;
+
+        } else {
+
+            double restoreProgress =
+                    Math.clamp(
+                            (elapsedTicks - BLACK_HOLD_END_TICK)
+                                    / IMAGE_RESTORE_DURATION_TICKS,
+                            0.0D,
+                            1.0D
+                    );
+
+            initialAlpha =
+                    (int) (
+                            255.0D
+                                    * (1.0D - smoothStep(restoreProgress))
+                    );
         }
 
-        if (elapsedTicks < BLACK_HOLD_END_TICK) {
-            return 255;
+        /*
+         * Второе затемнение после полного разрушения мира.
+         */
+        int voidAlpha;
+
+        int voidFadeEnd =
+                VOID_FADE_START_TICK
+                        + VOID_FADE_DURATION_TICKS;
+
+        int voidRevealEnd =
+                VOID_HOLD_END_TICK
+                        + VOID_REVEAL_DURATION_TICKS;
+
+        if (elapsedTicks < VOID_FADE_START_TICK) {
+
+            voidAlpha = 0;
+
+        } else if (elapsedTicks <= voidFadeEnd) {
+
+            double progress =
+                    Math.clamp(
+                            (elapsedTicks - VOID_FADE_START_TICK)
+                                    / VOID_FADE_DURATION_TICKS,
+                            0.0D,
+                            1.0D
+                    );
+
+            voidAlpha =
+                    (int) (
+                            255.0D * smoothStep(progress)
+                    );
+
+        } else if (elapsedTicks < VOID_HOLD_END_TICK) {
+
+            voidAlpha = 255;
+
+        } else if (elapsedTicks < voidRevealEnd) {
+
+            double progress =
+                    Math.clamp(
+                            (elapsedTicks - VOID_HOLD_END_TICK)
+                                    / VOID_REVEAL_DURATION_TICKS,
+                            0.0D,
+                            1.0D
+                    );
+
+            voidAlpha =
+                    (int) (
+                            255.0D
+                                    * (1.0D - smoothStep(progress))
+                    );
+
+        } else {
+
+            voidAlpha = 0;
         }
 
-        double restoreProgress =
-                Math.clamp(
-                        (elapsedTicks - BLACK_HOLD_END_TICK)
-                                / IMAGE_RESTORE_DURATION_TICKS,
-                        0.0D,
-                        1.0D
-                );
-
-        return (int) (
-                255.0D * (1.0D - smoothStep(restoreProgress))
+        return Math.max(
+                initialAlpha,
+                voidAlpha
         );
     }
 
