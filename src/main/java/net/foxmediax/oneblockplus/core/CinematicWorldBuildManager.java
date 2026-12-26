@@ -9,8 +9,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,14 +32,16 @@ public final class CinematicWorldBuildManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
+    /*
+     * Радиус загрузки чанков.
+     *
+     * Эти границы дают 12 x 12 = 144 чанка.
+     */
     private static final int CHUNK_LOAD_RADIUS = 88;
     private static final int CHUNKS_PER_TICK = 16;
 
     /*
-     * Границы ровной площадки.
-     *
-     * Они покрывают все дома, ферму, пасеку,
-     * парк и основную часть дорог.
+     * Границы основной площадки деревни.
      */
     private static final int PAD_MIN_X = -64;
     private static final int PAD_MAX_X = 47;
@@ -45,21 +49,12 @@ public final class CinematicWorldBuildManager {
     private static final int PAD_MIN_Z = -48;
     private static final int PAD_MAX_Z = 47;
 
-    /*
-     * Сколько столбцов площадки обрабатывается за тик.
-     */
-    private static final int COLUMNS_PER_TICK = 96;
+    private static final int COLUMNS_PER_TICK = 128;
 
-    /*
-     * Максимальная высота очистки над площадкой.
-     * Если естественная поверхность выше, очистка
-     * расширяется до поверхности + 16 блоков.
-     */
     private static final int MIN_CLEAR_ABOVE = 48;
 
     /*
-     * Смещение контрольного блока относительно
-     * точки, из которой запускаются функции строительства.
+     * Координаты маркера готовности относительно центра.
      */
     private static final int MARKER_X_OFFSET = 88;
     private static final int MARKER_Y_OFFSET = 125;
@@ -76,8 +71,10 @@ public final class CinematicWorldBuildManager {
                     "cinematic/intro/build_landscape"
             );
 
-    private static final Map<ResourceKey<Level>, BuildSession> SESSIONS =
-            new HashMap<>();
+    private static final Map<
+            ResourceKey<Level>,
+            BuildSession
+            > SESSIONS = new HashMap<>();
 
     private static boolean registered;
 
@@ -105,7 +102,9 @@ public final class CinematicWorldBuildManager {
 
     private record ColumnCoordinate(
             int x,
-            int z
+            int z,
+            int targetY,
+            boolean waterColumn
     ) {
     }
 
@@ -131,6 +130,8 @@ public final class CinematicWorldBuildManager {
         private int columnIndex;
 
         private int baseY;
+
+        private boolean islandMode;
 
         private BlockPos layoutReadyPos;
 
@@ -180,7 +181,7 @@ public final class CinematicWorldBuildManager {
 
             player.sendSystemMessage(
                     Component.literal(
-                            "One Block+: катсцена должна запускаться в cinematic_world."
+                            "One Block+: кат-сцена должна запускаться в cinematic_world."
                     )
             );
 
@@ -188,7 +189,7 @@ public final class CinematicWorldBuildManager {
         }
 
         ServerLevel level =
-                (ServerLevel) player.level();
+                player.level();
 
         if (SESSIONS.containsKey(level.dimension())) {
 
@@ -288,13 +289,16 @@ public final class CinematicWorldBuildManager {
     }
 
     /**
-     * Серверный цикл.
+     * Главный серверный цикл.
      */
     private static void tick(
             MinecraftServer server
     ) {
 
-        Iterator<Map.Entry<ResourceKey<Level>, BuildSession>> iterator =
+        Iterator<Map.Entry<
+                ResourceKey<Level>,
+                BuildSession
+                >> iterator =
                 SESSIONS.entrySet().iterator();
 
         while (iterator.hasNext()) {
@@ -325,11 +329,17 @@ public final class CinematicWorldBuildManager {
                             waitForLayout(session);
 
                     case COMPLETE -> {
-                        // Чанки остаются загруженными до окончания кат-сцены.
+                        /*
+                         * Чанки остаются загруженными
+                         * до окончания кат-сцены.
+                         */
                     }
 
                     case FAILED -> {
-                        // Освобождение чанков произойдёт на следующем тике.
+                        /*
+                         * Освобождение чанков произойдёт
+                         * при следующей итерации.
+                         */
                     }
                 }
 
@@ -390,16 +400,34 @@ public final class CinematicWorldBuildManager {
     }
 
     /**
-     * Вычисляет уровень площадки и формирует список столбцов.
+     * Рассчитывает уровень площадки и формирует список колонок.
      */
     private static void prepareSurface(
             BuildSession session
     ) {
 
+        ServerLevel level =
+                session.level;
+
+        int naturalBaseY =
+                calculateBaseY(level);
+
+        /*
+         * Определяем, находится ли площадка среди воды.
+         */
+        session.islandMode =
+                isWaterAroundSettlement(level);
+
+        /*
+         * При воде поднимаем основную площадку выше уровня моря.
+         */
         session.baseY =
-                calculateBaseY(
-                        session.level
-                );
+                session.islandMode
+                        ? Math.max(
+                        naturalBaseY,
+                        level.getSeaLevel() + 7
+                )
+                        : naturalBaseY;
 
         session.layoutReadyPos =
                 new BlockPos(
@@ -409,10 +437,9 @@ public final class CinematicWorldBuildManager {
                 );
 
         /*
-         * Удаляем контрольный маркер старой сборки,
-         * если он остался в сохранённом измерении.
+         * Удаляем контрольный маркер старой сборки.
          */
-        session.level.setBlock(
+        level.setBlock(
                 session.layoutReadyPos,
                 Blocks.AIR.defaultBlockState(),
                 3
@@ -420,14 +447,32 @@ public final class CinematicWorldBuildManager {
 
         session.columns.clear();
 
+        /*
+         * Основная площадка деревни.
+         */
         for (int x = PAD_MIN_X; x <= PAD_MAX_X; x++) {
 
             for (int z = PAD_MIN_Z; z <= PAD_MAX_Z; z++) {
 
                 session.columns.add(
-                        new ColumnCoordinate(x, z)
+                        new ColumnCoordinate(
+                                x,
+                                z,
+                                session.baseY,
+                                false
+                        )
                 );
             }
+        }
+
+        /*
+         * При обнаружении моря создаём береговую часть.
+         */
+        if (session.islandMode) {
+
+            appendIslandShorelineColumns(
+                    session
+            );
         }
 
         session.columnIndex = 0;
@@ -436,13 +481,14 @@ public final class CinematicWorldBuildManager {
                 Stage.FLATTENING_SURFACE;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic settlement surface selected at Y={}. Columns: {}.",
+                "Cinematic settlement surface selected at Y={}. Columns: {}. Island mode: {}.",
                 session.baseY,
-                session.columns.size()
+                session.columns.size(),
+                session.islandMode
         );
 
         ServerPlayer player =
-                session.level.getServer()
+                level.getServer()
                         .getPlayerList()
                         .getPlayer(session.playerId);
 
@@ -450,7 +496,9 @@ public final class CinematicWorldBuildManager {
 
             player.sendSystemMessage(
                     Component.literal(
-                            "One Block+: выравниваем площадку на естественной высоте Y="
+                            session.islandMode
+                                    ? "One Block+: обнаружена вода. Формируем остров и подготавливаем деревню..."
+                                    : "One Block+: выравниваем площадку на естественной высоте Y="
                                     + session.baseY
                     )
             );
@@ -458,10 +506,217 @@ public final class CinematicWorldBuildManager {
     }
 
     /**
+     * Проверяет водную поверхность вокруг поселения.
+     *
+     * Если центр находится в воде или большинство контрольных
+     * точек окружения являются водой, включается Island Mode.
+     */
+    private static boolean isWaterAroundSettlement(
+            ServerLevel level
+    ) {
+
+        int[][] offsets = {
+                {0, 0},
+
+                {-72, 0},
+                {72, 0},
+
+                {0, -72},
+                {0, 72},
+
+                {-72, -72},
+                {72, -72},
+
+                {-72, 72},
+                {72, 72}
+        };
+
+        int waterSamples = 0;
+
+        for (int[] offset : offsets) {
+
+            int x =
+                    CENTER_X + offset[0];
+
+            int z =
+                    CENTER_Z + offset[1];
+
+            int surfaceY =
+                    level.getHeight(
+                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            x,
+                            z
+                    );
+
+            BlockPos surfacePosition =
+                    new BlockPos(
+                            x,
+                            Math.max(
+                                    level.getMinY(),
+                                    surfaceY - 1
+                            ),
+                            z
+                    );
+
+            if (level.getFluidState(surfacePosition)
+                    .is(FluidTags.WATER)) {
+
+                waterSamples++;
+            }
+        }
+
+        int centerSurfaceY =
+                level.getHeight(
+                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        CENTER_X,
+                        CENTER_Z
+                );
+
+        boolean centerIsWater =
+                level.getFluidState(
+                        new BlockPos(
+                                CENTER_X,
+                                Math.max(
+                                        level.getMinY(),
+                                        centerSurfaceY - 1
+                                ),
+                                CENTER_Z
+                        )
+                ).is(FluidTags.WATER);
+
+        return centerIsWater || waterSamples >= 5;
+    }
+
+    /**
+     * Добавляет водные колонки будущего берега.
+     *
+     * Центральная площадка остаётся выше уровня моря.
+     * По направлению к границе острова высота постепенно
+     * опускается ниже уровня моря.
+     *
+     * Естественная суша не перестраивается.
+     */
+    private static void appendIslandShorelineColumns(
+            BuildSession session
+    ) {
+
+        ServerLevel level =
+                session.level;
+
+        int seaLevel =
+                level.getSeaLevel();
+
+        int minimumIslandY =
+                Math.max(
+                        level.getMinY() + 4,
+                        seaLevel - 12
+                );
+
+        int radiusX = 94;
+        int radiusZ = 90;
+
+        for (int x = CENTER_X - radiusX;
+             x <= CENTER_X + radiusX;
+             x++) {
+
+            for (int z = CENTER_Z - radiusZ;
+                 z <= CENTER_Z + radiusZ;
+                 z++) {
+
+                /*
+                 * Основная площадка уже добавлена.
+                 */
+                if (x >= PAD_MIN_X
+                        && x <= PAD_MAX_X
+                        && z >= PAD_MIN_Z
+                        && z <= PAD_MAX_Z) {
+
+                    continue;
+                }
+
+                double dx =
+                        (x - CENTER_X) / (double) radiusX;
+
+                double dz =
+                        (z - CENTER_Z) / (double) radiusZ;
+
+                double radial =
+                        Math.sqrt(dx * dx + dz * dz);
+
+                if (radial > 1.0D) {
+                    continue;
+                }
+
+                int surfaceY =
+                        level.getHeight(
+                                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                x,
+                                z
+                        );
+
+                BlockPos surfacePosition =
+                        new BlockPos(
+                                x,
+                                Math.max(
+                                        level.getMinY(),
+                                        surfaceY - 1
+                                ),
+                                z
+                        );
+
+                /*
+                 * Берег формируется только в существующей воде.
+                 */
+                if (!level.getFluidState(surfacePosition)
+                        .is(FluidTags.WATER)) {
+
+                    continue;
+                }
+
+                /*
+                 * Понижение начинается ближе к внешней границе.
+                 * Это сохраняет больше места для домов и дорог.
+                 */
+                double slopeProgress =
+                        Math.clamp(
+                                (radial - 0.72D) / 0.28D,
+                                0.0D,
+                                1.0D
+                        );
+
+                int targetY =
+                        (int) Math.round(
+                                session.baseY
+                                        + (minimumIslandY - session.baseY)
+                                        * slopeProgress
+                        );
+
+                targetY =
+                        Math.max(
+                                minimumIslandY,
+                                Math.min(
+                                        session.baseY,
+                                        targetY
+                                )
+                        );
+
+                session.columns.add(
+                        new ColumnCoordinate(
+                                x,
+                                z,
+                                targetY,
+                                true
+                        )
+                );
+            }
+        }
+    }
+
+    /**
      * Выбирает медианную высоту поверхности.
      *
-     * Благодаря медиане одиночные деревья и небольшие
-     * выступы рельефа не смещают всю площадку.
+     * Медиана защищает от одиночных деревьев,
+     * небольших возвышенностей и низин.
      */
     private static int calculateBaseY(
             ServerLevel level
@@ -521,10 +776,7 @@ public final class CinematicWorldBuildManager {
     }
 
     /**
-     * Постепенно выравнивает площадку.
-     *
-     * Естественный рельеф за пределами площадки
-     * не затрагивается.
+     * Постепенно выравнивает площадку и берег.
      */
     private static void flattenSurface(
             BuildSession session
@@ -548,7 +800,8 @@ public final class CinematicWorldBuildManager {
                     session.level,
                     column.x(),
                     column.z(),
-                    session.baseY
+                    column.targetY(),
+                    column.waterColumn()
             );
         }
 
@@ -565,7 +818,8 @@ public final class CinematicWorldBuildManager {
             ServerLevel level,
             int x,
             int z,
-            int baseY
+            int targetY,
+            boolean waterColumn
     ) {
 
         int naturalSurfaceY =
@@ -579,18 +833,42 @@ public final class CinematicWorldBuildManager {
                 naturalSurfaceY - 1;
 
         /*
-         * Если естественная земля ниже площадки,
-         * заполняем недостающую высоту камнем и землёй.
+         * Если верхний естественный блок является жидкостью,
+         * его тоже нужно заменить основанием острова.
          */
-        if (naturalTopY < baseY - 1) {
+        boolean naturalTopIsFluid =
+                !level.getFluidState(
+                        new BlockPos(
+                                x,
+                                Math.max(
+                                        level.getMinY(),
+                                        naturalTopY
+                                ),
+                                z
+                        )
+                ).isEmpty();
 
-            int stoneStart =
-                    naturalTopY + 1;
+        /*
+         * Если поверхность ниже уровня площадки,
+         * строим каменное основание и земляной верх.
+         */
+        if (naturalTopY < targetY - 1) {
+
+            int fillStart =
+                    naturalTopIsFluid
+                            ? naturalTopY
+                            : naturalTopY + 1;
+
+            fillStart =
+                    Math.max(
+                            fillStart,
+                            level.getMinY() + 1
+                    );
 
             int stoneEnd =
-                    baseY - 4;
+                    targetY - 4;
 
-            for (int y = stoneStart;
+            for (int y = fillStart;
                  y <= stoneEnd;
                  y++) {
 
@@ -603,12 +881,12 @@ public final class CinematicWorldBuildManager {
 
             int dirtStart =
                     Math.max(
-                            naturalTopY + 1,
-                            baseY - 3
+                            fillStart,
+                            targetY - 3
                     );
 
             for (int y = dirtStart;
-                 y < baseY;
+                 y < targetY;
                  y++) {
 
                 setBlockIfDifferent(
@@ -620,12 +898,12 @@ public final class CinematicWorldBuildManager {
         }
 
         /*
-         * Удаляем деревья, воду, камни и другие
-         * блоки над уровнем будущей площадки.
+         * Убираем воду, деревья, камни и другие блоки
+         * выше целевой поверхности.
          */
         int clearTop =
                 Math.max(
-                        baseY + MIN_CLEAR_ABOVE,
+                        targetY + MIN_CLEAR_ABOVE,
                         naturalSurfaceY + 16
                 );
 
@@ -635,7 +913,7 @@ public final class CinematicWorldBuildManager {
                         level.getMaxY() - 1
                 );
 
-        for (int y = baseY + 1;
+        for (int y = targetY + 1;
              y <= clearTop;
              y++) {
 
@@ -653,11 +931,43 @@ public final class CinematicWorldBuildManager {
         }
 
         /*
-         * Верхний слой всегда травяной.
+         * Подводная часть берега:
+         * песчаное или гравийное дно и восстановление воды.
+         */
+        if (waterColumn
+                && targetY < level.getSeaLevel()) {
+
+            BlockState bottomState =
+                    targetY < level.getSeaLevel() - 5
+                            ? Blocks.GRAVEL.defaultBlockState()
+                            : Blocks.SAND.defaultBlockState();
+
+            setBlockIfDifferent(
+                    level,
+                    new BlockPos(x, targetY, z),
+                    bottomState
+            );
+
+            for (int y = targetY + 1;
+                 y <= level.getSeaLevel();
+                 y++) {
+
+                setBlockIfDifferent(
+                        level,
+                        new BlockPos(x, y, z),
+                        Blocks.WATER.defaultBlockState()
+                );
+            }
+
+            return;
+        }
+
+        /*
+         * Верх острова или обычная площадка.
          */
         setBlockIfDifferent(
                 level,
-                new BlockPos(x, baseY, z),
+                new BlockPos(x, targetY, z),
                 Blocks.GRASS_BLOCK.defaultBlockState()
         );
     }
@@ -665,7 +975,7 @@ public final class CinematicWorldBuildManager {
     private static void setBlockIfDifferent(
             ServerLevel level,
             BlockPos position,
-            net.minecraft.world.level.block.state.BlockState state
+            BlockState state
     ) {
 
         if (!level.getBlockState(position).equals(state)) {
@@ -718,8 +1028,8 @@ public final class CinematicWorldBuildManager {
                         );
 
         /*
-         * Все команды с относительными координатами
-         * теперь строят деревню относительно этой точки.
+         * Все функции строительства получают
+         * один и тот же контекст относительных координат.
          */
         server.getFunctions().execute(
                 function.get(),
@@ -734,10 +1044,11 @@ public final class CinematicWorldBuildManager {
                         + LAYOUT_TIMEOUT_NANOS;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic settlement construction started at {}, {}, {}.",
+                "Cinematic settlement construction started at {}, {}, {}. Island mode: {}.",
                 CENTER_X,
                 session.baseY,
-                CENTER_Z
+                CENTER_Z,
+                session.islandMode
         );
     }
 
@@ -795,14 +1106,17 @@ public final class CinematicWorldBuildManager {
 
             player.sendSystemMessage(
                     Component.literal(
-                            "One Block+: деревня построена на поверхности. Камера готова."
+                            session.islandMode
+                                    ? "One Block+: остров и деревня готовы. Камера готова."
+                                    : "One Block+: деревня построена на поверхности. Камера готова."
                     )
             );
         }
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic village is ready at surface Y={}. Starting camera.",
-                session.baseY
+                "Cinematic settlement is ready at surface Y={}. Island mode: {}. Starting camera.",
+                session.baseY,
+                session.islandMode
         );
 
         notifyCompletion(
@@ -888,6 +1202,9 @@ public final class CinematicWorldBuildManager {
         );
     }
 
+    /**
+     * Освобождает все ранее принудительно загруженные чанки.
+     */
     private static void releaseChunks(
             BuildSession session
     ) {
