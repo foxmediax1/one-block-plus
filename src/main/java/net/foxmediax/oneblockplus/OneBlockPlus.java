@@ -1,6 +1,7 @@
 package net.foxmediax.oneblockplus;
 
 import net.fabricmc.api.ModInitializer;
+
 import net.minecraft.resources.Identifier;
 
 import net.foxmediax.oneblockplus.core.AdminPanelManager;
@@ -22,27 +23,41 @@ import net.foxmediax.oneblockplus.core.AfterPhasesManager;
 import net.foxmediax.oneblockplus.core.SpawnChunkManager;
 import net.foxmediax.oneblockplus.core.MainSetupManager;
 import net.foxmediax.oneblockplus.core.WelcomeManager;
+
 import net.foxmediax.oneblockplus.core.CinematicVfxTestManager;
 import net.foxmediax.oneblockplus.core.CinematicIntroManager;
 import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldBuildManager;
+
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
+
+import net.foxmediax.oneblockplus.core.CinematicBedrockClusterManager;
+import net.foxmediax.oneblockplus.core.CinematicSculkSpreadManager;
+import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
+import net.foxmediax.oneblockplus.core.CinematicUnderworldCleanupManager;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class OneBlockPlus implements ModInitializer {
 
-	public static final String MOD_ID = "one-block-plus";
+	public static final String MOD_ID =
+			"one-block-plus";
 
 	public static final Logger LOGGER =
 			LoggerFactory.getLogger(MOD_ID);
 
 	@Override
 	public void onInitialize() {
+
+		/*
+		 * --------------------------------------------------
+		 * ОСНОВНЫЕ МЕНЕДЖЕРЫ ONE BLOCK+
+		 * --------------------------------------------------
+		 */
 
 		OneBlockTickManager.registerHandler(
 				new InfiniteBlockManager()
@@ -63,44 +78,97 @@ public class OneBlockPlus implements ModInitializer {
 		OneBlockTickManager.register();
 
 		PhaseManager.register();
+
 		UpgradeManager.register();
+
 		MobSpawnEffectManager.register();
+
 		MonsterPartyManager.register();
+
 		RandomBlockManager.register();
+
 		RandomMobManager.register();
+
 		EndPortalManager.register();
+
 		PlayerRecoveryManager.register();
 
 		WelcomeManager.register();
+
 		AdminPanelManager.register();
 
 		PlayerSessionManager.register();
+
 		PhaseSequenceManager.register();
+
 		AfterPhasesManager.register();
+
 		SpawnChunkManager.register();
+
 		MainSetupManager.register();
 
+		/*
+		 * --------------------------------------------------
+		 * КИНЕМАТОГРАФИЧЕСКОЕ ИЗМЕРЕНИЕ
+		 * --------------------------------------------------
+		 */
+
 		CinematicVfxTestManager.register();
+
 		CinematicIntroManager.register();
+
 		CinematicDimensionManager.register();
 
 		CinematicWorldBuildManager.register();
+
+		/*
+		 * --------------------------------------------------
+		 * КАТАСТРОФА
+		 * --------------------------------------------------
+		 */
 
 		CinematicMeteorManager.register();
 
 		CinematicEndermanRampageManager.register();
 
+		/*
+		 * --------------------------------------------------
+		 * БЕДРОКОВОЕ ЗАРАЖЕНИЕ
+		 * --------------------------------------------------
+		 */
+
 		CinematicBedrockInfectionManager.register();
 
+		CinematicBedrockClusterManager.register();
+
+		CinematicSculkSpreadManager.register();
+
 		/*
-		 * Подъём, разлёт блоков и исчезновение мира.
+		 * --------------------------------------------------
+		 * РАЗРУШЕНИЕ МИРА
+		 * --------------------------------------------------
 		 */
+
 		CinematicWorldShatterManager.register();
 
-		LOGGER.info("One Block+ initialized.");
+		CinematicUnderworldCleanupManager.register();
+
+		/*
+		 * --------------------------------------------------
+		 * ФИНАЛЬНЫЙ ОДИНОЧНЫЙ БЛОК
+		 * --------------------------------------------------
+		 */
+
+		CinematicOneBlockAnimationManager.register();
+
+		LOGGER.info(
+				"One Block+ initialized."
+		);
 	}
 
-	public static Identifier id(String path) {
+	public static Identifier id(
+			String path
+	) {
 
 		return Identifier.fromNamespaceAndPath(
 				MOD_ID,
