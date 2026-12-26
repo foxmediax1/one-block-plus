@@ -1,5 +1,5 @@
 # --------------------------------------------------
-# ПОДГОТОВКА ЛАНДШАФТА И ДЕРЕВНИ КАТ-СЦЕНЫ
+# СТРОИТЕЛЬСТВО ПОСЕЛЕНИЯ НА ПОВЕРХНОСТИ
 # --------------------------------------------------
 
 execute unless dimension one-block-plus:cinematic_world run return 0
@@ -12,22 +12,16 @@ gamerule minecraft:advance_weather false
 gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing true
 
-# Загружаем территорию кат-сцены.
+# Область камеры остаётся загруженной.
 forceload add -112 -112 96 96
 
-# Создаём горы, холмы и лесные массивы
-# за пределами площадки поселения.
-function one-block-plus:cinematic/intro/build_surrounding_landscape
-
-# Строим фиксированную деревню
-# из штатных шаблонов Minecraft.
+# Строительство выполняется относительно точки:
+# X=-18, Y=фактическая высота поверхности, Z=0.
+#
+# Сначала устанавливаем штатные дома.
 function one-block-plus:cinematic/intro/build_village
 
-# Строим фермерское поле, пасеку,
-# цветы, парк и фруктовый сад.
-#
-# Далее сохраняется существующая цепочка:
-# build_gardens -> build_meadow -> build_life -> build_details.
+# Затем ферму, пасеку, парк и сад.
 function one-block-plus:cinematic/intro/build_gardens
 
-tellraw @a {"text":"One Block+: ландшафт и фиксированная деревня подготовлены.","color":"green"}
+tellraw @a {"text":"One Block+: строительство деревни на поверхности началось.","color":"green"}
