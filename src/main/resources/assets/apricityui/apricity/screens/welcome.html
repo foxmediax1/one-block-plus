@@ -25,6 +25,18 @@
         }
 
         html,
+        body,
+        body * {
+            -webkit-user-select: none !important;
+            user-select: none !important;
+            -webkit-user-drag: none !important;
+        }
+
+        *::selection {
+            background: transparent !important;
+            color: inherit !important;
+        }
+
         body {
             width: 100%;
             height: 100%;
@@ -1692,6 +1704,28 @@
     </div>
 
 </div>
+
+<script>
+    document.addEventListener(
+        "selectstart",
+        event => event.preventDefault(),
+        true
+    );
+
+    document.addEventListener(
+        "dblclick",
+        event => {
+            event.preventDefault();
+
+            const selection = window.getSelection();
+
+            if (selection) {
+                selection.removeAllRanges();
+            }
+        },
+        true
+    );
+</script>
 
 </body>
 </html>
