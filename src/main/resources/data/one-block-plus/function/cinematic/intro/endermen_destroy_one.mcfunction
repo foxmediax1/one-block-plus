@@ -8,4 +8,4 @@ playsound minecraft:entity.generic.explode master @a -23 52 -14 1.2 0.8
 fill -27 49 -14 -19 53 -14 minecraft:air replace minecraft:spruce_planks
 
 # Дополнительно повреждают освещение.
-fill -20 49 -20  -20 52 -20 minecraft:air replace minecraft:oak_fence
+execute positioned -20 49 -20 run fill ~ ~ ~ ~ ~3 ~ minecraft:air replace minecraft:oak_fence
