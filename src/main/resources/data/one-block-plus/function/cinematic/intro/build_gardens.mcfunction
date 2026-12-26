@@ -22,33 +22,41 @@ setblock ~13 ~1 ~-7 minecraft:composter
 setblock ~23 ~1 ~-7 minecraft:composter
 
 # --------------------------------------------------
-# ПЕРВОЕ ДЕРЕВО И ПАСЕКА
+# ПЕРВОЕ ШТАТНОЕ ДЕРЕВО И ПАСЕКА
 # --------------------------------------------------
 
-fill ~-31 ~1 ~-20 ~-31 ~4 ~-20 minecraft:oak_log
-
-fill ~-33 ~4 ~-22 ~-29 ~6 ~-18 minecraft:oak_leaves[persistent=true]
-fill ~-32 ~5 ~-21 ~-30 ~7 ~-19 minecraft:oak_leaves[persistent=true]
-
+place feature minecraft:oak ~-31 ~ ~-20
 setblock ~-30 ~4 ~-20 minecraft:beehive[facing=south]
 
 # --------------------------------------------------
-# ВТОРОЕ ДЕРЕВО
+# ВТОРОЕ ШТАТНОЕ ДЕРЕВО
 # --------------------------------------------------
 
-fill ~-23 ~1 ~18 ~-23 ~4 ~18 minecraft:oak_log
-
-fill ~-25 ~4 ~16 ~-21 ~6 ~20 minecraft:oak_leaves[persistent=true]
-fill ~-24 ~5 ~17 ~-22 ~7 ~19 minecraft:oak_leaves[persistent=true]
+place feature minecraft:birch ~-23 ~ ~18
 
 # --------------------------------------------------
-# ТРЕТЬЕ ДЕРЕВО
+# ТРЕТЬЕ ШТАТНОЕ ДЕРЕВО
 # --------------------------------------------------
 
-fill ~27 ~1 ~18 ~27 ~4 ~18 minecraft:oak_log
+place feature minecraft:fancy_oak ~27 ~ ~18
 
-fill ~25 ~4 ~16 ~29 ~6 ~20 minecraft:oak_leaves[persistent=true]
-fill ~26 ~5 ~17 ~28 ~7 ~19 minecraft:oak_leaves[persistent=true]
+# --------------------------------------------------
+# ДОПОЛНИТЕЛЬНЫЕ РАСТЕНИЯ ВОЗЛЕ ДОРОЖЕК
+# --------------------------------------------------
+
+setblock ~-36 ~1 ~-18 minecraft:fern
+setblock ~-35 ~1 ~-16 minecraft:short_grass
+setblock ~-34 ~1 ~-19 minecraft:dandelion
+setblock ~-33 ~1 ~-17 minecraft:azure_bluet
+
+setblock ~-19 ~1 ~14 minecraft:fern
+setblock ~-18 ~1 ~16 minecraft:short_grass
+setblock ~-17 ~1 ~15 minecraft:poppy
+
+setblock ~30 ~1 ~20 minecraft:short_grass
+setblock ~31 ~1 ~21 minecraft:fern
+setblock ~32 ~1 ~19 minecraft:oxeye_daisy
+setblock ~29 ~1 ~22 minecraft:cornflower
 
 # --------------------------------------------------
 # ЦВЕТЫ ВОЗЛЕ ДЕРЕВНИ
