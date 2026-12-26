@@ -112,8 +112,10 @@ fill 9 48 6 11 48 8 minecraft:dirt
 setblock 9 49 6 minecraft:poppy
 setblock 10 49 6 minecraft:orange_tulip
 setblock 11 49 6 minecraft:dandelion
+
 setblock 9 49 7 minecraft:cornflower
 setblock 11 49 7 minecraft:azure_bluet
+
 setblock 10 49 8 minecraft:oxeye_daisy
 
 # --------------------------------------------------
@@ -154,6 +156,9 @@ tellraw @a {"text":"One Block+: дополнительные украшения 
 # МАРКЕР ЗАВЕРШЕНИЯ МАКЕТА
 # --------------------------------------------------
 
-# Этот блок нельзя встретить в обычной постройке деревни.
-# Java-менеджер использует его для запуска камеры.
-setblock 30 49 46 minecraft:structure_void
+# Этот блок создаётся только после завершения
+# строительства домов, фермы, пасеки, сада и декора.
+#
+# CinematicWorldBuildManager ожидает именно эту позицию.
+
+setblock 70 300 86 minecraft:structure_void
