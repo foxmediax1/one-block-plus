@@ -1,5 +1,5 @@
 # --------------------------------------------------
-# ГЕНЕРАЦИЯ СУХОЙ РАВНИНЫ И ДЕРЕВНИ
+# ПОДГОТОВКА ЛАНДШАФТА И ДЕРЕВНИ КАТ-СЦЕНЫ
 # --------------------------------------------------
 
 execute unless dimension one-block-plus:cinematic_world run return 0
@@ -12,15 +12,22 @@ gamerule minecraft:advance_weather false
 gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing true
 
-# Загружаем территорию.
+# Загружаем территорию кат-сцены.
 forceload add -112 -112 96 96
 
-# Размещаем полноценную деревню Minecraft.
+# Создаём горы, холмы и лесные массивы
+# за пределами площадки поселения.
+function one-block-plus:cinematic/intro/build_surrounding_landscape
+
+# Строим фиксированную деревню
+# из штатных шаблонов Minecraft.
 function one-block-plus:cinematic/intro/build_village
 
-# Строим ферму, цветы, пасеку и сад.
-# Далее функция автоматически запускает:
-# meadow -> life -> details.
+# Строим фермерское поле, пасеку,
+# цветы, парк и фруктовый сад.
+#
+# Далее сохраняется существующая цепочка:
+# build_gardens -> build_meadow -> build_life -> build_details.
 function one-block-plus:cinematic/intro/build_gardens
 
-tellraw @a {"text":"One Block+: подготовка кинематографической деревни началась.","color":"green"}
+tellraw @a {"text":"One Block+: ландшафт и фиксированная деревня подготовлены.","color":"green"}
