@@ -22,20 +22,13 @@ setblock ~13 ~1 ~-7 minecraft:composter
 setblock ~23 ~1 ~-7 minecraft:composter
 
 # --------------------------------------------------
-# ШТАТНОЕ ДУБОВОЕ ДЕРЕВО И ПАСЕКА
-# --------------------------------------------------
-
-place feature minecraft:oak ~-31 ~ ~-20
-setblock ~-30 ~4 ~-20 minecraft:beehive[facing=south]
-
-# --------------------------------------------------
-# ШТАТНАЯ БЕРЁЗА
+# БЕРЁЗА
 # --------------------------------------------------
 
 place feature minecraft:birch ~-23 ~ ~18
 
 # --------------------------------------------------
-# ШТАТНЫЙ БОЛЬШОЙ ДУБ
+# БОЛЬШОЙ ДУБ
 # --------------------------------------------------
 
 place feature minecraft:fancy_oak ~27 ~ ~18
@@ -59,6 +52,29 @@ setblock ~32 ~1 ~19 minecraft:oxeye_daisy
 setblock ~29 ~1 ~22 minecraft:cornflower
 
 # --------------------------------------------------
+# ДОПОЛНИТЕЛЬНЫЕ ЗЕЛЁНЫЕ УЧАСТКИ
+# --------------------------------------------------
+
+# Западная часть деревни.
+setblock ~-45 ~1 ~20 minecraft:fern
+setblock ~-42 ~1 ~22 minecraft:tall_grass
+setblock ~-39 ~1 ~19 minecraft:short_grass
+setblock ~-37 ~1 ~22 minecraft:poppy
+setblock ~-40 ~1 ~24 minecraft:azure_bluet
+
+# Пространство между северными домами.
+setblock ~-12 ~1 ~-17 minecraft:fern
+setblock ~-9 ~1 ~-16 minecraft:tall_grass
+setblock ~-6 ~1 ~-18 minecraft:dandelion
+setblock ~-10 ~1 ~-20 minecraft:short_grass
+
+# Восточная часть фермерской зоны.
+setblock ~25 ~1 ~-17 minecraft:fern
+setblock ~27 ~1 ~-15 minecraft:tall_grass
+setblock ~29 ~1 ~-13 minecraft:short_grass
+setblock ~30 ~1 ~-17 minecraft:poppy
+
+# --------------------------------------------------
 # ЦВЕТЫ ВОЗЛЕ ДЕРЕВНИ
 # --------------------------------------------------
 
@@ -77,6 +93,16 @@ setblock ~25 ~1 ~-5 minecraft:poppy
 setblock ~27 ~1 ~-5 minecraft:cornflower
 
 # --------------------------------------------------
+# ЗЕЛЁНАЯ ЗОНА У НОВОГО ДОМА ПАСТУХА
+# --------------------------------------------------
+
+setblock ~-46 ~1 ~8 minecraft:fern
+setblock ~-45 ~1 ~11 minecraft:short_grass
+setblock ~-42 ~1 ~18 minecraft:poppy
+setblock ~-40 ~1 ~17 minecraft:cornflower
+setblock ~-38 ~1 ~19 minecraft:azure_bluet
+
+# --------------------------------------------------
 # ЗАГОН ДЛЯ ЖИВОТНЫХ
 # --------------------------------------------------
 
@@ -90,7 +116,7 @@ setblock ~34 ~1 ~5 minecraft:oak_fence_gate[facing=south]
 setblock ~34 ~1 ~14 minecraft:oak_fence_gate[facing=north]
 
 # --------------------------------------------------
-# ПЕРЕХОД К ПАРКУ И ФРУКТОВОМУ САДУ
+# ПЕРЕХОД К ПАРКУ И ПАСЕКЕ
 # --------------------------------------------------
 
 function one-block-plus:cinematic/intro/build_meadow
