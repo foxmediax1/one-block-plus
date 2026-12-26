@@ -9,6 +9,34 @@ summon minecraft:villager -48 49 12
 summon minecraft:villager -3 49 -12
 
 # --------------------------------------------------
+# ФЕРМЕР НА ГРЯДКАХ
+# --------------------------------------------------
+
+summon minecraft:villager 0 49 -12 {
+    PersistenceRequired:1b,
+    VillagerData:{
+        profession:"minecraft:farmer",
+        level:2,
+        type:"minecraft:plains"
+    },
+    Tags:["oneblockplus_intro_farmer"]
+}
+
+# --------------------------------------------------
+# ЖИТЕЛЬ В РАЙОНЕ ПАСЕКИ
+# --------------------------------------------------
+
+summon minecraft:villager -9 49 20 {
+    PersistenceRequired:1b,
+    VillagerData:{
+        profession:"minecraft:farmer",
+        level:2,
+        type:"minecraft:plains"
+    },
+    Tags:["oneblockplus_intro_beekeeper"]
+}
+
+# --------------------------------------------------
 # ПЧЁЛЫ ВОЗЛЕ ПАСЕКИ
 # --------------------------------------------------
 
