@@ -118,8 +118,9 @@ public final class WelcomeManager {
 
         try {
 
-            Path worldRoot = level.getServer()
-                    .getWorldPath(LevelResource.ROOT);
+            Path worldRoot =
+                    level.getServer()
+                            .getWorldPath(LevelResource.ROOT);
 
             Path marker =
                     worldRoot.resolve(WORLD_MARKER_FILE);
@@ -128,10 +129,11 @@ public final class WelcomeManager {
                 return false;
             }
 
-            String markerValue = Files.readString(
-                    marker,
-                    StandardCharsets.UTF_8
-            ).trim();
+            String markerValue =
+                    Files.readString(
+                            marker,
+                            StandardCharsets.UTF_8
+                    ).trim();
 
             /*
              * Только новый маркер разрешает первое приветствие.
@@ -197,7 +199,8 @@ public final class WelcomeManager {
             ServerLevel level
     ) {
 
-        Scoreboard scoreboard = level.getScoreboard();
+        Scoreboard scoreboard =
+                level.getScoreboard();
 
         if (!isWelcomeUiAvailable(
                 player,
@@ -207,10 +210,11 @@ public final class WelcomeManager {
             return;
         }
 
-        int progress = getProgress(
-                scoreboard,
-                player
-        );
+        int progress =
+                getProgress(
+                        scoreboard,
+                        player
+                );
 
         /*
          * Если прогресс уже завершён, навсегда отключаем
@@ -249,10 +253,11 @@ public final class WelcomeManager {
             return false;
         }
 
-        int progress = getProgress(
-                scoreboard,
-                player
-        );
+        int progress =
+                getProgress(
+                        scoreboard,
+                        player
+                );
 
         if (progress >= MAX_STEP) {
 
@@ -316,13 +321,15 @@ public final class WelcomeManager {
             int requestedStep
     ) {
 
-        ServerLevel level = player.level();
+        ServerLevel level =
+                player.level();
 
         if (!isWelcomeWorld(level)) {
             return;
         }
 
-        Scoreboard scoreboard = level.getScoreboard();
+        Scoreboard scoreboard =
+                level.getScoreboard();
 
         Objective objective =
                 scoreboard.getObjective(WELCOME_OBJECTIVE);
@@ -339,10 +346,11 @@ public final class WelcomeManager {
             return;
         }
 
-        int currentStep = getProgress(
-                scoreboard,
-                player
-        );
+        int currentStep =
+                getProgress(
+                        scoreboard,
+                        player
+                );
 
         /*
          * Игрок может подтвердить только следующий шаг.
@@ -436,7 +444,8 @@ public final class WelcomeManager {
             ServerPlayer player
     ) {
 
-        ServerLevel level = player.level();
+        ServerLevel level =
+                player.level();
 
         Scoreboard scoreboard =
                 level.getScoreboard();
@@ -462,11 +471,13 @@ public final class WelcomeManager {
          */
         markWelcomeCompleted(level);
 
-        player.setGameMode(
-                GameType.SURVIVAL
+        /*
+         * Создаём новый стартовый блок, обнуляем фазу,
+         * счётчики и время суток. Настройки мира сохраняются.
+         */
+        OneBlockMapResetManager.resetAfterCinematic(
+                player
         );
-
-        player.setDeltaMovement(Vec3.ZERO);
 
         OneBlockPlus.LOGGER.info(
                 "Player {} completed the welcome screen and cinematic intro.",
@@ -490,10 +501,11 @@ public final class WelcomeManager {
                 GameType.SPECTATOR
         );
 
-        int progress = getProgress(
-                level.getScoreboard(),
-                player
-        );
+        int progress =
+                getProgress(
+                        level.getScoreboard(),
+                        player
+                );
 
         if (!ServerPlayNetworking.canSend(
                 player,
@@ -525,8 +537,9 @@ public final class WelcomeManager {
 
         try {
 
-            Path worldRoot = level.getServer()
-                    .getWorldPath(LevelResource.ROOT);
+            Path worldRoot =
+                    level.getServer()
+                            .getWorldPath(LevelResource.ROOT);
 
             Path marker =
                     worldRoot.resolve(WORLD_MARKER_FILE);
@@ -584,14 +597,15 @@ public final class WelcomeManager {
             ServerLevel level
     ) {
 
-        CompoundTag languageData = level.getServer()
-                .getCommandStorage()
-                .get(
-                        Identifier.fromNamespaceAndPath(
-                                "ija-one-block",
-                                "lang"
-                        )
-                );
+        CompoundTag languageData =
+                level.getServer()
+                        .getCommandStorage()
+                        .get(
+                                Identifier.fromNamespaceAndPath(
+                                        "ija-one-block",
+                                        "lang"
+                                )
+                        );
 
         for (String language : LANGUAGES) {
 
