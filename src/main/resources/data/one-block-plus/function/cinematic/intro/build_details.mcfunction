@@ -106,6 +106,7 @@ setblock ~17 ~1 ~8 minecraft:allium
 setblock ~18 ~1 ~8 minecraft:pink_tulip
 setblock ~19 ~1 ~8 minecraft:blue_orchid
 
+# Вторая клумба.
 fill ~27 ~ ~6 ~29 ~ ~8 minecraft:dirt
 
 setblock ~27 ~1 ~6 minecraft:poppy
@@ -118,7 +119,7 @@ setblock ~29 ~1 ~7 minecraft:azure_bluet
 setblock ~28 ~1 ~8 minecraft:oxeye_daisy
 
 # --------------------------------------------------
-# ШТАТНОЕ БЕРЁЗОВОЕ ДЕРЕВО
+# ШТАТНАЯ БЕРЁЗА
 # --------------------------------------------------
 
 place feature minecraft:birch ~-32 ~ ~5
@@ -154,14 +155,11 @@ setblock ~25 ~3 ~-5 minecraft:lantern
 fill ~28 ~1 ~-5 ~28 ~2 ~-5 minecraft:oak_fence
 setblock ~28 ~3 ~-5 minecraft:lantern
 
-tellraw @a {"text":"One Block+: дополнительные украшения деревни готовы.","color":"green"}
-
 # --------------------------------------------------
 # МАРКЕР ЗАВЕРШЕНИЯ МАКЕТА
 # --------------------------------------------------
 
 # Центр площадки: X=-18, Z=0.
-# Маркер располагается на 125 блоков выше
-# рассчитанной высоты поверхности.
+# Маркер располагается на 125 блоков выше рассчитанной поверхности.
 
 setblock ~88 ~125 ~86 minecraft:structure_void
