@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -16,17 +15,8 @@
             box-sizing: border-box;
             scrollbar-width: none !important;
             overscroll-behavior: none !important;
-        }
 
-        *::-webkit-scrollbar {
-            display: none !important;
-            width: 0 !important;
-            height: 0 !important;
-        }
-
-        html,
-        body,
-        body * {
+            /* Отключаем выделение текста двойным кликом. */
             -webkit-user-select: none !important;
             user-select: none !important;
             -webkit-user-drag: none !important;
@@ -37,6 +27,13 @@
             color: inherit !important;
         }
 
+        *::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
+        html,
         body {
             width: 100%;
             height: 100%;
@@ -1335,8 +1332,8 @@
         }
 
         /* =====================================
-   СТАБИЛИЗАЦИЯ ИНТЕРАКТИВНЫХ ЭЛЕМЕНТОВ
-   ===================================== */
+           СТАБИЛИЗАЦИЯ ИНТЕРАКТИВНЫХ ЭЛЕМЕНТОВ
+           ===================================== */
 
         /* Кнопка выбора языка */
         .language-button {
@@ -1704,28 +1701,6 @@
     </div>
 
 </div>
-
-<script>
-    document.addEventListener(
-        "selectstart",
-        event => event.preventDefault(),
-        true
-    );
-
-    document.addEventListener(
-        "dblclick",
-        event => {
-            event.preventDefault();
-
-            const selection = window.getSelection();
-
-            if (selection) {
-                selection.removeAllRanges();
-            }
-        },
-        true
-    );
-</script>
 
 </body>
 </html>
