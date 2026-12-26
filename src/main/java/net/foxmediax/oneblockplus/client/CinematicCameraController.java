@@ -662,7 +662,8 @@ public final class CinematicCameraController {
                         120
                 ),
 
-                // 15. Удержание финального кадра.
+                // 15. Длительное удержание одиночного блока.
+// Камера остаётся на месте до финальной вспышки.
                 new Keyframe(
                         new Vec3(
                                 52.0D,
@@ -674,7 +675,7 @@ public final class CinematicCameraController {
                                 180.5D,
                                 0.5D
                         ),
-                        80
+                        424
                 )
         );
     }
