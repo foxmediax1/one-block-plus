@@ -14,10 +14,7 @@ gamerule minecraft:mob_griefing true
 
 weather clear
 
-# Убираем старые служебные маркеры.
+# Удаляем прежние служебные маркеры.
 function one-block-plus:cinematic/intro/reset_fixed_layout
-
-# Загружаем область камеры и будущего поселения.
-forceload add -112 -112 96 96
 
 tellraw @a {"text":"One Block+: кинематографическое измерение подготовлено.","color":"green"}
