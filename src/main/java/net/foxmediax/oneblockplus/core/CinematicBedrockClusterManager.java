@@ -35,7 +35,15 @@ public final class CinematicBedrockClusterManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    private static final int FALL_TICKS = 58;
+    /*
+     * Продолжительность падения увеличена до 5 секунд.
+     * Это позволяет камере дольше показывать весь массив.
+     */
+    private static final int FALL_TICKS = 100;
+
+    /*
+     * Начальная высота падения.
+     */
     private static final int FALL_HEIGHT = 52;
 
     private static final int SLAM_RISE_TICKS = 30;
@@ -147,7 +155,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Создаёт большое скопление бедрока в небе.
+     * Создаёт объёмное скопление бедрока в небе.
      */
     public static void start(
             ServerLevel level
@@ -182,62 +190,54 @@ public final class CinematicBedrockClusterManager {
                 );
 
         /*
-         * Создаём объёмное скопление 5x5 блоков.
+         * --------------------------------------------------
+         * НИЖНИЙ СЛОЙ
+         * --------------------------------------------------
+         *
+         * Широкое основание в форме объёмного ромба.
+         * 45 блоков.
          */
-        for (int offsetX = -2;
-             offsetX <= 2;
-             offsetX++) {
 
-            for (int offsetZ = -2;
-                 offsetZ <= 2;
-                 offsetZ++) {
+        addLayer(
+                session,
+                3,
+                5,
+                0.0D
+        );
 
-                int distance =
-                        Math.abs(offsetX)
-                                + Math.abs(offsetZ);
+        /*
+         * --------------------------------------------------
+         * СРЕДНИЙ СЛОЙ
+         * --------------------------------------------------
+         *
+         * Сужает массив и формирует объём.
+         * 21 блок.
+         */
 
-                double verticalOffset =
-                        distance == 0 ? 2.0D
-                                : distance <= 1 ? 1.0D
-                                : 0.0D;
+        addLayer(
+                session,
+                2,
+                3,
+                1.0D
+        );
 
-                Display.BlockDisplay display =
-                        new Display.BlockDisplay(
-                                EntityType.BLOCK_DISPLAY,
-                                level
-                        );
+        /*
+         * --------------------------------------------------
+         * ВЕРХНИЙ СЛОЙ
+         * --------------------------------------------------
+         *
+         * Центральная верхняя часть.
+         * 5 блоков.
+         *
+         * Всего получается 71 блок бедрока.
+         */
 
-                display.setBlockState(
-                        Blocks.BEDROCK.defaultBlockState()
-                );
-
-                display.setPos(
-                        CENTER_X + offsetX,
-                        groundY + FALL_HEIGHT + verticalOffset,
-                        CENTER_Z + offsetZ
-                );
-
-                display.setNoGravity(true);
-
-                display.addTag(CLUSTER_TAG);
-
-                if (!level.addFreshEntity(display)) {
-
-                    display.discard();
-
-                    continue;
-                }
-
-                session.pieces.add(
-                        new ClusterPiece(
-                                display,
-                                offsetX,
-                                offsetZ,
-                                verticalOffset
-                        )
-                );
-            }
-        }
+        addLayer(
+                session,
+                1,
+                1,
+                2.0D
+        );
 
         if (session.pieces.isEmpty()) {
 
@@ -256,40 +256,79 @@ public final class CinematicBedrockClusterManager {
         Vec3 spawnPosition =
                 session.center.add(
                         0.0D,
-                        FALL_HEIGHT,
+                        FALL_HEIGHT + 1.0D,
                         0.0D
                 );
+
+        /*
+         * Начальная вспышка появления массива.
+         */
+        sendParticles(
+                level,
+                ColorParticleOption.create(
+                        ParticleTypes.FLASH,
+                        0xA8D9FF
+                ),
+                spawnPosition,
+                1,
+                0.0D,
+                0.0D,
+                0.0D,
+                0.0D
+        );
 
         sendParticles(
                 level,
                 ParticleTypes.PORTAL,
                 spawnPosition,
-                100,
-                3.0D,
-                2.0D,
-                3.0D,
-                0.3D
+                150,
+                3.5D,
+                2.5D,
+                3.5D,
+                0.35D
+        );
+
+        sendParticles(
+                level,
+                ParticleTypes.ASH,
+                spawnPosition,
+                110,
+                3.5D,
+                2.5D,
+                3.5D,
+                0.025D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.ELECTRIC_SPARK,
                 spawnPosition,
-                65,
+                90,
+                3.0D,
                 2.0D,
-                2.0D,
-                2.0D,
+                3.0D,
                 0.2D
+        );
+
+        sendParticles(
+                level,
+                ParticleTypes.SOUL_FIRE_FLAME,
+                spawnPosition,
+                55,
+                2.8D,
+                2.0D,
+                2.8D,
+                0.06D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.END_ROD,
                 spawnPosition,
-                45,
+                40,
+                2.5D,
                 2.0D,
-                2.0D,
-                2.0D,
+                2.5D,
                 0.08D
         );
 
@@ -312,6 +351,89 @@ public final class CinematicBedrockClusterManager {
         OneBlockPlus.LOGGER.info(
                 "Cinematic bedrock cluster spawned. Pieces: {}.",
                 session.pieces.size()
+        );
+    }
+
+    /**
+     * Добавляет один горизонтальный слой массива.
+     */
+    private static void addLayer(
+            ClusterSession session,
+            int radius,
+            int maxManhattanDistance,
+            double verticalOffset
+    ) {
+
+        for (int offsetX = -radius;
+             offsetX <= radius;
+             offsetX++) {
+
+            for (int offsetZ = -radius;
+                 offsetZ <= radius;
+                 offsetZ++) {
+
+                int distance =
+                        Math.abs(offsetX)
+                                + Math.abs(offsetZ);
+
+                if (distance > maxManhattanDistance) {
+                    continue;
+                }
+
+                addPiece(
+                        session,
+                        offsetX,
+                        offsetZ,
+                        verticalOffset
+                );
+            }
+        }
+    }
+
+    /**
+     * Создаёт отдельный блок бедрока.
+     */
+    private static void addPiece(
+            ClusterSession session,
+            double offsetX,
+            double offsetZ,
+            double offsetY
+    ) {
+
+        Display.BlockDisplay display =
+                new Display.BlockDisplay(
+                        EntityType.BLOCK_DISPLAY,
+                        session.level
+                );
+
+        display.setBlockState(
+                Blocks.BEDROCK.defaultBlockState()
+        );
+
+        display.setPos(
+                session.centerX + offsetX,
+                session.groundY + FALL_HEIGHT + offsetY,
+                session.centerZ + offsetZ
+        );
+
+        display.setNoGravity(true);
+
+        display.addTag(CLUSTER_TAG);
+
+        if (!session.level.addFreshEntity(display)) {
+
+            display.discard();
+
+            return;
+        }
+
+        session.pieces.add(
+                new ClusterPiece(
+                        display,
+                        offsetX,
+                        offsetZ,
+                        offsetY
+                )
         );
     }
 
@@ -405,9 +527,11 @@ public final class CinematicBedrockClusterManager {
                         1.0D
                 );
 
+        /*
+         * Падение постепенно ускоряется.
+         */
         double eased =
-                progress * progress
-                        * (3.0D - 2.0D * progress);
+                progress * progress;
 
         double y =
                 session.groundY
@@ -415,7 +539,7 @@ public final class CinematicBedrockClusterManager {
                         - FALL_HEIGHT * eased;
 
         double rotation =
-                session.elapsedTicks * 0.035D;
+                session.elapsedTicks * 0.045D;
 
         movePieces(
                 session,
@@ -423,41 +547,140 @@ public final class CinematicBedrockClusterManager {
                 rotation
         );
 
-        if (session.elapsedTicks % 3 == 0) {
+        /*
+         * Шлейф создаётся несколько раз в секунду.
+         */
+        if (session.elapsedTicks % 2 == 0) {
 
-            Vec3 position =
+            Vec3 trailPosition =
                     new Vec3(
                             session.centerX + 0.5D,
-                            y,
+                            y + 0.8D,
                             session.centerZ + 0.5D
                     );
 
             sendParticles(
                     session.level,
-                    ParticleTypes.ELECTRIC_SPARK,
-                    position,
+                    ParticleTypes.ASH,
+                    trailPosition,
+                    18,
+                    3.5D,
+                    1.8D,
+                    3.5D,
+                    0.025D
+            );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.SOUL_FIRE_FLAME,
+                    trailPosition,
                     12,
-                    1.8D,
+                    2.8D,
                     1.5D,
-                    1.8D,
-                    0.08D
+                    2.8D,
+                    0.055D
+            );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.ELECTRIC_SPARK,
+                    trailPosition,
+                    14,
+                    2.8D,
+                    1.5D,
+                    2.8D,
+                    0.14D
             );
 
             sendParticles(
                     session.level,
                     ParticleTypes.PORTAL,
-                    position,
-                    6,
+                    trailPosition,
+                    8,
+                    2.4D,
                     1.5D,
-                    1.0D,
-                    1.5D,
+                    2.4D,
                     0.1D
+            );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.END_ROD,
+                    trailPosition,
+                    4,
+                    2.2D,
+                    1.2D,
+                    2.2D,
+                    0.035D
+            );
+        }
+
+        /*
+         * Дополнительное кольцо энергии вокруг массива.
+         */
+        if (session.elapsedTicks % 8 == 0) {
+
+            emitFallingRing(
+                    session,
+                    y
             );
         }
 
         if (session.elapsedTicks >= FALL_TICKS) {
 
             processImpact(session);
+        }
+    }
+
+    /**
+     * Создаёт кольцо частиц вокруг падающего массива.
+     */
+    private static void emitFallingRing(
+            ClusterSession session,
+            double y
+    ) {
+
+        final int points = 12;
+        final double radius = 4.2D;
+
+        for (int i = 0; i < points; i++) {
+
+            double angle =
+                    Math.PI * 2.0D * i / points;
+
+            Vec3 position =
+                    new Vec3(
+                            session.centerX + 0.5D
+                                    + Math.cos(angle) * radius,
+                            y + 0.4D,
+                            session.centerZ + 0.5D
+                                    + Math.sin(angle) * radius
+                    );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.ELECTRIC_SPARK,
+                    position,
+                    2,
+                    0.025D,
+                    0.025D,
+                    0.025D,
+                    0.08D
+            );
+
+            if (i % 3 == 0) {
+
+                sendParticles(
+                        session.level,
+                        ParticleTypes.SOUL_FIRE_FLAME,
+                        position,
+                        1,
+                        0.025D,
+                        0.025D,
+                        0.025D,
+                        0.03D
+                );
+            }
         }
     }
 
@@ -493,23 +716,56 @@ public final class CinematicBedrockClusterManager {
 
         sendParticles(
                 session.level,
-                ParticleTypes.PORTAL,
+                ParticleTypes.CLOUD,
                 impact,
-                140,
+                120,
+                5.0D,
+                1.0D,
+                5.0D,
+                0.18D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.ASH,
+                impact,
+                190,
+                4.5D,
+                2.0D,
+                4.5D,
+                0.045D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.SOUL_FIRE_FLAME,
+                impact,
+                120,
                 4.0D,
                 2.0D,
                 4.0D,
-                0.35D
+                0.15D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.PORTAL,
+                impact,
+                150,
+                4.0D,
+                2.0D,
+                4.0D,
+                0.3D
         );
 
         sendParticles(
                 session.level,
                 ParticleTypes.ELECTRIC_SPARK,
                 impact,
-                110,
-                3.0D,
-                1.5D,
-                3.0D,
+                150,
+                3.8D,
+                2.0D,
+                3.8D,
                 0.25D
         );
 
@@ -517,10 +773,10 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.END_ROD,
                 impact,
-                80,
-                2.5D,
+                90,
+                3.0D,
                 2.0D,
-                2.5D,
+                3.0D,
                 0.12D
         );
 
@@ -542,8 +798,8 @@ public final class CinematicBedrockClusterManager {
 
         emitWave(
                 session,
-                5.0D,
-                24
+                8.0D,
+                36
         );
 
         OneBlockPlus.LOGGER.info(
@@ -552,17 +808,17 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Массив вращается и выпускает волны.
+     * Массив вращается и выпускает волны после удара.
      */
     private static void updateLanded(
             ClusterSession session
     ) {
 
         double rotation =
-                session.elapsedTicks * 0.008D;
+                session.elapsedTicks * 0.006D;
 
         double bob =
-                Math.sin(session.elapsedTicks * 0.08D) * 0.12D;
+                Math.sin(session.elapsedTicks * 0.08D) * 0.08D;
 
         double y =
                 session.groundY + 1.0D + bob;
@@ -601,6 +857,17 @@ public final class CinematicBedrockClusterManager {
                     1.5D,
                     2.0D,
                     0.12D
+            );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.ASH,
+                    session.center,
+                    10,
+                    2.5D,
+                    1.0D,
+                    2.5D,
+                    0.025D
             );
         }
     }
@@ -650,7 +917,7 @@ public final class CinematicBedrockClusterManager {
         }
 
         double rotation =
-                session.slamTicks * 0.22D;
+                session.slamTicks * 0.14D;
 
         movePieces(
                 session,
@@ -658,21 +925,46 @@ public final class CinematicBedrockClusterManager {
                 rotation
         );
 
-        if (session.slamTicks % 3 == 0) {
+        if (session.slamTicks % 2 == 0) {
 
-            sendParticles(
-                    session.level,
-                    ParticleTypes.ELECTRIC_SPARK,
+            Vec3 trailPosition =
                     new Vec3(
                             session.centerX + 0.5D,
                             y,
                             session.centerZ + 0.5D
-                    ),
-                    16,
+                    );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.ELECTRIC_SPARK,
+                    trailPosition,
+                    18,
+                    2.5D,
                     2.0D,
-                    2.0D,
-                    2.0D,
+                    2.5D,
                     0.18D
+            );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.SOUL_FIRE_FLAME,
+                    trailPosition,
+                    8,
+                    2.0D,
+                    1.5D,
+                    2.0D,
+                    0.08D
+            );
+
+            sendParticles(
+                    session.level,
+                    ParticleTypes.ASH,
+                    trailPosition,
+                    12,
+                    2.5D,
+                    1.5D,
+                    2.5D,
+                    0.02D
             );
         }
 
@@ -701,6 +993,39 @@ public final class CinematicBedrockClusterManager {
 
         sendParticles(
                 session.level,
+                ParticleTypes.CLOUD,
+                impact,
+                160,
+                5.5D,
+                1.0D,
+                5.5D,
+                0.2D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.ASH,
+                impact,
+                220,
+                5.0D,
+                2.5D,
+                5.0D,
+                0.05D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.SOUL_FIRE_FLAME,
+                impact,
+                150,
+                4.5D,
+                2.0D,
+                4.5D,
+                0.16D
+        );
+
+        sendParticles(
+                session.level,
                 ParticleTypes.PORTAL,
                 impact,
                 180,
@@ -714,10 +1039,10 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.ELECTRIC_SPARK,
                 impact,
-                140,
-                4.0D,
+                160,
+                4.5D,
                 2.0D,
-                4.0D,
+                4.5D,
                 0.3D
         );
 
@@ -725,10 +1050,10 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.END_ROD,
                 impact,
-                90,
-                3.0D,
+                110,
+                3.5D,
                 2.0D,
-                3.0D,
+                3.5D,
                 0.15D
         );
 
@@ -801,7 +1126,7 @@ public final class CinematicBedrockClusterManager {
 
             piece.entity.setXRot(
                     (float) (
-                            Math.sin(angle * 0.7D) * 3.0D
+                            Math.sin(angle * 0.7D) * 6.0D
                     )
             );
 
@@ -810,7 +1135,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Создаёт кольцевую волну электрических частиц.
+     * Создаёт кольцевую волну частиц от бедрока.
      */
     private static void emitWave(
             ClusterSession session,
@@ -857,6 +1182,20 @@ public final class CinematicBedrockClusterManager {
                         0.12D,
                         0.12D,
                         0.04D
+                );
+            }
+
+            if (i % 3 == 0) {
+
+                sendParticles(
+                        session.level,
+                        ParticleTypes.ASH,
+                        position,
+                        1,
+                        0.12D,
+                        0.1D,
+                        0.12D,
+                        0.02D
                 );
             }
         }
