@@ -14,56 +14,33 @@ fill ~25 ~ ~18 ~25 ~ ~23 minecraft:gravel
 # НЕБОЛЬШОЙ ПРУД
 # ==========================================
 
-# Каменное основание.
 fill ~3 ~-1 ~21 ~6 ~-1 ~23 minecraft:stone_bricks
 
-# Каменная окантовка.
 fill ~2 ~ ~20 ~7 ~ ~20 minecraft:mossy_stone_bricks
 fill ~2 ~ ~24 ~7 ~ ~24 minecraft:mossy_stone_bricks
 fill ~2 ~ ~21 ~2 ~ ~23 minecraft:mossy_stone_bricks
 fill ~7 ~ ~21 ~7 ~ ~23 minecraft:mossy_stone_bricks
 
-# Вода.
 fill ~3 ~ ~21 ~6 ~ ~23 minecraft:water
 
-# Водяные лилии.
 setblock ~4 ~1 ~22 minecraft:lily_pad
 setblock ~6 ~1 ~21 minecraft:lily_pad
 
-# Камни вокруг пруда.
 setblock ~1 ~ ~21 minecraft:mossy_cobblestone
 setblock ~1 ~ ~23 minecraft:mossy_cobblestone
 setblock ~8 ~ ~21 minecraft:mossy_cobblestone
 setblock ~8 ~ ~23 minecraft:mossy_cobblestone
 
 # ==========================================
-# ФРУКТОВЫЙ САД — ДЕРЕВО №1
+# ФРУКТОВЫЙ САД — ШТАТНЫЕ ДЕРЕВЬЯ
 # ==========================================
 
-fill ~11 ~1 ~20 ~11 ~5 ~20 minecraft:oak_log
-
-fill ~9 ~4 ~18 ~13 ~6 ~22 minecraft:oak_leaves[persistent=true]
-fill ~10 ~5 ~19 ~12 ~7 ~21 minecraft:oak_leaves[persistent=true]
-
+place feature minecraft:oak ~11 ~ ~20
 setblock ~12 ~4 ~20 minecraft:beehive[facing=east]
 
-# ==========================================
-# ФРУКТОВЫЙ САД — ДЕРЕВО №2
-# ==========================================
+place feature minecraft:birch ~17 ~ ~24
 
-fill ~17 ~1 ~24 ~17 ~5 ~24 minecraft:oak_log
-
-fill ~15 ~4 ~22 ~19 ~6 ~26 minecraft:oak_leaves[persistent=true]
-fill ~16 ~5 ~23 ~18 ~7 ~25 minecraft:oak_leaves[persistent=true]
-
-# ==========================================
-# ФРУКТОВЫЙ САД — ДЕРЕВО №3
-# ==========================================
-
-fill ~23 ~1 ~21 ~23 ~5 ~21 minecraft:oak_log
-
-fill ~21 ~4 ~19 ~25 ~6 ~23 minecraft:oak_leaves[persistent=true]
-fill ~22 ~5 ~20 ~24 ~7 ~22 minecraft:oak_leaves[persistent=true]
+place feature minecraft:fancy_oak ~23 ~ ~21
 
 # ==========================================
 # ЦВЕТОЧНЫЕ УЧАСТКИ
@@ -88,6 +65,19 @@ setblock ~22 ~1 ~24 minecraft:azure_bluet
 setblock ~25 ~1 ~24 minecraft:oxeye_daisy
 setblock ~26 ~1 ~23 minecraft:allium
 setblock ~26 ~1 ~25 minecraft:pink_tulip
+
+# ==========================================
+# ПАПОРОТНИКИ И ТРАВА В САДУ
+# ==========================================
+
+setblock ~7 ~1 ~21 minecraft:fern
+setblock ~8 ~1 ~22 minecraft:short_grass
+setblock ~13 ~1 ~23 minecraft:fern
+setblock ~15 ~1 ~25 minecraft:short_grass
+setblock ~18 ~1 ~27 minecraft:fern
+setblock ~21 ~1 ~26 minecraft:short_grass
+setblock ~24 ~1 ~26 minecraft:fern
+setblock ~27 ~1 ~22 minecraft:short_grass
 
 # ==========================================
 # СКАМЕЙКИ
@@ -121,6 +111,6 @@ summon minecraft:bee ~13 ~2 ~21
 
 tellraw @a {"text":"One Block+: парковая зона и фруктовый сад готовы!","color":"green"}
 
-# Не используем schedule:
-# следующий этап сохраняет исходную точку строительства.
+# Следующий этап вызывается напрямую,
+# чтобы сохранить исходную позицию строительства.
 function one-block-plus:cinematic/intro/build_life
