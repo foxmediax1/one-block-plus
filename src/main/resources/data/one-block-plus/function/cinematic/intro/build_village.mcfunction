@@ -1,105 +1,117 @@
 # --------------------------------------------------
-# ФИКСИРОВАННАЯ РАВНИННАЯ ДЕРЕВНЯ
+# ФИКСИРОВАННАЯ ДЕРЕВНЯ ИЗ ШТАТНЫХ ШАБЛОНОВ
 # --------------------------------------------------
 
 execute unless dimension one-block-plus:cinematic_world run return 0
 
-# --------------------------------------------------
-# СЕВЕРО-ЗАПАДНАЯ ЧАСТЬ
-# --------------------------------------------------
+# ==================================================
+# СЕВЕРО-ЗАПАДНЫЙ ДОМ
+# ==================================================
 
-place template minecraft:village/plains/houses/plains_small_house_1 -58 49 -26
+place template minecraft:village/plains/houses/plains_small_house_1 ~-40 ~1 ~-26
 
-fill -60 49 -28 -48 70 -14 minecraft:air replace minecraft:jigsaw
+fill ~-40 ~1 ~-26 ~-29 ~16 ~-15 minecraft:air replace minecraft:jigsaw
 
-# --------------------------------------------------
-# СЕВЕРНАЯ ЧАСТЬ
-# --------------------------------------------------
+# ==================================================
+# СЕВЕРНЫЙ СРЕДНИЙ ДОМ
+# ==================================================
 
-place template minecraft:village/plains/houses/plains_medium_house_1 -38 49 -43
+place template minecraft:village/plains/houses/plains_medium_house_1 ~-20 ~1 ~-43 clockwise_90
 
-fill -40 49 -45 -22 70 -29 minecraft:air replace minecraft:jigsaw
+fill ~-20 ~1 ~-43 ~-3 ~22 ~-26 minecraft:air replace minecraft:jigsaw
 
-place template minecraft:village/plains/houses/plains_small_house_2 -14 49 -38
+# ==================================================
+# СЕВЕРО-ЦЕНТРАЛЬНЫЙ МАЛЕНЬКИЙ ДОМ
+# ==================================================
 
-fill -16 49 -40 -4 70 -26 minecraft:air replace minecraft:jigsaw
+place template minecraft:village/plains/houses/plains_small_house_2 ~4 ~1 ~-38
 
-# --------------------------------------------------
-# СЕВЕРО-ВОСТОЧНАЯ ЧАСТЬ
-# --------------------------------------------------
+fill ~4 ~1 ~-38 ~15 ~16 ~-27 minecraft:air replace minecraft:jigsaw
 
-place template minecraft:village/plains/houses/plains_small_house_3 8 49 -31
+# ==================================================
+# СЕВЕРО-ВОСТОЧНАЯ МЯСНАЯ ЛАВКА
+# ==================================================
 
-fill 6 49 -33 18 70 -19 minecraft:air replace minecraft:jigsaw
+place template minecraft:village/plains/houses/plains_butcher_shop_1 ~26 ~1 ~-31 180
 
-# --------------------------------------------------
-# ВОСТОЧНАЯ ЧАСТЬ
-# --------------------------------------------------
+fill ~26 ~1 ~-31 ~43 ~22 ~-14 minecraft:air replace minecraft:jigsaw
 
-place template minecraft:village/plains/houses/plains_big_house_1 22 49 -16
+# ==================================================
+# ВОСТОЧНЫЙ БОЛЬШОЙ ДОМ
+# ==================================================
 
-fill 20 49 -18 38 70 4 minecraft:air replace minecraft:jigsaw
+place template minecraft:village/plains/houses/plains_big_house_1 ~40 ~1 ~-16 counterclockwise_90
 
-place template minecraft:village/plains/houses/plains_small_house_4 30 49 7
+fill ~40 ~1 ~-16 ~57 ~25 ~2 minecraft:air replace minecraft:jigsaw
 
-fill 28 49 5 40 70 21 minecraft:air replace minecraft:jigsaw
+# ==================================================
+# ВОСТОЧНЫЙ ДОМ КАРТОГРАФА
+# ==================================================
 
-# --------------------------------------------------
-# ЮЖНАЯ ЧАСТЬ
-# --------------------------------------------------
+place template minecraft:village/plains/houses/plains_cartographer_1 ~38 ~1 ~7
 
-place template minecraft:village/plains/houses/plains_medium_house_2 12 49 29
+fill ~38 ~1 ~7 ~54 ~22 ~23 minecraft:air replace minecraft:jigsaw
 
-fill 10 49 27 30 70 43 minecraft:air replace minecraft:jigsaw
+# ==================================================
+# ЮГО-ВОСТОЧНЫЙ ДОМ КАМЕНЩИКА
+# ==================================================
 
-place template minecraft:village/plains/houses/plains_small_house_5 -38 49 26
+place template minecraft:village/plains/houses/plains_masons_house_1 ~28 ~1 ~29 clockwise_90
 
-fill -40 49 24 -28 70 38 minecraft:air replace minecraft:jigsaw
+fill ~28 ~1 ~29 ~45 ~22 ~46 minecraft:air replace minecraft:jigsaw
 
-# --------------------------------------------------
+# ==================================================
+# ЮГО-ЗАПАДНЫЙ ДОМ ЛУЧНИКА
+# ==================================================
+
+place template minecraft:village/plains/houses/plains_fletcher_house_1 ~-27 ~1 ~26 180
+
+fill ~-27 ~1 ~26 ~-10 ~22 ~44 minecraft:air replace minecraft:jigsaw
+
+# ==================================================
 # ГЛАВНЫЕ ДОРОГИ
-# --------------------------------------------------
+# ==================================================
 
 # Центральная дорога с севера на юг.
-fill -18 48 -42 -18 48 40 minecraft:dirt_path
+fill ~0 ~ ~-42 ~0 ~ ~40 minecraft:dirt_path
 
 # Центральная дорога с запада на восток.
-fill -58 48 0 38 48 0 minecraft:dirt_path
+fill ~-40 ~ ~0 ~56 ~ ~0 minecraft:dirt_path
 
 # --------------------------------------------------
 # ОТВЕТВЛЕНИЯ К ДОМАМ
 # --------------------------------------------------
 
-fill -54 48 -24 -18 48 -24 minecraft:dirt_path
+fill ~-36 ~ ~-24 ~0 ~ ~-24 minecraft:dirt_path
 
-fill -38 48 -39 -18 48 -39 minecraft:dirt_path
+fill ~-20 ~ ~-39 ~0 ~ ~-39 minecraft:dirt_path
 
-fill -14 48 -38 -14 48 -24 minecraft:dirt_path
+fill ~4 ~ ~-38 ~4 ~ ~-24 minecraft:dirt_path
 
-fill -18 48 -22 10 48 -22 minecraft:dirt_path
+fill ~0 ~ ~-22 ~28 ~ ~-22 minecraft:dirt_path
 
-fill 18 48 -5 22 48 -5 minecraft:dirt_path
+fill ~36 ~ ~-5 ~40 ~ ~-5 minecraft:dirt_path
 
-fill 30 48 0 30 48 10 minecraft:dirt_path
+fill ~48 ~ ~0 ~48 ~ ~10 minecraft:dirt_path
 
-fill 12 48 26 12 48 29 minecraft:dirt_path
+fill ~30 ~ ~26 ~30 ~ ~29 minecraft:dirt_path
 
-fill -38 48 0 -38 48 27 minecraft:dirt_path
+fill ~-20 ~ ~0 ~-20 ~ ~27 minecraft:dirt_path
 
-fill -38 48 27 12 48 27 minecraft:dirt_path
+fill ~-20 ~ ~27 ~30 ~ ~27 minecraft:dirt_path
 
 # --------------------------------------------------
 # ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ
 # --------------------------------------------------
 
-fill -22 48 -4 -14 48 4 minecraft:gravel
+fill ~-4 ~ ~-4 ~4 ~ ~4 minecraft:gravel
 
 # Центральный фонарь.
-fill -21 49 -2 -21 52 -2 minecraft:oak_fence
-setblock -21 53 -2 minecraft:lantern
+fill ~-3 ~1 ~-2 ~-3 ~4 ~-2 minecraft:oak_fence
+setblock ~-3 ~5 ~-2 minecraft:lantern
 
 # Дополнительный фонарь на северной дороге.
-fill -18 49 -31 -18 52 -31 minecraft:oak_fence
-setblock -18 53 -31 minecraft:lantern
+fill ~0 ~1 ~-31 ~0 ~4 ~-31 minecraft:oak_fence
+setblock ~0 ~5 ~-31 minecraft:lantern
 
-tellraw @a {"text":"One Block+: фиксированная деревня из штатных домов создана.","color":"green"}
+tellraw @a {"text":"One Block+: штатные дома деревни размещены на подготовленной поверхности.","color":"green"}
