@@ -737,12 +737,20 @@ public final class CinematicDimensionManager {
     /**
      * Очищает временные сущности и эффекты кат-сцены.
      */
+    /**
+     * Очищает временные сущности и эффекты кат-сцены.
+     */
     private static void cleanupCinematicWorld(
             ServerLevel level
     ) {
 
         /*
-         * Останавливаем заражение и удаляем падающее ядро.
+         * Останавливаем разрушение мира.
+         */
+        CinematicWorldShatterManager.stop(level);
+
+        /*
+         * Останавливаем заражение бедроком.
          */
         CinematicBedrockInfectionManager.stop(level);
 
