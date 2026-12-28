@@ -19,8 +19,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Постепенно покрывает всю область 64 x 64 чанка бедроком и скалком.
- * Не использует огромную BFS-очередь: обрабатывает чанки по одному пакету.
+ * Постепенно покрывает загруженную часть области 64 x 64 чанка
+ * бедроком и скалком.
+ *
+ * Незагруженные чанки не генерируются во время кат-сцены.
  */
 public final class CinematicWideWorldCorruptionManager {
 
@@ -29,16 +31,33 @@ public final class CinematicWideWorldCorruptionManager {
 
     private static final int MIN_CHUNK_X = -33;
     private static final int MAX_CHUNK_X = 30;
+
     private static final int MIN_CHUNK_Z = -31;
     private static final int MAX_CHUNK_Z = 32;
 
-    private static final int CHUNKS_PER_TICK = 8;
+    /*
+     * Ограничение реальных изменений блоков.
+     *
+     * Один чанк содержит 256 столбцов.
+     * Волна бедрока изменяет не более 512 блоков за чанк.
+     */
+    private static final int LOADED_CHUNKS_PER_TICK = 2;
 
-    private static final Map<ResourceKey<Level>, SpreadSession> BEDROCK_SESSIONS =
-            new HashMap<>();
+    /*
+     * Незагруженные чанки пропускаются без генерации.
+     * До 256 координат можно проверить за один тик.
+     */
+    private static final int CHUNK_SCAN_BUDGET_PER_TICK = 256;
 
-    private static final Map<ResourceKey<Level>, SpreadSession> SCULK_SESSIONS =
-            new HashMap<>();
+    private static final Map<
+            ResourceKey<Level>,
+            SpreadSession
+            > BEDROCK_SESSIONS = new HashMap<>();
+
+    private static final Map<
+            ResourceKey<Level>,
+            SpreadSession
+            > SCULK_SESSIONS = new HashMap<>();
 
     private static boolean registered;
 
@@ -53,7 +72,10 @@ public final class CinematicWideWorldCorruptionManager {
         SCULK
     }
 
-    private record ChunkCoordinate(int x, int z) {
+    private record ChunkCoordinate(
+            int x,
+            int z
+    ) {
     }
 
     private static final class SpreadSession {
@@ -62,6 +84,10 @@ public final class CinematicWideWorldCorruptionManager {
         private final WaveType type;
 
         private int chunkIndex;
+
+        private int processedChunks;
+        private int skippedChunks;
+
         private long changedBlocks;
 
         private SpreadSession(
@@ -73,30 +99,55 @@ public final class CinematicWideWorldCorruptionManager {
         }
     }
 
+    /**
+     * Формирует радиальный порядок обработки чанков.
+     */
     private static List<ChunkCoordinate> createChunkOrder() {
+
         List<ChunkCoordinate> chunks =
                 new ArrayList<>(64 * 64);
 
-        for (int x = MIN_CHUNK_X; x <= MAX_CHUNK_X; x++) {
-            for (int z = MIN_CHUNK_Z; z <= MAX_CHUNK_Z; z++) {
-                chunks.add(new ChunkCoordinate(x, z));
+        for (int x = MIN_CHUNK_X;
+             x <= MAX_CHUNK_X;
+             x++) {
+
+            for (int z = MIN_CHUNK_Z;
+                 z <= MAX_CHUNK_Z;
+                 z++) {
+
+                chunks.add(
+                        new ChunkCoordinate(x, z)
+                );
             }
         }
 
-        int centerChunkX = Math.floorDiv(CENTER_X, 16);
-        int centerChunkZ = Math.floorDiv(CENTER_Z, 16);
+        int centerChunkX =
+                Math.floorDiv(CENTER_X, 16);
 
-        chunks.sort(Comparator.comparingLong(chunk -> {
-            long dx = chunk.x() - centerChunkX;
-            long dz = chunk.z() - centerChunkZ;
+        int centerChunkZ =
+                Math.floorDiv(CENTER_Z, 16);
 
-            return dx * dx + dz * dz;
-        }));
+        chunks.sort(
+                Comparator.comparingLong(chunk -> {
+
+                    long dx =
+                            chunk.x() - centerChunkX;
+
+                    long dz =
+                            chunk.z() - centerChunkZ;
+
+                    return dx * dx + dz * dz;
+                })
+        );
 
         return List.copyOf(chunks);
     }
 
+    /**
+     * Регистрирует серверный обработчик один раз.
+     */
     private static void register() {
+
         if (registered) {
             return;
         }
@@ -124,6 +175,7 @@ public final class CinematicWideWorldCorruptionManager {
             ServerLevel level,
             WaveType type
     ) {
+
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
@@ -148,28 +200,43 @@ public final class CinematicWideWorldCorruptionManager {
 
         sessions.put(
                 dimension,
-                new SpreadSession(level, type)
+                new SpreadSession(
+                        level,
+                        type
+                )
         );
 
         OneBlockPlus.LOGGER.info(
-                "Wide {} wave started. Chunks: {}.",
+                "Wide {} wave started. Total chunk coordinates: {}.",
                 type.name().toLowerCase(),
                 ORDERED_CHUNKS.size()
         );
     }
 
+    /**
+     * Главный серверный цикл.
+     */
     private static void tick(MinecraftServer server) {
+
         processSessions(BEDROCK_SESSIONS);
         processSessions(SCULK_SESSIONS);
     }
 
+    /**
+     * Обрабатывает одну волну с ограничением нагрузки.
+     */
     private static void processSessions(
             Map<ResourceKey<Level>, SpreadSession> sessions
     ) {
-        Iterator<Map.Entry<ResourceKey<Level>, SpreadSession>> iterator =
+
+        Iterator<Map.Entry<
+                ResourceKey<Level>,
+                SpreadSession
+                >> iterator =
                 sessions.entrySet().iterator();
 
         while (iterator.hasNext()) {
+
             SpreadSession session =
                     iterator.next().getValue();
 
@@ -178,22 +245,59 @@ public final class CinematicWideWorldCorruptionManager {
                 continue;
             }
 
-            int processed = 0;
+            int processedThisTick = 0;
+            int scannedThisTick = 0;
 
             while (session.chunkIndex < ORDERED_CHUNKS.size()
-                    && processed < CHUNKS_PER_TICK) {
+                    && processedThisTick < LOADED_CHUNKS_PER_TICK
+                    && scannedThisTick < CHUNK_SCAN_BUDGET_PER_TICK) {
 
                 ChunkCoordinate chunk =
-                        ORDERED_CHUNKS.get(session.chunkIndex++);
+                        ORDERED_CHUNKS.get(
+                                session.chunkIndex++
+                        );
 
-                spreadChunk(session, chunk);
-                processed++;
+                scannedThisTick++;
+
+                /*
+                 * Не загружаем и не генерируем чанк.
+                 */
+                if (!session.level.hasChunk(
+                        chunk.x(),
+                        chunk.z()
+                )) {
+                    session.skippedChunks++;
+                    continue;
+                }
+
+                /*
+                 * Если исходные высоты ещё не были сохранены,
+                 * сохраняем их до замены поверхности.
+                 *
+                 * Ранее сохранённые значения не перезаписываются.
+                 */
+                CinematicWorldSurfaceCache.captureChunk(
+                        session.level,
+                        chunk.x(),
+                        chunk.z()
+                );
+
+                spreadChunk(
+                        session,
+                        chunk
+                );
+
+                session.processedChunks++;
+                processedThisTick++;
             }
 
             if (session.chunkIndex >= ORDERED_CHUNKS.size()) {
+
                 OneBlockPlus.LOGGER.info(
-                        "Wide {} wave completed. Changed blocks: {}.",
+                        "Wide {} wave completed. Processed chunks: {}, skipped chunks: {}, changed blocks: {}.",
                         session.type.name().toLowerCase(),
+                        session.processedChunks,
+                        session.skippedChunks,
                         session.changedBlocks
                 );
 
@@ -202,22 +306,25 @@ public final class CinematicWideWorldCorruptionManager {
         }
     }
 
+    /**
+     * Наносит бедрок или скалк на один загруженный чанк.
+     */
     private static void spreadChunk(
             SpreadSession session,
             ChunkCoordinate chunk
     ) {
-        ServerLevel level = session.level;
 
-        int minX = chunk.x() * 16;
-        int minZ = chunk.z() * 16;
+        ServerLevel level =
+                session.level;
 
-        level.getChunkAt(new BlockPos(
-                minX + 8,
-                Math.max(level.getMinY() + 1, level.getSeaLevel()),
-                minZ + 8
-        ));
+        int minX =
+                chunk.x() * 16;
+
+        int minZ =
+                chunk.z() * 16;
 
         for (int x = minX; x < minX + 16; x++) {
+
             for (int z = minZ; z < minZ + 16; z++) {
 
                 int surfaceY =
@@ -227,7 +334,8 @@ public final class CinematicWideWorldCorruptionManager {
                                 z
                         );
 
-                int topY = surfaceY - 1;
+                int topY =
+                        surfaceY - 1;
 
                 if (topY - 1 <= level.getMinY()
                         || topY >= level.getMaxY()) {
@@ -235,17 +343,28 @@ public final class CinematicWideWorldCorruptionManager {
                 }
 
                 if (session.type == WaveType.BEDROCK) {
-                    boolean lowerChanged = level.setBlock(
-                            new BlockPos(x, topY - 1, z),
-                            Blocks.BEDROCK.defaultBlockState(),
-                            2
-                    );
 
-                    boolean upperChanged = level.setBlock(
-                            new BlockPos(x, topY, z),
-                            Blocks.BEDROCK.defaultBlockState(),
-                            2
-                    );
+                    boolean lowerChanged =
+                            level.setBlock(
+                                    new BlockPos(
+                                            x,
+                                            topY - 1,
+                                            z
+                                    ),
+                                    Blocks.BEDROCK.defaultBlockState(),
+                                    2
+                            );
+
+                    boolean upperChanged =
+                            level.setBlock(
+                                    new BlockPos(
+                                            x,
+                                            topY,
+                                            z
+                                    ),
+                                    Blocks.BEDROCK.defaultBlockState(),
+                                    2
+                            );
 
                     if (lowerChanged) {
                         session.changedBlocks++;
@@ -254,26 +373,44 @@ public final class CinematicWideWorldCorruptionManager {
                     if (upperChanged) {
                         session.changedBlocks++;
                     }
-                } else {
-                    if (isSculkVein(x, z)) {
-                        boolean changed = level.setBlock(
-                                new BlockPos(x, topY, z),
-                                Blocks.SCULK.defaultBlockState(),
-                                2
-                        );
 
-                        if (changed) {
-                            session.changedBlocks++;
-                        }
+                } else {
+
+                    if (!isSculkVein(x, z)) {
+                        continue;
+                    }
+
+                    boolean changed =
+                            level.setBlock(
+                                    new BlockPos(
+                                            x,
+                                            topY,
+                                            z
+                                    ),
+                                    Blocks.SCULK.defaultBlockState(),
+                                    2
+                            );
+
+                    if (changed) {
+                        session.changedBlocks++;
                     }
                 }
             }
         }
     }
 
-    /** Детерминированный рисунок жил скалка: одинаковый при каждом запуске. */
-    private static boolean isSculkVein(int x, int z) {
-        long mixed = (x * 73_428_767L) ^ (z * 912_931L);
+    /**
+     * Детерминированный рисунок жил скалка.
+     * При каждом запуске рисунок одинаковый.
+     */
+    private static boolean isSculkVein(
+            int x,
+            int z
+    ) {
+
+        long mixed =
+                (x * 73_428_767L)
+                        ^ (z * 912_931L);
 
         return (mixed & 7L) < 3L;
     }
@@ -281,9 +418,18 @@ public final class CinematicWideWorldCorruptionManager {
     private static Map<ResourceKey<Level>, SpreadSession> sessions(
             WaveType type
     ) {
+
         return type == WaveType.BEDROCK
                 ? BEDROCK_SESSIONS
                 : SCULK_SESSIONS;
+    }
+
+    public static boolean isBedrockRunning(ServerLevel level) {
+        return BEDROCK_SESSIONS.containsKey(level.dimension());
+    }
+
+    public static boolean isSculkRunning(ServerLevel level) {
+        return SCULK_SESSIONS.containsKey(level.dimension());
     }
 
     public static void stopBedrock(ServerLevel level) {
@@ -298,13 +444,16 @@ public final class CinematicWideWorldCorruptionManager {
             ServerLevel level,
             WaveType type
     ) {
+
         SpreadSession removed =
                 sessions(type).remove(level.dimension());
 
         if (removed != null) {
+
             OneBlockPlus.LOGGER.info(
-                    "Wide {} wave stopped. Changed blocks: {}.",
+                    "Wide {} wave stopped. Processed chunks: {}, changed blocks: {}.",
                     type.name().toLowerCase(),
+                    removed.processedChunks,
                     removed.changedBlocks
             );
         }
