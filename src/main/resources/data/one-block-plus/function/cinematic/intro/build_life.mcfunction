@@ -32,6 +32,16 @@ summon minecraft:villager ~45 ~1 ~13 {PersistenceRequired:1b,VillagerData:{profe
 summon minecraft:villager ~4 ~1 ~2 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
 
 # --------------------------------------------------
+# НОВЫЕ ЖИТЕЛИ ДВУХ ДОПОЛНИТЕЛЬНЫХ ДОМОВ
+# --------------------------------------------------
+
+# Бронник возле своего дома.
+summon minecraft:villager ~-40 ~1 ~-6 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:armorer",level:2,type:"minecraft:plains"}}
+
+# Мясник возле второй мясной лавки.
+summon minecraft:villager ~1 ~1 ~-20 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:butcher",level:2,type:"minecraft:plains"}}
+
+# --------------------------------------------------
 # ФЕРМЕР НА ГРЯДКАХ
 # --------------------------------------------------
 
