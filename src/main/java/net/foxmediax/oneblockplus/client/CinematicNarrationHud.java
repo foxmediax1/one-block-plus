@@ -17,6 +17,7 @@ import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
+import net.foxmediax.oneblockplus.core.CinematicWideWorldShatterManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockClusterManager;
 import net.foxmediax.oneblockplus.core.CinematicSculkSpreadManager;
 import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
@@ -32,21 +33,16 @@ public final class CinematicNarrationHud {
     private static final int SUBTITLE_FADE_TICKS = 8;
 
     /*
-     * Максимальная непрозрачность чёрного затемнения.
-     * Белую финальную вспышку это значение не затрагивает.
+     * Затемнение сделано мягче.
+     * Значение 176 вместо 224 позволяет видеть происходящее
+     * сквозь затемнение.
      */
-    private static final int BLACK_SCREEN_ALPHA = 224;
+    private static final int BLACK_SCREEN_ALPHA = 176;
 
     /*
      * ==================================================
      * ЗАКАТ
      * ==================================================
-     *
-     * Раньше переход занимал 1200 тиков.
-     * Теперь он занимает 600 тиков.
-     *
-     * Скорость времени увеличена вдвое, чтобы
-     * закат и наступление ночи сохранили естественный темп.
      */
 
     private static final int SUNSET_START_TICK = 1880;
@@ -60,9 +56,9 @@ public final class CinematicNarrationHud {
      */
 
     private static final int BLACK_FADE_START_TICK = 2480;
-    private static final int BLACK_FADE_DURATION_TICKS = 20;
+    private static final int BLACK_FADE_DURATION_TICKS = 40;
     private static final int BLACK_HOLD_END_TICK = 2860;
-    private static final int IMAGE_RESTORE_DURATION_TICKS = 20;
+    private static final int IMAGE_RESTORE_DURATION_TICKS = 40;
 
     /*
      * ==================================================
@@ -75,20 +71,36 @@ public final class CinematicNarrationHud {
     private static final int ENDERMEN_START_TICK = 3260;
 
     /*
+     * Повторные метеоритные волны.
+     *
+     * Один метеоритный залп завершается приблизительно
+     * за 107 тиков. Интервал 115 тиков не допускает
+     * наложения двух полных залпов.
+     */
+    private static final int METEOR_WAVE_INTERVAL_TICKS = 115;
+
+    /*
      * ==================================================
      * БЕДРОК И ЗАРАЖЕНИЕ
      * ==================================================
+     *
+     * Сначала появляется массив бедрока.
+     * Его падение занимает 100 тиков.
+     *
+     * Заражение начинается только на 4200-м тике,
+     * то есть спустя 140 тиков после появления массива.
+     * Это оставляет дополнительный запас после удара.
      */
 
-    private static final int BEDROCK_INFECTION_START_TICK = 4060;
+    private static final int BEDROCK_CLUSTER_START_TICK = 4060;
+    private static final int BEDROCK_INFECTION_START_TICK = 4200;
+
     private static final int SCULK_SPREAD_START_TICK = 4360;
     private static final int BEDROCK_SLAM_START_TICK = 5160;
     private static final int WORLD_SHATTER_START_TICK = 5360;
 
     /*
-     * Даём эффектам завершиться после начала разрушения.
-     * Затем заражение останавливается, чтобы не создавать
-     * новые блоки после очистки территории.
+     * Останавливаем заражение после начала разрушения.
      */
     private static final int BEDROCK_CLUSTER_STOP_TICK = 5560;
 
@@ -97,14 +109,17 @@ public final class CinematicNarrationHud {
      * ПЕРЕХОД В ПУСТОТУ
      * ==================================================
      *
-     * Затемнение удерживается около 31 секунды
-     * вместо прежней минуты.
+     * Расширенное разрушение запускается на 5360-м тике.
+     * При стабильных 20 TPS внешний менеджер очищает
+     * 3952 чанка приблизительно за 494 тика.
+     *
+     * Затемнение начинается с запасом после очистки.
      */
 
-    private static final int VOID_FADE_START_TICK = 5720;
-    private static final int VOID_FADE_DURATION_TICKS = 20;
+    private static final int VOID_FADE_START_TICK = 5920;
+    private static final int VOID_FADE_DURATION_TICKS = 40;
     private static final int VOID_HOLD_END_TICK = 6340;
-    private static final int VOID_REVEAL_DURATION_TICKS = 20;
+    private static final int VOID_REVEAL_DURATION_TICKS = 40;
 
     /*
      * ==================================================
@@ -122,15 +137,7 @@ public final class CinematicNarrationHud {
 
     private static final int FINAL_TRANSITION_START_TICK = 7260;
 
-    /*
-     * Белая вспышка длится 6 секунд.
-     */
     private static final int FINAL_FLASH_DURATION_TICKS = 120;
-
-    /*
-     * После возвращения игрока белый экран исчезает
-     * за одну секунду.
-     */
     private static final int FINAL_REVEAL_DURATION_TICKS = 20;
 
     /*
@@ -234,6 +241,11 @@ public final class CinematicNarrationHud {
     private static boolean previousActive;
 
     /*
+     * Время следующей метеоритной волны.
+     */
+    private static int nextMeteorWaveTick;
+
+    /*
      * Состояние заката.
      */
     private static boolean sunsetStarted;
@@ -281,7 +293,6 @@ public final class CinematicNarrationHud {
     private static boolean finalTransitionTriggered;
 
     private static long finalTransitionStartNanos;
-
     private static long finalTransitionRevealStartNanos;
 
     private CinematicNarrationHud() {
@@ -335,8 +346,9 @@ public final class CinematicNarrationHud {
             bedrockClusterStopped = false;
 
             oneBlockRevealStarted = false;
-
             voidThunderStarted = false;
+
+            nextMeteorWaveTick = 0;
 
             finalTransitionTriggered = false;
 
@@ -435,7 +447,7 @@ public final class CinematicNarrationHud {
 
             /*
              * --------------------------------------------------
-             * МЕТЕОРИТНЫЙ ДОЖДЬ
+             * ПЕРВАЯ ВОЛНА МЕТЕОРИТОВ
              * --------------------------------------------------
              */
 
@@ -446,8 +458,43 @@ public final class CinematicNarrationHud {
 
                 startMeteorShower();
 
+                nextMeteorWaveTick =
+                        METEOR_START_TICK
+                                + METEOR_WAVE_INTERVAL_TICKS;
+
                 OneBlockPlus.LOGGER.info(
                         "Cinematic meteor shower started."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * ПОВТОРНЫЕ ВОЛНЫ МЕТЕОРИТОВ
+             * --------------------------------------------------
+             *
+             * Пока заражение ещё не началось,
+             * запускаем новые метеоритные залпы.
+             *
+             * Если клиент пропустил несколько тиков из-за
+             * просадки FPS, не создаём очередь старых залпов:
+             * следующий запуск рассчитывается от текущего времени.
+             */
+
+            if (meteorShowerStarted
+                    && !bedrockInfectionStarted
+                    && nextMeteorWaveTick > 0
+                    && elapsedTicks >= nextMeteorWaveTick
+                    && elapsedTicks < BEDROCK_INFECTION_START_TICK) {
+
+                startMeteorShower();
+
+                nextMeteorWaveTick =
+                        (int) Math.floor(elapsedTicks)
+                                + METEOR_WAVE_INTERVAL_TICKS;
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic meteor wave restarted. Next wave at tick {}.",
+                        nextMeteorWaveTick
                 );
             }
 
@@ -471,25 +518,15 @@ public final class CinematicNarrationHud {
 
             /*
              * --------------------------------------------------
-             * ПАДЕНИЕ БЕДРОКОВОГО МАССИВА
-             * И НАЧАЛО ЗАРАЖЕНИЯ
+             * ПОЯВЛЕНИЕ БЕДРОКОВОГО МАССИВА
              * --------------------------------------------------
+             *
+             * Здесь запускается только падение массива.
+             * Заражение пока не запускается.
              */
 
-            if (!bedrockInfectionStarted
-                    && elapsedTicks >= BEDROCK_INFECTION_START_TICK) {
-
-                bedrockInfectionStarted = true;
-
-                startBedrockInfection();
-
-                OneBlockPlus.LOGGER.info(
-                        "Cinematic bedrock infection started."
-                );
-            }
-
             if (!bedrockClusterStarted
-                    && elapsedTicks >= BEDROCK_INFECTION_START_TICK) {
+                    && elapsedTicks >= BEDROCK_CLUSTER_START_TICK) {
 
                 bedrockClusterStarted = true;
 
@@ -497,6 +534,32 @@ public final class CinematicNarrationHud {
 
                 OneBlockPlus.LOGGER.info(
                         "Cinematic bedrock cluster started."
+                );
+            }
+
+            /*
+             * --------------------------------------------------
+             * НАЧАЛО ЗАРАЖЕНИЯ ПОСЛЕ ПАДЕНИЯ БЕДРОКА
+             * --------------------------------------------------
+             *
+             * FALL_TICKS в CinematicBedrockClusterManager
+             * установлен в 100.
+             *
+             * Заражение начинается на 4200-м тике.
+             * Это на 40 тиков позже ожидаемого удара.
+             */
+
+            if (!bedrockInfectionStarted
+                    && elapsedTicks >= BEDROCK_INFECTION_START_TICK) {
+
+                bedrockInfectionStarted = true;
+
+                stopMeteorShower();
+
+                startBedrockInfection();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic bedrock infection started after cluster landing."
                 );
             }
 
@@ -578,16 +641,6 @@ public final class CinematicNarrationHud {
                         "Cinematic bedrock and sculk effects stopped."
                 );
             }
-
-            /*
-             * --------------------------------------------------
-             * ЗАТЕМНЕНИЕ И ПЕРЕХОД В ПУСТОТУ
-             * --------------------------------------------------
-             *
-             * Дополнительный эффект Darkness удалён.
-             * Затемнение теперь регулируется одним HUD-слоем,
-             * чтобы не создавать второе, более сильное затемнение.
-             */
 
             /*
              * --------------------------------------------------
@@ -705,10 +758,6 @@ public final class CinematicNarrationHud {
 
             sceneStartTimeNanos = 0L;
 
-            /*
-             * Команды остановки уже поставлены в очередь
-             * для правильного измерения.
-             */
             sceneDimensionKey = null;
 
             OneBlockPlus.LOGGER.info(
@@ -861,20 +910,30 @@ public final class CinematicNarrationHud {
      * ==================================================
      * РАЗРУШЕНИЕ МИРА
      * ==================================================
+     *
+     * Центральную часть очищает основной менеджер.
+     * Внешнюю область размером 64 x 64 чанка
+     * очищает CinematicWideWorldShatterManager.
      */
 
     private static void startWorldShatter() {
 
-        runOnSceneLevel(
-                CinematicWorldShatterManager::start
-        );
+        runOnSceneLevel(level -> {
+
+            CinematicWorldShatterManager.start(level);
+
+            CinematicWideWorldShatterManager.start(level);
+        });
     }
 
     private static void stopWorldShatter() {
 
-        runOnSceneLevel(
-                CinematicWorldShatterManager::stop
-        );
+        runOnSceneLevel(level -> {
+
+            CinematicWorldShatterManager.stop(level);
+
+            CinematicWideWorldShatterManager.stop(level);
+        });
     }
 
     /*
@@ -1054,10 +1113,6 @@ public final class CinematicNarrationHud {
 
     /**
      * Финальная белая вспышка.
-     *
-     * Белый экран сохраняется на протяжении 120 тиков.
-     * После возврата игрока в основной мир он плавно
-     * исчезает, открывая игровой экран.
      */
     private static void renderFinalTransition(
             GuiGraphicsExtractor graphics,
@@ -1086,16 +1141,16 @@ public final class CinematicNarrationHud {
                     (now - transitionStart)
                             / NANOS_PER_TICK;
 
+            /*
+             * Белый экран сохраняется до возврата
+             * игрока в основной мир.
+             */
             if (transitionTicks < FINAL_FLASH_DURATION_TICKS) {
 
                 whiteAlpha = 255;
 
             } else {
 
-                /*
-                 * Если возвращение игрока задержалось,
-                 * сохраняем белый экран до завершения перехода.
-                 */
                 whiteAlpha = 255;
             }
 
@@ -1108,9 +1163,7 @@ public final class CinematicNarrationHud {
             if (revealTicks >= FINAL_REVEAL_DURATION_TICKS) {
 
                 finalTransitionStartNanos = 0L;
-
                 finalTransitionRevealStartNanos = 0L;
-
                 finalTransitionTriggered = false;
 
                 return;
@@ -1155,6 +1208,7 @@ public final class CinematicNarrationHud {
         /*
          * Первое затемнение перед катастрофой.
          */
+
         int initialAlpha;
 
         int initialFadeEnd =
@@ -1204,6 +1258,7 @@ public final class CinematicNarrationHud {
         /*
          * Второе затемнение после исчезновения мира.
          */
+
         int voidAlpha;
 
         int voidFadeEnd =
