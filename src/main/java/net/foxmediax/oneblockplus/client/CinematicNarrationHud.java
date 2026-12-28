@@ -15,12 +15,9 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
-import net.foxmediax.oneblockplus.core.CinematicBedrockInfectionManager;
-import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
-import net.foxmediax.oneblockplus.core.CinematicWideWorldShatterManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockClusterManager;
-import net.foxmediax.oneblockplus.core.CinematicSculkSpreadManager;
 import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
+import net.foxmediax.oneblockplus.core.CinematicApocalypseWorldManager;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -33,11 +30,9 @@ public final class CinematicNarrationHud {
     private static final int SUBTITLE_FADE_TICKS = 8;
 
     /*
-     * Затемнение сделано мягче.
-     * Значение 176 вместо 224 позволяет видеть происходящее
-     * сквозь затемнение.
+     * Полностью непрозрачный чёрный экран.
      */
-    private static final int BLACK_SCREEN_ALPHA = 176;
+    private static final int BLACK_SCREEN_ALPHA = 255;
 
     /*
      * ==================================================
@@ -70,26 +65,12 @@ public final class CinematicNarrationHud {
     private static final int METEOR_START_TICK = 3060;
     private static final int ENDERMEN_START_TICK = 3260;
 
-    /*
-     * Повторные метеоритные волны.
-     *
-     * Один метеоритный залп завершается приблизительно
-     * за 107 тиков. Интервал 115 тиков не допускает
-     * наложения двух полных залпов.
-     */
     private static final int METEOR_WAVE_INTERVAL_TICKS = 115;
 
     /*
      * ==================================================
      * БЕДРОК И ЗАРАЖЕНИЕ
      * ==================================================
-     *
-     * Сначала появляется массив бедрока.
-     * Его падение занимает 100 тиков.
-     *
-     * Заражение начинается только на 4200-м тике,
-     * то есть спустя 140 тиков после появления массива.
-     * Это оставляет дополнительный запас после удара.
      */
 
     private static final int BEDROCK_CLUSTER_START_TICK = 4060;
@@ -97,10 +78,16 @@ public final class CinematicNarrationHud {
 
     private static final int SCULK_SPREAD_START_TICK = 4360;
     private static final int BEDROCK_SLAM_START_TICK = 5160;
-    private static final int WORLD_SHATTER_START_TICK = 5360;
 
     /*
-     * Останавливаем заражение после начала разрушения.
+     * Разрушение начинается одновременно с катастрофой.
+     */
+    private static final int WORLD_SHATTER_START_TICK =
+            DISASTER_START_TICK;
+
+    /*
+     * Останавливаем только визуальный бедроковый массив.
+     * Глобальные волны завершаются самостоятельно.
      */
     private static final int BEDROCK_CLUSTER_STOP_TICK = 5560;
 
@@ -108,12 +95,6 @@ public final class CinematicNarrationHud {
      * ==================================================
      * ПЕРЕХОД В ПУСТОТУ
      * ==================================================
-     *
-     * Расширенное разрушение запускается на 5360-м тике.
-     * При стабильных 20 TPS внешний менеджер очищает
-     * 3952 чанка приблизительно за 494 тика.
-     *
-     * Затемнение начинается с запасом после очистки.
      */
 
     private static final int VOID_FADE_START_TICK = 5920;
@@ -136,7 +117,6 @@ public final class CinematicNarrationHud {
      */
 
     private static final int FINAL_TRANSITION_START_TICK = 7260;
-
     private static final int FINAL_FLASH_DURATION_TICKS = 120;
     private static final int FINAL_REVEAL_DURATION_TICKS = 20;
 
@@ -240,9 +220,6 @@ public final class CinematicNarrationHud {
 
     private static boolean previousActive;
 
-    /*
-     * Время следующей метеоритной волны.
-     */
     private static int nextMeteorWaveTick;
 
     /*
@@ -259,7 +236,7 @@ public final class CinematicNarrationHud {
     private static boolean endermanRampageStarted;
 
     /*
-     * Состояние бедрокового заражения.
+     * Состояние бедрока и скалка.
      */
     private static boolean bedrockInfectionStarted;
     private static boolean bedrockClusterStarted;
@@ -278,12 +255,12 @@ public final class CinematicNarrationHud {
     private static boolean oneBlockRevealStarted;
 
     /*
-     * Звуки во время финального затемнения.
+     * Состояние звуков.
      */
     private static boolean voidThunderStarted;
 
     /*
-     * Измерение, в котором запущена сцена.
+     * Измерение текущей кат-сцены.
      */
     private static ResourceKey<Level> sceneDimensionKey;
 
@@ -306,23 +283,23 @@ public final class CinematicNarrationHud {
     }
 
     public static void register() {
-
         OneBlockPlus.LOGGER.info(
                 "Cinematic narration renderer initialized."
         );
     }
 
-    /**
-     * Главная временная шкала сцены.
+    /*
+     * ==================================================
+     * ОСНОВНАЯ ВРЕМЕННАЯ ШКАЛА
+     * ==================================================
      */
-    public static void tick(
-            boolean cinematicActive
-    ) {
+
+    public static void tick(boolean cinematicActive) {
 
         /*
-         * ==================================================
+         * --------------------------------------------------
          * НАЧАЛО КАТ-СЦЕНЫ
-         * ==================================================
+         * --------------------------------------------------
          */
 
         if (cinematicActive && !previousActive) {
@@ -376,9 +353,9 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * ==================================================
-         * ОСНОВНАЯ ВРЕМЕННАЯ ШКАЛА
-         * ==================================================
+         * --------------------------------------------------
+         * ОСНОВНАЯ ПОСЛЕДОВАТЕЛЬНОСТЬ
+         * --------------------------------------------------
          */
 
         if (cinematicActive && sceneStartTimeNanos > 0L) {
@@ -388,9 +365,9 @@ public final class CinematicNarrationHud {
                             / NANOS_PER_TICK;
 
             /*
-             * --------------------------------------------------
-             * ЗАКАТ И ПЕРЕХОД В НОЧЬ
-             * --------------------------------------------------
+             * ==============================================
+             * ЗАКАТ
+             * ==============================================
              */
 
             if (!sunsetStarted
@@ -426,9 +403,9 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
+             * ==============================================
              * НАЧАЛО КАТАСТРОФЫ
-             * --------------------------------------------------
+             * ==============================================
              */
 
             if (!disasterStarted
@@ -446,9 +423,9 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
+             * ==============================================
              * ПЕРВАЯ ВОЛНА МЕТЕОРИТОВ
-             * --------------------------------------------------
+             * ==============================================
              */
 
             if (!meteorShowerStarted
@@ -468,16 +445,9 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
+             * ==============================================
              * ПОВТОРНЫЕ ВОЛНЫ МЕТЕОРИТОВ
-             * --------------------------------------------------
-             *
-             * Пока заражение ещё не началось,
-             * запускаем новые метеоритные залпы.
-             *
-             * Если клиент пропустил несколько тиков из-за
-             * просадки FPS, не создаём очередь старых залпов:
-             * следующий запуск рассчитывается от текущего времени.
+             * ==============================================
              */
 
             if (meteorShowerStarted
@@ -499,9 +469,9 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
+             * ==============================================
              * ПОГРОМ ЭНДЕРМЕНОВ
-             * --------------------------------------------------
+             * ==============================================
              */
 
             if (!endermanRampageStarted
@@ -517,12 +487,12 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
-             * ПОЯВЛЕНИЕ БЕДРОКОВОГО МАССИВА
-             * --------------------------------------------------
+             * ==============================================
+             * ПАДЕНИЕ БЕДРОКОВОГО МАССИВА
+             * ==============================================
              *
-             * Здесь запускается только падение массива.
-             * Заражение пока не запускается.
+             * На этом этапе запускается только визуальный массив.
+             * Глобальное заражение пока не начинается.
              */
 
             if (!bedrockClusterStarted
@@ -538,15 +508,12 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
-             * НАЧАЛО ЗАРАЖЕНИЯ ПОСЛЕ ПАДЕНИЯ БЕДРОКА
-             * --------------------------------------------------
+             * ==============================================
+             * ЗАПРОС ГЛОБАЛЬНОЙ ВОЛНЫ БЕДРОКА
+             * ==============================================
              *
-             * FALL_TICKS в CinematicBedrockClusterManager
-             * установлен в 100.
-             *
-             * Заражение начинается на 4200-м тике.
-             * Это на 40 тиков позже ожидаемого удара.
+             * Общий менеджер начнёт её только после
+             * завершения разрушения всей территории.
              */
 
             if (!bedrockInfectionStarted
@@ -559,14 +526,16 @@ public final class CinematicNarrationHud {
                 startBedrockInfection();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic bedrock infection started after cluster landing."
+                        "Global bedrock infection requested."
                 );
             }
 
             /*
-             * --------------------------------------------------
-             * РАСПРОСТРАНЕНИЕ СКАЛКА
-             * --------------------------------------------------
+             * ==============================================
+             * ЗАПРОС ГЛОБАЛЬНОЙ ВОЛНЫ СКАЛКА
+             * ==============================================
+             *
+             * Она начнётся после завершения бедроковой волны.
              */
 
             if (!sculkSpreadStarted
@@ -577,14 +546,14 @@ public final class CinematicNarrationHud {
                 startSculkSpread();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic sculk spread started."
+                        "Global sculk spread requested."
                 );
             }
 
             /*
-             * --------------------------------------------------
-             * ПОДЪЁМ И УДАР БЕДРОКОВОГО МАССИВА
-             * --------------------------------------------------
+             * ==============================================
+             * ПОВТОРНЫЙ УДАР БЕДРОКОВОГО МАССИВА
+             * ==============================================
              */
 
             if (!bedrockSlamStarted
@@ -600,9 +569,14 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
-             * ПОЛНОЕ РАЗРУШЕНИЕ МИРА
-             * --------------------------------------------------
+             * ==============================================
+             * РАЗРУШЕНИЕ МИРА
+             * ==============================================
+             *
+             * Начинается одновременно с катастрофой.
+             *
+             * Сначала разрушается внешняя территория.
+             * Затем общий менеджер запускает разрушение деревни.
              */
 
             if (!worldShatterStarted
@@ -618,14 +592,17 @@ public final class CinematicNarrationHud {
                 startWorldShatter();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic full-world shatter started."
+                        "Cinematic apocalypse world destruction started."
                 );
             }
 
             /*
-             * --------------------------------------------------
-             * ОСТАНОВКА БЕДРОКОВОГО ЗАРАЖЕНИЯ
-             * --------------------------------------------------
+             * ==============================================
+             * ОСТАНОВКА ВИЗУАЛЬНОГО МАССИВА
+             * ==============================================
+             *
+             * Глобальные волны не останавливаются здесь.
+             * Они продолжаются до завершения обработки области.
              */
 
             if (!bedrockClusterStopped
@@ -634,18 +611,16 @@ public final class CinematicNarrationHud {
                 bedrockClusterStopped = true;
 
                 stopBedrockCluster();
-                stopBedrockInfection();
-                stopSculkSpread();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic bedrock and sculk effects stopped."
+                        "Cinematic bedrock cluster stopped. Global corruption waves continue independently."
                 );
             }
 
             /*
-             * --------------------------------------------------
-             * МОЛНИИ И ВЗРЫВЫ ВО ВРЕМЯ ПУСТОТЫ
-             * --------------------------------------------------
+             * ==============================================
+             * ЗВУКИ ВО ВРЕМЯ ПЕРЕХОДА В ПУСТОТУ
+             * ==============================================
              */
 
             if (!voidThunderStarted
@@ -665,9 +640,9 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
-             * ПОЯВЛЕНИЕ ОДИНОЧНОГО БЛОКА
-             * --------------------------------------------------
+             * ==============================================
+             * ОДИНОЧНЫЙ БЛОК
+             * ==============================================
              */
 
             if (!oneBlockRevealStarted
@@ -687,9 +662,9 @@ public final class CinematicNarrationHud {
             }
 
             /*
-             * --------------------------------------------------
+             * ==============================================
              * ФИНАЛЬНАЯ МОЛНИЯ
-             * --------------------------------------------------
+             * ==============================================
              */
 
             if (!finalTransitionTriggered
@@ -711,9 +686,9 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * ==================================================
+         * --------------------------------------------------
          * ЗАВЕРШЕНИЕ СЦЕНЫ
-         * ==================================================
+         * --------------------------------------------------
          */
 
         if (!cinematicActive && previousActive) {
@@ -757,7 +732,6 @@ public final class CinematicNarrationHud {
             }
 
             sceneStartTimeNanos = 0L;
-
             sceneDimensionKey = null;
 
             OneBlockPlus.LOGGER.info(
@@ -768,9 +742,12 @@ public final class CinematicNarrationHud {
         previousActive = cinematicActive;
     }
 
-    /**
-     * Выполняет действие в измерении текущей кат-сцены.
+    /*
+     * ==================================================
+     * ВЫПОЛНЕНИЕ ДЕЙСТВИЙ В ИЗМЕРЕНИИ КАТ-СЦЕНЫ
+     * ==================================================
      */
+
     private static void runOnSceneLevel(
             Consumer<ServerLevel> action
     ) {
@@ -841,27 +818,27 @@ public final class CinematicNarrationHud {
 
     /*
      * ==================================================
-     * БЕДРОКОВОЕ ЗАРАЖЕНИЕ
+     * ГЛОБАЛЬНОЕ БЕДРОКОВОЕ ЗАРАЖЕНИЕ
      * ==================================================
      */
 
     private static void startBedrockInfection() {
 
         runOnSceneLevel(
-                CinematicBedrockInfectionManager::start
+                CinematicApocalypseWorldManager::requestBedrock
         );
     }
 
     private static void stopBedrockInfection() {
 
         runOnSceneLevel(
-                CinematicBedrockInfectionManager::stop
+                CinematicApocalypseWorldManager::stopBedrock
         );
     }
 
     /*
      * ==================================================
-     * БЕДРОКОВЫЙ МАССИВ
+     * ВИЗУАЛЬНЫЙ БЕДРОКОВЫЙ МАССИВ
      * ==================================================
      */
 
@@ -888,21 +865,21 @@ public final class CinematicNarrationHud {
 
     /*
      * ==================================================
-     * СКАЛК
+     * ГЛОБАЛЬНОЕ РАСПРОСТРАНЕНИЕ СКАЛКА
      * ==================================================
      */
 
     private static void startSculkSpread() {
 
         runOnSceneLevel(
-                CinematicSculkSpreadManager::start
+                CinematicApocalypseWorldManager::requestSculk
         );
     }
 
     private static void stopSculkSpread() {
 
         runOnSceneLevel(
-                CinematicSculkSpreadManager::stop
+                CinematicApocalypseWorldManager::stopSculk
         );
     }
 
@@ -910,30 +887,20 @@ public final class CinematicNarrationHud {
      * ==================================================
      * РАЗРУШЕНИЕ МИРА
      * ==================================================
-     *
-     * Центральную часть очищает основной менеджер.
-     * Внешнюю область размером 64 x 64 чанка
-     * очищает CinematicWideWorldShatterManager.
      */
 
     private static void startWorldShatter() {
 
-        runOnSceneLevel(level -> {
-
-            CinematicWorldShatterManager.start(level);
-
-            CinematicWideWorldShatterManager.start(level);
-        });
+        runOnSceneLevel(
+                CinematicApocalypseWorldManager::start
+        );
     }
 
     private static void stopWorldShatter() {
 
-        runOnSceneLevel(level -> {
-
-            CinematicWorldShatterManager.stop(level);
-
-            CinematicWideWorldShatterManager.stop(level);
-        });
+        runOnSceneLevel(
+                CinematicApocalypseWorldManager::stop
+        );
     }
 
     /*
@@ -956,9 +923,12 @@ public final class CinematicNarrationHud {
         );
     }
 
-    /**
-     * Выполняет команды в измерении кат-сцены.
+    /*
+     * ==================================================
+     * КОМАНДЫ СЕРВЕРА
+     * ==================================================
      */
+
     private static void executeServerCommands(
             String... commands
     ) {
@@ -1000,9 +970,12 @@ public final class CinematicNarrationHud {
         });
     }
 
-    /**
-     * Рендеринг через CinematicNarrationHudMixin.
+    /*
+     * ==================================================
+     * РЕНДЕРИНГ
+     * ==================================================
      */
+
     public static void render(
             GuiGraphicsExtractor graphics,
             DeltaTracker deltaTracker
@@ -1039,7 +1012,7 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Рендерит затемнение и реплики рассказчика.
+     * Рисует затемнение и реплики рассказчика.
      */
     private static void renderScene(
             GuiGraphicsExtractor graphics,
@@ -1082,7 +1055,6 @@ public final class CinematicNarrationHud {
                     && elapsedTicks < cue.endTick()) {
 
                 activeCue = cue;
-
                 break;
             }
         }
@@ -1127,37 +1099,23 @@ public final class CinematicNarrationHud {
             return;
         }
 
-        long now =
-                System.nanoTime();
-
         long revealStart =
                 finalTransitionRevealStartNanos;
 
         int whiteAlpha;
 
+        /*
+         * До возврата игрока в основной мир
+         * белый экран остаётся полностью непрозрачным.
+         */
         if (revealStart <= 0L) {
 
-            double transitionTicks =
-                    (now - transitionStart)
-                            / NANOS_PER_TICK;
-
-            /*
-             * Белый экран сохраняется до возврата
-             * игрока в основной мир.
-             */
-            if (transitionTicks < FINAL_FLASH_DURATION_TICKS) {
-
-                whiteAlpha = 255;
-
-            } else {
-
-                whiteAlpha = 255;
-            }
+            whiteAlpha = 255;
 
         } else {
 
             double revealTicks =
-                    (now - revealStart)
+                    (System.nanoTime() - revealStart)
                             / NANOS_PER_TICK;
 
             if (revealTicks >= FINAL_REVEAL_DURATION_TICKS) {
@@ -1231,7 +1189,8 @@ public final class CinematicNarrationHud {
 
             initialAlpha =
                     (int) (
-                            BLACK_SCREEN_ALPHA * smoothStep(progress)
+                            BLACK_SCREEN_ALPHA
+                                    * smoothStep(progress)
                     );
 
         } else if (elapsedTicks < BLACK_HOLD_END_TICK) {
@@ -1285,7 +1244,8 @@ public final class CinematicNarrationHud {
 
             voidAlpha =
                     (int) (
-                            BLACK_SCREEN_ALPHA * smoothStep(progress)
+                            BLACK_SCREEN_ALPHA
+                                    * smoothStep(progress)
                     );
 
         } else if (elapsedTicks < VOID_HOLD_END_TICK) {
@@ -1319,10 +1279,10 @@ public final class CinematicNarrationHud {
         );
     }
 
-    private static double smoothStep(
-            double value
-    ) {
-
+    /**
+     * Плавная кривая перехода.
+     */
+    private static double smoothStep(double value) {
         return value * value
                 * (3.0D - 2.0D * value);
     }
@@ -1356,6 +1316,9 @@ public final class CinematicNarrationHud {
         );
     }
 
+    /**
+     * Добавляет альфа-канал к цвету.
+     */
     private static int withAlpha(
             int color,
             int alpha
