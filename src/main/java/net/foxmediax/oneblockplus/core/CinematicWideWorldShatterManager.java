@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.PermissionSet;
 
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -28,25 +27,18 @@ public final class CinematicWideWorldShatterManager {
     private static final int CENTER_Z = 0;
 
     /*
-     * 64 x 64 = 4096 чанков.
+     * Общая область: 64 x 64 чанка.
+     * Всего 4096 чанков.
      */
     private static final int CHUNKS_PER_AXIS = 64;
 
     /*
-     * Восемь чанков за серверный тик.
+     * Три чанка за один серверный тик.
      */
-    private static final int CHUNKS_PER_TICK = 8;
+    private static final int CHUNKS_PER_TICK = 3;
 
     /*
-     * Один fill обрабатывает объём:
-     *
-     * 16 x 16 x 128 = 32768 блоков.
-     */
-    private static final int CLEAR_BELOW_SURFACE = 32;
-    private static final int CLEAR_HEIGHT = 128;
-
-    /*
-     * Границы области 64 x 64 чанка.
+     * Границы внешней области.
      */
     private static final int MIN_CHUNK_X =
             Math.floorDiv(CENTER_X, 16) - 31;
@@ -73,8 +65,11 @@ public final class CinematicWideWorldShatterManager {
             MAX_CHUNK_Z * 16 + 15;
 
     /*
-     * Границы основной области, которая уже очищается
-     * CinematicWorldShatterManager.
+     * Центральная область 12 x 12 чанков.
+     *
+     * Её пока не трогаем:
+     * там находится деревня, которую должны разрушить
+     * метеориты и эндермены.
      */
     private static final int CORE_MIN_CHUNK_X =
             Math.floorDiv(-112, 16);
@@ -116,17 +111,15 @@ public final class CinematicWideWorldShatterManager {
                 ServerLevel level,
                 List<ChunkCoordinate> chunks
         ) {
-
             this.level = level;
             this.chunks = chunks;
         }
     }
 
     /**
-     * Регистрирует серверный обработчик.
+     * Регистрирует серверный обработчик один раз.
      */
     private static void register() {
-
         if (registered) {
             return;
         }
@@ -143,16 +136,13 @@ public final class CinematicWideWorldShatterManager {
     }
 
     /**
-     * Запускает расширенное уничтожение мира.
+     * Запускает уничтожение внешней области.
      */
-    public static void start(
-            ServerLevel level
-    ) {
+    public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
-
             OneBlockPlus.LOGGER.warn(
                     "Wide world shatter cancelled: wrong dimension."
             );
@@ -163,7 +153,6 @@ public final class CinematicWideWorldShatterManager {
         register();
 
         if (SESSIONS.containsKey(level.dimension())) {
-
             OneBlockPlus.LOGGER.warn(
                     "Wide world shatter is already active."
             );
@@ -176,6 +165,9 @@ public final class CinematicWideWorldShatterManager {
                         CHUNKS_PER_AXIS * CHUNKS_PER_AXIS - 144
                 );
 
+        /*
+         * Формируем список чанков внешнего мира.
+         */
         for (int chunkX = MIN_CHUNK_X;
              chunkX <= MAX_CHUNK_X;
              chunkX++) {
@@ -184,15 +176,15 @@ public final class CinematicWideWorldShatterManager {
                  chunkZ <= MAX_CHUNK_Z;
                  chunkZ++) {
 
-                /*
-                 * Центральные 144 чанка пропускаем.
-                 */
                 boolean isCoreChunk =
                         chunkX >= CORE_MIN_CHUNK_X
                                 && chunkX <= CORE_MAX_CHUNK_X
                                 && chunkZ >= CORE_MIN_CHUNK_Z
                                 && chunkZ <= CORE_MAX_CHUNK_Z;
 
+                /*
+                 * Центральную деревню пока сохраняем.
+                 */
                 if (isCoreChunk) {
                     continue;
                 }
@@ -207,8 +199,10 @@ public final class CinematicWideWorldShatterManager {
         }
 
         /*
-         * Сначала очищаем внешнюю границу рядом с деревней,
-         * затем постепенно переходим к дальним чанкам.
+         * Сортируем чанки по расстоянию от деревни.
+         *
+         * Поэтому разрушение постепенно расширяется
+         * от центральной области к дальним краям.
          */
         int centerChunkX =
                 Math.floorDiv(CENTER_X, 16);
@@ -253,9 +247,7 @@ public final class CinematicWideWorldShatterManager {
     /**
      * Главный серверный цикл.
      */
-    private static void tick(
-            MinecraftServer server
-    ) {
+    private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -269,9 +261,7 @@ public final class CinematicWideWorldShatterManager {
                     iterator.next().getValue();
 
             if (session.level.players().isEmpty()) {
-
                 iterator.remove();
-
                 continue;
             }
 
@@ -307,9 +297,7 @@ public final class CinematicWideWorldShatterManager {
 
             if (session.chunkIndex >= session.chunks.size()) {
 
-                finish(
-                        session.level
-                );
+                finish(session.level);
 
                 iterator.remove();
 
@@ -321,7 +309,7 @@ public final class CinematicWideWorldShatterManager {
     }
 
     /**
-     * Удаляет видимую часть одного чанка.
+     * Уничтожает один чанк.
      */
     private static void clearChunk(
             ServerLevel level,
@@ -335,92 +323,118 @@ public final class CinematicWideWorldShatterManager {
                 chunk.z() * 16;
 
         /*
-         * Загружаем чанк непосредственно перед очисткой.
+         * Загружаем чанк перед чтением исходных высот.
          */
         level.getChunkAt(
                 new BlockPos(
                         minX + 8,
-                        level.getMinY() + 1,
+                        Math.max(
+                                level.getMinY() + 1,
+                                level.getSeaLevel()
+                        ),
                         minZ + 8
                 )
         );
 
         /*
-         * Берём самую низкую из пяти контрольных точек.
-         *
-         * Благодаря этому очистка покрывает не только
-         * верхушки рельефа, но и низкие участки.
+         * Сохраняем исходную поверхность до удаления блоков.
          */
-        int surfaceY = Math.min(
-                getSurface(level, minX + 1, minZ + 1),
-                Math.min(
-                        getSurface(level, minX + 14, minZ + 1),
-                        Math.min(
-                                getSurface(level, minX + 1, minZ + 14),
-                                Math.min(
-                                        getSurface(level, minX + 14, minZ + 14),
-                                        getSurface(level, minX + 8, minZ + 8)
-                                )
-                        )
-                )
+        CinematicWorldSurfaceCache.captureChunk(
+                level,
+                chunk.x(),
+                chunk.z()
         );
 
-        int clearMinY =
-                Math.max(
-                        level.getMinY() + 1,
-                        surfaceY - CLEAR_BELOW_SURFACE
+        int highestSurfaceY =
+                level.getMinY() + 1;
+
+        /*
+         * Проверяем все 256 столбцов чанка.
+         *
+         * Учитываются:
+         * - деревья;
+         * - крыши домов;
+         * - холмы;
+         * - высокие горы;
+         * - выступающие части построек.
+         */
+        for (int x = minX; x < minX + 16; x++) {
+
+            for (int z = minZ; z < minZ + 16; z++) {
+
+                highestSurfaceY = Math.max(
+                        highestSurfaceY,
+                        CinematicWorldSurfaceCache.getHighestBlockY(
+                                level,
+                                x,
+                                z
+                        )
                 );
+            }
+        }
+
+        /*
+         * Начинаем с нижней границы мира.
+         * Нижний защитный слой измерения сохраняется.
+         */
+        int clearMinY =
+                level.getMinY() + 1;
 
         int clearMaxY =
                 Math.min(
                         level.getMaxY() - 1,
-                        clearMinY + CLEAR_HEIGHT - 1
+                        highestSurfaceY
                 );
 
         if (clearMaxY < clearMinY) {
             return;
         }
 
-        String command =
-                String.format(
-                        Locale.ROOT,
-                        "fill %d %d %d %d %d %d minecraft:air replace",
-                        minX,
-                        clearMinY,
-                        minZ,
-                        minX + 15,
-                        clearMaxY,
-                        minZ + 15
-                );
+        /*
+         * Максимальный объём одной команды:
+         *
+         * 16 x 16 x 128 = 32768 блоков.
+         *
+         * Поэтому высокий чанк очищается несколькими
+         * последовательными вертикальными участками.
+         */
+        while (clearMinY <= clearMaxY) {
 
-        executeCommand(
-                level,
-                command
-        );
-    }
+            int sliceMaxY =
+                    Math.min(
+                            clearMaxY,
+                            clearMinY + 127
+                    );
 
-    private static int getSurface(
-            ServerLevel level,
-            int x,
-            int z
-    ) {
+            String command =
+                    String.format(
+                            Locale.ROOT,
+                            "fill %d %d %d %d %d %d minecraft:air replace",
+                            minX,
+                            clearMinY,
+                            minZ,
+                            minX + 15,
+                            sliceMaxY,
+                            minZ + 15
+                    );
 
-        return level.getHeight(
-                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                x,
-                z
-        );
+            executeCommand(
+                    level,
+                    command
+            );
+
+            clearMinY =
+                    sliceMaxY + 1;
+        }
     }
 
     /**
-     * Удаляет оставшиеся сущности во всей области.
+     * Удаляет оставшиеся сущности во всей внешней области.
      *
      * Игроки и BlockDisplay сохраняются.
-     * Это необходимо для камеры и анимированного блока.
+     * BlockDisplay необходимы для камеры и финального блока.
      */
-    private static void finish(
-            ServerLevel level
-    ) {
+    private static void finish(ServerLevel level) {
 
         String command =
                 String.format(
@@ -438,6 +452,9 @@ public final class CinematicWideWorldShatterManager {
         );
     }
 
+    /**
+     * Выполняет команду в измерении кат-сцены.
+     */
     private static void executeCommand(
             ServerLevel level,
             String command
@@ -460,11 +477,16 @@ public final class CinematicWideWorldShatterManager {
     }
 
     /**
+     * Проверяет, продолжается ли очистка внешней области.
+     */
+    public static boolean isRunning(ServerLevel level) {
+        return SESSIONS.containsKey(level.dimension());
+    }
+
+    /**
      * Аварийная остановка.
      */
-    public static void stop(
-            ServerLevel level
-    ) {
+    public static void stop(ServerLevel level) {
 
         ShatterSession session =
                 SESSIONS.remove(
