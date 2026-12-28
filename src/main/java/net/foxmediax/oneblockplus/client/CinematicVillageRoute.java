@@ -20,10 +20,6 @@ public final class CinematicVillageRoute {
                     0.5D
             );
 
-    /*
-     * Камера находится с восточной стороны деревни
-     * и смотрит на запад, через поселение.
-     */
     private static final Vec3 EAST_OVERVIEW =
             new Vec3(
                     52.0D,
@@ -32,14 +28,13 @@ public final class CinematicVillageRoute {
             );
 
     /*
-     * Камера расположена приблизительно в 1,5 раза ближе
-     * к одиночному блоку, чем в исходном маршруте.
+     * Обновлённое приближение к анимированному блоку.
      */
     private static final Vec3 LAST_BLOCK_CAMERA =
             new Vec3(
-                    56.5D,
-                    177.5D,
-                    -12.0D
+                    60.5D,
+                    182.0D,
+                    -6.0D
             );
 
     private CinematicVillageRoute() {
@@ -47,12 +42,6 @@ public final class CinematicVillageRoute {
 
     /**
      * Основной фиксированный маршрут вступительной кат-сцены.
-     *
-     * Сохраняет существующие сегменты движения и их порядок.
-     * Финальная камера теперь находится ближе к одиночному блоку.
-     *
-     * Основной маршрут обычно формируется
-     * CinematicVillageRoutePlanner.
      */
     public static List<CinematicCameraController.Keyframe> createFixedIntro() {
 
@@ -257,9 +246,6 @@ public final class CinematicVillageRoute {
 
     /**
      * Совместимость со старым вызовом маршрута.
-     *
-     * Используется постоянная резервная траектория,
-     * а не маршрут, зависящий от позиции игрока.
      */
     public static List<CinematicCameraController.Keyframe> create(
             Vec3 returnPosition,
