@@ -36,23 +36,15 @@ public final class CinematicBedrockClusterManager {
     private static final int CENTER_Z = 0;
 
     /*
-     * Продолжительность падения увеличена до 5 секунд.
-     * Это позволяет камере дольше показывать весь массив.
+     * Продолжительность падения — 100 тиков.
      */
     private static final int FALL_TICKS = 100;
 
-    /*
-     * Начальная высота падения.
-     */
     private static final int FALL_HEIGHT = 52;
 
     private static final int SLAM_RISE_TICKS = 30;
     private static final int SLAM_TOTAL_TICKS = 60;
 
-    /*
-     * Менеджер автоматически удаляет массив,
-     * если кат-сцена была прервана.
-     */
     private static final int MAX_LIFETIME_TICKS = 1500;
 
     private static final String CLUSTER_TAG =
@@ -106,13 +98,10 @@ public final class CinematicBedrockClusterManager {
                 new ArrayList<>();
 
         private int elapsedTicks;
-
         private int slamTicks;
 
         private boolean impactProcessed;
-
         private boolean slamStarted;
-
         private boolean slamFinished;
 
         private ClusterSession(
@@ -190,12 +179,8 @@ public final class CinematicBedrockClusterManager {
                 );
 
         /*
-         * --------------------------------------------------
-         * НИЖНИЙ СЛОЙ
-         * --------------------------------------------------
-         *
-         * Широкое основание в форме объёмного ромба.
-         * 45 блоков.
+         * Нижний слой — широкое основание.
+         * Всего 45 блоков.
          */
 
         addLayer(
@@ -206,12 +191,8 @@ public final class CinematicBedrockClusterManager {
         );
 
         /*
-         * --------------------------------------------------
-         * СРЕДНИЙ СЛОЙ
-         * --------------------------------------------------
-         *
-         * Сужает массив и формирует объём.
-         * 21 блок.
+         * Средний слой.
+         * Всего 21 блок.
          */
 
         addLayer(
@@ -222,14 +203,10 @@ public final class CinematicBedrockClusterManager {
         );
 
         /*
-         * --------------------------------------------------
-         * ВЕРХНИЙ СЛОЙ
-         * --------------------------------------------------
+         * Верхний слой.
+         * Всего 5 блоков.
          *
-         * Центральная верхняя часть.
-         * 5 блоков.
-         *
-         * Всего получается 71 блок бедрока.
+         * Общий размер массива — 71 блок.
          */
 
         addLayer(
@@ -261,8 +238,9 @@ public final class CinematicBedrockClusterManager {
                 );
 
         /*
-         * Начальная вспышка появления массива.
+         * Начальная вспышка.
          */
+
         sendParticles(
                 level,
                 ColorParticleOption.create(
@@ -355,7 +333,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Добавляет один горизонтальный слой массива.
+     * Добавляет горизонтальный слой массива.
      */
     private static void addLayer(
             ClusterSession session,
@@ -438,7 +416,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Начинает подъём и удар бедрокового массива.
+     * Начинает подъём и повторный удар массива.
      */
     public static void beginSlam(
             ServerLevel level
@@ -470,6 +448,9 @@ public final class CinematicBedrockClusterManager {
         );
     }
 
+    /**
+     * Серверный цикл.
+     */
     private static void tick(
             MinecraftServer server
     ) {
@@ -528,7 +509,8 @@ public final class CinematicBedrockClusterManager {
                 );
 
         /*
-         * Падение постепенно ускоряется.
+         * В начале падение медленнее,
+         * затем массив ускоряется.
          */
         double eased =
                 progress * progress;
@@ -548,8 +530,9 @@ public final class CinematicBedrockClusterManager {
         );
 
         /*
-         * Шлейф создаётся несколько раз в секунду.
+         * Основной шлейф.
          */
+
         if (session.elapsedTicks % 2 == 0) {
 
             Vec3 trailPosition =
@@ -616,8 +599,9 @@ public final class CinematicBedrockClusterManager {
         }
 
         /*
-         * Дополнительное кольцо энергии вокруг массива.
+         * Энергетическое кольцо вокруг массива.
          */
+
         if (session.elapsedTicks % 8 == 0) {
 
             emitFallingRing(
