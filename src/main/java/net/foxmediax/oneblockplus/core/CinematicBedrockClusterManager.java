@@ -35,11 +35,7 @@ public final class CinematicBedrockClusterManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    /*
-     * Продолжительность падения — 100 тиков.
-     */
     private static final int FALL_TICKS = 100;
-
     private static final int FALL_HEIGHT = 52;
 
     private static final int SLAM_RISE_TICKS = 30;
@@ -146,9 +142,7 @@ public final class CinematicBedrockClusterManager {
     /**
      * Создаёт объёмное скопление бедрока в небе.
      */
-    public static void start(
-            ServerLevel level
-    ) {
+    public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
@@ -161,14 +155,32 @@ public final class CinematicBedrockClusterManager {
             return;
         }
 
+        register();
+
         stop(level);
 
-        int groundY =
-                level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        CENTER_X,
-                        CENTER_Z
-                ) - 1;
+        int centerChunkX =
+                Math.floorDiv(CENTER_X, 16);
+
+        int centerChunkZ =
+                Math.floorDiv(CENTER_Z, 16);
+
+        int groundY;
+
+        if (level.hasChunk(centerChunkX, centerChunkZ)) {
+
+            groundY =
+                    level.getHeight(
+                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            CENTER_X,
+                            CENTER_Z
+                    ) - 1;
+
+        } else {
+
+            groundY =
+                    level.getSeaLevel() - 1;
+        }
 
         ClusterSession session =
                 new ClusterSession(
@@ -179,10 +191,8 @@ public final class CinematicBedrockClusterManager {
                 );
 
         /*
-         * Нижний слой — широкое основание.
-         * Всего 45 блоков.
+         * Нижний слой — 45 блоков.
          */
-
         addLayer(
                 session,
                 3,
@@ -191,10 +201,8 @@ public final class CinematicBedrockClusterManager {
         );
 
         /*
-         * Средний слой.
-         * Всего 21 блок.
+         * Средний слой — 21 блок.
          */
-
         addLayer(
                 session,
                 2,
@@ -203,12 +211,10 @@ public final class CinematicBedrockClusterManager {
         );
 
         /*
-         * Верхний слой.
-         * Всего 5 блоков.
+         * Верхний слой — 5 блоков.
          *
-         * Общий размер массива — 71 блок.
+         * Всего 71 BlockDisplay.
          */
-
         addLayer(
                 session,
                 1,
@@ -237,10 +243,6 @@ public final class CinematicBedrockClusterManager {
                         0.0D
                 );
 
-        /*
-         * Начальная вспышка.
-         */
-
         sendParticles(
                 level,
                 ColorParticleOption.create(
@@ -259,18 +261,18 @@ public final class CinematicBedrockClusterManager {
                 level,
                 ParticleTypes.PORTAL,
                 spawnPosition,
-                150,
+                100,
                 3.5D,
                 2.5D,
                 3.5D,
-                0.35D
+                0.30D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.ASH,
                 spawnPosition,
-                110,
+                75,
                 3.5D,
                 2.5D,
                 3.5D,
@@ -281,18 +283,18 @@ public final class CinematicBedrockClusterManager {
                 level,
                 ParticleTypes.ELECTRIC_SPARK,
                 spawnPosition,
-                90,
+                60,
                 3.0D,
                 2.0D,
                 3.0D,
-                0.2D
+                0.18D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.SOUL_FIRE_FLAME,
                 spawnPosition,
-                55,
+                35,
                 2.8D,
                 2.0D,
                 2.8D,
@@ -303,7 +305,7 @@ public final class CinematicBedrockClusterManager {
                 level,
                 ParticleTypes.END_ROD,
                 spawnPosition,
-                40,
+                25,
                 2.5D,
                 2.0D,
                 2.5D,
@@ -418,9 +420,7 @@ public final class CinematicBedrockClusterManager {
     /**
      * Начинает подъём и повторный удар массива.
      */
-    public static void beginSlam(
-            ServerLevel level
-    ) {
+    public static void beginSlam(ServerLevel level) {
 
         ClusterSession session =
                 SESSIONS.get(level.dimension());
@@ -451,9 +451,7 @@ public final class CinematicBedrockClusterManager {
     /**
      * Серверный цикл.
      */
-    private static void tick(
-            MinecraftServer server
-    ) {
+    private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -508,10 +506,6 @@ public final class CinematicBedrockClusterManager {
                         1.0D
                 );
 
-        /*
-         * В начале падение медленнее,
-         * затем массив ускоряется.
-         */
         double eased =
                 progress * progress;
 
@@ -529,10 +523,6 @@ public final class CinematicBedrockClusterManager {
                 rotation
         );
 
-        /*
-         * Основной шлейф.
-         */
-
         if (session.elapsedTicks % 2 == 0) {
 
             Vec3 trailPosition =
@@ -546,7 +536,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ASH,
                     trailPosition,
-                    18,
+                    10,
                     3.5D,
                     1.8D,
                     3.5D,
@@ -557,7 +547,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.SOUL_FIRE_FLAME,
                     trailPosition,
-                    12,
+                    6,
                     2.8D,
                     1.5D,
                     2.8D,
@@ -568,7 +558,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ELECTRIC_SPARK,
                     trailPosition,
-                    14,
+                    8,
                     2.8D,
                     1.5D,
                     2.8D,
@@ -579,7 +569,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.PORTAL,
                     trailPosition,
-                    8,
+                    5,
                     2.4D,
                     1.5D,
                     2.4D,
@@ -590,7 +580,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.END_ROD,
                     trailPosition,
-                    4,
+                    3,
                     2.2D,
                     1.2D,
                     2.2D,
@@ -598,20 +588,11 @@ public final class CinematicBedrockClusterManager {
             );
         }
 
-        /*
-         * Энергетическое кольцо вокруг массива.
-         */
-
         if (session.elapsedTicks % 8 == 0) {
-
-            emitFallingRing(
-                    session,
-                    y
-            );
+            emitFallingRing(session, y);
         }
 
         if (session.elapsedTicks >= FALL_TICKS) {
-
             processImpact(session);
         }
     }
@@ -645,7 +626,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ELECTRIC_SPARK,
                     position,
-                    2,
+                    1,
                     0.025D,
                     0.025D,
                     0.025D,
@@ -669,7 +650,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Удар бедрокового массива о землю.
+     * Первый удар бедрокового массива о землю.
      */
     private static void processImpact(
             ClusterSession session
@@ -702,7 +683,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.CLOUD,
                 impact,
-                120,
+                70,
                 5.0D,
                 1.0D,
                 5.0D,
@@ -713,7 +694,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.ASH,
                 impact,
-                190,
+                100,
                 4.5D,
                 2.0D,
                 4.5D,
@@ -724,7 +705,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.SOUL_FIRE_FLAME,
                 impact,
-                120,
+                70,
                 4.0D,
                 2.0D,
                 4.0D,
@@ -735,7 +716,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.PORTAL,
                 impact,
-                150,
+                90,
                 4.0D,
                 2.0D,
                 4.0D,
@@ -746,7 +727,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.ELECTRIC_SPARK,
                 impact,
-                150,
+                90,
                 3.8D,
                 2.0D,
                 3.8D,
@@ -757,7 +738,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.END_ROD,
                 impact,
-                90,
+                45,
                 3.0D,
                 2.0D,
                 3.0D,
@@ -792,7 +773,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Массив вращается и выпускает волны после удара.
+     * Массив вращается и выпускает волны после первого удара.
      */
     private static void updateLanded(
             ClusterSession session
@@ -836,7 +817,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ELECTRIC_SPARK,
                     session.center,
-                    14,
+                    8,
                     2.0D,
                     1.5D,
                     2.0D,
@@ -847,7 +828,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ASH,
                     session.center,
-                    10,
+                    6,
                     2.5D,
                     1.0D,
                     2.5D,
@@ -922,7 +903,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ELECTRIC_SPARK,
                     trailPosition,
-                    18,
+                    10,
                     2.5D,
                     2.0D,
                     2.5D,
@@ -933,7 +914,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.SOUL_FIRE_FLAME,
                     trailPosition,
-                    8,
+                    4,
                     2.0D,
                     1.5D,
                     2.0D,
@@ -944,7 +925,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ASH,
                     trailPosition,
-                    12,
+                    6,
                     2.5D,
                     1.5D,
                     2.5D,
@@ -956,6 +937,10 @@ public final class CinematicBedrockClusterManager {
             return;
         }
 
+        /*
+         * Массив закончил повторное падение.
+         * Его нижний слой достиг поверхности.
+         */
         session.slamFinished = true;
 
         Vec3 impact =
@@ -979,7 +964,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.CLOUD,
                 impact,
-                160,
+                80,
                 5.5D,
                 1.0D,
                 5.5D,
@@ -990,7 +975,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.ASH,
                 impact,
-                220,
+                110,
                 5.0D,
                 2.5D,
                 5.0D,
@@ -1001,7 +986,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.SOUL_FIRE_FLAME,
                 impact,
-                150,
+                75,
                 4.5D,
                 2.0D,
                 4.5D,
@@ -1012,7 +997,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.PORTAL,
                 impact,
-                180,
+                90,
                 5.0D,
                 2.0D,
                 5.0D,
@@ -1023,7 +1008,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.ELECTRIC_SPARK,
                 impact,
-                160,
+                80,
                 4.5D,
                 2.0D,
                 4.5D,
@@ -1034,7 +1019,7 @@ public final class CinematicBedrockClusterManager {
                 session.level,
                 ParticleTypes.END_ROD,
                 impact,
-                110,
+                55,
                 3.5D,
                 2.0D,
                 3.5D,
@@ -1065,6 +1050,19 @@ public final class CinematicBedrockClusterManager {
 
         OneBlockPlus.LOGGER.info(
                 "Cinematic bedrock cluster slammed into the ground."
+        );
+
+        /*
+         * КРИТИЧЕСКИЙ МОМЕНТ:
+         *
+         * Разрушение запускается только сейчас,
+         * после реального завершения повторного удара.
+         *
+         * Это серверное событие, поэтому оно не обгоняется
+         * клиентским таймером при просадках TPS.
+         */
+        CinematicApocalypseWorldManager.beginDestruction(
+                session.level
         );
     }
 
@@ -1148,7 +1146,7 @@ public final class CinematicBedrockClusterManager {
                     session.level,
                     ParticleTypes.ELECTRIC_SPARK,
                     position,
-                    4,
+                    3,
                     0.16D,
                     0.2D,
                     0.16D,
@@ -1161,7 +1159,7 @@ public final class CinematicBedrockClusterManager {
                         session.level,
                         ParticleTypes.PORTAL,
                         position,
-                        2,
+                        1,
                         0.12D,
                         0.12D,
                         0.12D,
@@ -1260,9 +1258,7 @@ public final class CinematicBedrockClusterManager {
         }
     }
 
-    public static void stop(
-            ServerLevel level
-    ) {
+    public static void stop(ServerLevel level) {
 
         ClusterSession session =
                 SESSIONS.remove(
