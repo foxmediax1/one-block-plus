@@ -172,11 +172,18 @@ public final class CinematicVillageRoutePlanner {
                         groundY
                 );
 
+        Vec3 sunsetPosition =
+                new Vec3(
+                        centerX + 88.0D,
+                        groundY + 68.0D,
+                        centerZ + 42.0D
+                );
+
         List<CinematicCameraController.Keyframe> frames =
                 new ArrayList<>();
 
         /*
-         * 00:00–00:12
+         * 00:00–00:08
          * Общий план деревни.
          */
         addShot(
@@ -191,11 +198,11 @@ public final class CinematicVillageRoutePlanner {
                 ),
                 villageCenter,
                 0,
-                240
+                160
         );
 
         /*
-         * 00:12–00:24
+         * 00:08–00:18
          * Дорожки и жители.
          */
         addShot(
@@ -207,11 +214,11 @@ public final class CinematicVillageRoutePlanner {
                 ),
                 roadTarget,
                 40,
-                200
+                160
         );
 
         /*
-         * 00:24–00:39
+         * 00:18–00:30
          * Ферма и фермер.
          */
         addShot(
@@ -223,11 +230,11 @@ public final class CinematicVillageRoutePlanner {
                 ),
                 farmTarget,
                 40,
-                260
+                200
         );
 
         /*
-         * 00:39–01:09
+         * 00:30–00:48
          * Пасека и пчёлы.
          */
         addShot(
@@ -239,11 +246,11 @@ public final class CinematicVillageRoutePlanner {
                 ),
                 beeTarget,
                 60,
-                540
+                300
         );
 
         /*
-         * 01:09–01:16.5
+         * 00:48–00:56
          * Приближённый вид деревни.
          */
         addShot(
@@ -255,12 +262,13 @@ public final class CinematicVillageRoutePlanner {
                 ),
                 villageCenter,
                 60,
-                90
+                100
         );
 
         /*
-         * 01:16.5–01:34
-         * Плавное отдаление от деревни.
+         * 00:56–01:06
+         * Отдаление от деревни.
+         * Камера готовится показать закат.
          */
         addShot(
                 frames,
@@ -270,21 +278,14 @@ public final class CinematicVillageRoutePlanner {
                         centerZ + 60.0D
                 ),
                 villageCenter,
-                350,
+                200,
                 0
         );
 
         /*
-         * 01:34–02:04
+         * 01:06–01:36
          * Закат.
          */
-        Vec3 sunsetPosition =
-                new Vec3(
-                        centerX + 88.0D,
-                        groundY + 68.0D,
-                        centerZ + 42.0D
-                );
-
         addShot(
                 frames,
                 sunsetPosition,
@@ -294,7 +295,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 02:04–02:23
+         * 01:36–01:55
          * Затемнение перед катастрофой.
          */
         addShot(
@@ -306,7 +307,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 02:23–02:33
+         * 01:55–02:05
          * Жители начинают убегать.
          */
         addShot(
@@ -322,7 +323,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 02:33–02:43
+         * 02:05–02:15
          * Метеоритный дождь.
          */
         addShot(
@@ -342,7 +343,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 02:43–03:03
+         * 02:15–02:35
          * Эндермены разрушают дома.
          */
         addShot(
@@ -358,7 +359,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 03:03–03:23
+         * 02:35–02:55
          * Общая панорама разрушающейся деревни.
          */
         addShot(
@@ -374,7 +375,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 03:23–03:31
+         * 02:55–03:03
          * Падение бедрокового массива.
          *
          * Камера смотрит непосредственно на место
@@ -397,8 +398,8 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 03:31–03:38
-         * Удар бедрока и энергетическая волна.
+         * 03:03–03:10
+         * Первый удар и энергетический след.
          */
         addShot(
                 frames,
@@ -417,8 +418,12 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 03:38–03:58
-         * Боковой вид распространения заражения.
+         * 03:10–03:30
+         * Подготовка бедрокового массива
+         * к повторному удару.
+         *
+         * Это не кадр заражения: сама волна ещё
+         * не должна отображаться до второго удара.
          */
         addShot(
                 frames,
@@ -437,8 +442,9 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 03:58–04:18
-         * Волны заражения и молнии.
+         * 03:30–03:50
+         * Второй обзор перед ударом.
+         * Камера продолжает следить за бедроком.
          */
         addShot(
                 frames,
@@ -457,7 +463,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 04:18–04:28
+         * 03:50–04:00
          * Подъём и повторный удар бедрокового массива.
          */
         addShot(
@@ -477,7 +483,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 04:28–04:38
+         * 04:00–04:10
          * Разлёт блоков и исчезновение мира.
          */
         addShot(
@@ -493,8 +499,48 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 04:38–04:46
-         * Пустота.
+         * 04:10–04:30
+         * Бедроковая волна после разрушения.
+         */
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 68.0D,
+                        groundY + 27.0D,
+                        centerZ + 6.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 5.0D,
+                        centerZ
+                ),
+                40,
+                360
+        );
+
+        /*
+         * 04:30–04:50
+         * Распространение скалка после бедрока.
+         */
+        addShot(
+                frames,
+                new Vec3(
+                        centerX + 55.0D,
+                        groundY + 38.0D,
+                        centerZ + 36.0D
+                ),
+                new Vec3(
+                        centerX,
+                        groundY + 12.0D,
+                        centerZ
+                ),
+                40,
+                360
+        );
+
+        /*
+         * 04:50–04:58
+         * Переход в пустоту.
          */
         addShot(
                 frames,
@@ -513,7 +559,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 04:46–05:47
+         * 04:58–05:29
          * Камера перемещается к одиночному блоку.
          *
          * Первые 2 секунды — перемещение.
@@ -528,7 +574,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 05:47–05:57
+         * 05:29–05:39
          * Появление одиночного блока.
          */
         addShot(
@@ -540,7 +586,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 05:57–06:01
+         * 05:39–05:43
          * «Хм.... Так то лучше будет!»
          */
         addShot(
@@ -552,7 +598,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 06:01–06:05
+         * 05:43–05:47
          * «Но.... что-то тут не хватает?»
          */
         addShot(
@@ -564,7 +610,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 06:05–06:15
+         * 05:47–05:51
          * Тишина.
          */
         addShot(
@@ -572,11 +618,11 @@ public final class CinematicVillageRoutePlanner {
                 LAST_BLOCK_CAMERA,
                 LAST_BLOCK,
                 0,
-                200
+                80
         );
 
         /*
-         * 06:15–06:19
+         * 05:51–05:55
          * «....»
          */
         addShot(
@@ -588,7 +634,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 06:19–06:29
+         * 05:55–05:59
          * Ещё одна пауза.
          */
         addShot(
@@ -596,11 +642,11 @@ public final class CinematicVillageRoutePlanner {
                 LAST_BLOCK_CAMERA,
                 LAST_BLOCK,
                 0,
-                200
+                80
         );
 
         /*
-         * 06:29–06:33
+         * 05:59–06:03
          * «Ноч, выпускай!»
          */
         addShot(
@@ -612,7 +658,7 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 06:33–06:39
+         * 06:03–06:09
          * Молния и белая вспышка.
          */
         addShot(
