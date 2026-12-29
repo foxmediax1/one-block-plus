@@ -27,7 +27,7 @@ import java.util.Map;
 public final class CinematicOneBlockAnimationManager {
 
     private static final double BLOCK_X = 64.0D;
-    private static final double BLOCK_Y = 180.0D;
+    private static final double BLOCK_Y = -48.0D;
     private static final double BLOCK_Z = 0.0D;
 
     private static final int MAX_LIFETIME_TICKS = 1100;
@@ -175,7 +175,7 @@ public final class CinematicOneBlockAnimationManager {
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic One Block animation started."
+                "Cinematic One Block animation started in the void."
         );
     }
 
