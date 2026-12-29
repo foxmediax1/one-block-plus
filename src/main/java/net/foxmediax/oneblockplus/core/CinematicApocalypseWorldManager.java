@@ -13,13 +13,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 
-/**
- * Управляет последовательностью уничтожения
- * кинематографического мира.
- *
- * Сначала менеджер подготавливается.
- * Разрушение начинается только после повторного удара бедрока.
- */
 public final class CinematicApocalypseWorldManager {
 
     private static final Map<
@@ -29,6 +22,8 @@ public final class CinematicApocalypseWorldManager {
 
     private static boolean registered;
 
+    private static boolean voidReady;
+
     private CinematicApocalypseWorldManager() {
     }
 
@@ -36,15 +31,9 @@ public final class CinematicApocalypseWorldManager {
 
         WAIT_DESTRUCTION,
 
-        SHATTERING,
-
-        WAIT_BEDROCK,
-
         BEDROCK_SPREAD,
 
-        WAIT_SCULK,
-
-        SCULK_SPREAD
+        SHATTERING
     }
 
     private static final class ApocalypseSession {
@@ -53,10 +42,6 @@ public final class CinematicApocalypseWorldManager {
 
         private Stage stage =
                 Stage.WAIT_DESTRUCTION;
-
-        private boolean bedrockRequested;
-
-        private boolean sculkRequested;
 
         private ApocalypseSession(ServerLevel level) {
             this.level = level;
@@ -83,14 +68,15 @@ public final class CinematicApocalypseWorldManager {
     /**
      * Подготавливает последовательность катастрофы.
      *
-     * Очистка мира пока не начинается.
-     * Запросы бедрока и скалка будут сохранены.
+     * Здесь ещё не начинается ни заражение,
+     * ни разрушение мира.
      */
     public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+
             OneBlockPlus.LOGGER.warn(
                     "Apocalypse preparation cancelled: wrong dimension."
             );
@@ -104,6 +90,7 @@ public final class CinematicApocalypseWorldManager {
                 level.dimension();
 
         if (SESSIONS.containsKey(dimension)) {
+
             OneBlockPlus.LOGGER.warn(
                     "Apocalypse sequence is already prepared."
             );
@@ -112,7 +99,13 @@ public final class CinematicApocalypseWorldManager {
         }
 
         /*
-         * Сохраняем исходные высоты до начала разрушения.
+         * Удаляем маяк от предыдущей кат-сцены,
+         * если он сохранился в измерении.
+         */
+        CinematicBedrockBeaconManager.clear(level);
+
+        /*
+         * Сохраняем исходные высоты до заражения.
          */
         CinematicWorldSurfaceCache.begin(level);
 
@@ -124,14 +117,18 @@ public final class CinematicApocalypseWorldManager {
                 session
         );
 
+        voidReady = false;
+
         OneBlockPlus.LOGGER.info(
-                "Apocalypse sequence prepared. Waiting for the second bedrock impact."
+                "Apocalypse sequence prepared. Waiting for bedrock impact."
         );
     }
 
     /**
-     * Запускает разрушение после фактического
-     * завершения повторного удара бедрокового массива.
+     * Вызывается после завершения повторного удара
+     * бедрокового скопления.
+     *
+     * Именно здесь начинается заражение мира.
      */
     public static void beginDestruction(ServerLevel level) {
 
@@ -141,7 +138,7 @@ public final class CinematicApocalypseWorldManager {
         if (session == null) {
 
             OneBlockPlus.LOGGER.warn(
-                    "World destruction ignored: apocalypse sequence is not prepared."
+                    "Bedrock impact ignored: apocalypse sequence is not prepared."
             );
 
             return;
@@ -151,43 +148,27 @@ public final class CinematicApocalypseWorldManager {
             return;
         }
 
+        session.stage =
+                Stage.BEDROCK_SPREAD;
+
         /*
-         * Сначала сохраняем исходные высоты центральной деревни.
-         * После этого оба менеджера могут очищать свои области
-         * независимо друг от друга.
+         * Сначала распространяется бедрок.
+         * Разрушение мира пока запрещено.
          */
-        CinematicWorldSurfaceCache.captureRange(
-                level,
-                -112,
-                79,
-                -96,
-                95
+        CinematicWideWorldCorruptionManager.startBedrock(
+                level
         );
 
-        session.stage =
-                Stage.SHATTERING;
-
-        /*
-         * Внешний менеджер пропускает центральные 12 x 12 чанков.
-         */
-        CinematicWideWorldShatterManager.start(level);
-
-        /*
-         * Центральный менеджер очищает только деревню.
-         * Эти две области не пересекаются.
-         */
-        CinematicWorldShatterManager.start(level);
-
         OneBlockPlus.LOGGER.info(
-                "Second bedrock impact confirmed. Outer and central world destruction started in parallel."
+                "Bedrock impact confirmed. Global bedrock infection started."
         );
     }
 
     /**
-     * Запоминает запрос на распространение бедрока.
+     * Совместимость со старым вызовом HUD.
      *
-     * Волна начнётся только после завершения обеих
-     * областей разрушения.
+     * Теперь заражение уже запускается непосредственно
+     * событием удара бедрокового скопления.
      */
     public static void requestBedrock(ServerLevel level) {
 
@@ -195,55 +176,30 @@ public final class CinematicApocalypseWorldManager {
                 SESSIONS.get(level.dimension());
 
         if (session == null) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Bedrock spread request ignored: apocalypse sequence is not prepared."
-            );
-
             return;
         }
 
-        session.bedrockRequested = true;
-
         OneBlockPlus.LOGGER.info(
-                "Global bedrock spread requested."
+                "Bedrock infection request received. The impact-driven wave is already active."
         );
-
-        if (session.stage == Stage.WAIT_BEDROCK) {
-            startBedrockWave(session);
-        }
     }
 
     /**
-     * Запоминает запрос на распространение скалка.
+     * Распространение скалка в новой последовательности
+     * не используется.
      *
-     * Скалк не начнёт распространяться раньше бедрока.
+     * Сохраняем метод, поскольку HUD обращается к нему.
      */
     public static void requestSculk(ServerLevel level) {
 
-        ApocalypseSession session =
-                SESSIONS.get(level.dimension());
-
-        if (session == null) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Sculk spread request ignored: apocalypse sequence is not prepared."
-            );
-
-            return;
-        }
-
-        session.sculkRequested = true;
-
         OneBlockPlus.LOGGER.info(
-                "Global sculk spread requested."
+                "Sculk spread skipped: the cinematic world is being consumed by bedrock."
         );
-
-        if (session.stage == Stage.WAIT_SCULK) {
-            startSculkWave(session);
-        }
     }
 
+    /**
+     * Главный серверный цикл.
+     */
     private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
@@ -269,24 +225,15 @@ public final class CinematicApocalypseWorldManager {
             switch (session.stage) {
 
                 case WAIT_DESTRUCTION -> {
-                    // Ожидаем повторного удара бедрока.
+                    // Ожидаем завершения повторного удара.
                 }
-
-                case SHATTERING ->
-                        tickShattering(session);
-
-                case WAIT_BEDROCK ->
-                        tickWaitBedrock(session);
 
                 case BEDROCK_SPREAD ->
                         tickBedrockSpread(session);
 
-                case WAIT_SCULK ->
-                        tickWaitSculk(session);
+                case SHATTERING -> {
 
-                case SCULK_SPREAD -> {
-
-                    if (tickSculkSpread(session)) {
+                    if (tickShattering(session)) {
                         iterator.remove();
                     }
                 }
@@ -295,72 +242,8 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Ждёт завершения внешнего и центрального разрушения.
+     * Ожидает полного завершения бедроковой волны.
      */
-    private static void tickShattering(
-            ApocalypseSession session
-    ) {
-
-        boolean outerRunning =
-                CinematicWideWorldShatterManager.isRunning(
-                        session.level
-                );
-
-        boolean centralRunning =
-                CinematicWorldShatterManager.isRunning(
-                        session.level
-                );
-
-        if (outerRunning || centralRunning) {
-            return;
-        }
-
-        OneBlockPlus.LOGGER.info(
-                "Outer and central world destruction completed."
-        );
-
-        if (session.bedrockRequested) {
-
-            startBedrockWave(session);
-
-        } else {
-
-            session.stage =
-                    Stage.WAIT_BEDROCK;
-        }
-    }
-
-    private static void tickWaitBedrock(
-            ApocalypseSession session
-    ) {
-
-        if (session.bedrockRequested) {
-            startBedrockWave(session);
-        }
-    }
-
-    private static void startBedrockWave(
-            ApocalypseSession session
-    ) {
-
-        if (session.stage == Stage.BEDROCK_SPREAD
-                || session.stage == Stage.WAIT_SCULK
-                || session.stage == Stage.SCULK_SPREAD) {
-            return;
-        }
-
-        session.stage =
-                Stage.BEDROCK_SPREAD;
-
-        CinematicWideWorldCorruptionManager.startBedrock(
-                session.level
-        );
-
-        OneBlockPlus.LOGGER.info(
-                "Global bedrock wave started after terrain destruction."
-        );
-    }
-
     private static void tickBedrockSpread(
             ApocalypseSession session
     ) {
@@ -371,67 +254,93 @@ public final class CinematicApocalypseWorldManager {
             return;
         }
 
-        if (session.sculkRequested) {
-
-            startSculkWave(session);
-
-        } else {
-
-            session.stage =
-                    Stage.WAIT_SCULK;
-        }
-    }
-
-    private static void tickWaitSculk(
-            ApocalypseSession session
-    ) {
-
-        if (session.sculkRequested) {
-            startSculkWave(session);
-        }
-    }
-
-    private static void startSculkWave(
-            ApocalypseSession session
-    ) {
-
-        if (session.stage == Stage.SCULK_SPREAD) {
-            return;
-        }
-
-        session.stage =
-                Stage.SCULK_SPREAD;
-
-        CinematicWideWorldCorruptionManager.startSculk(
-                session.level
-        );
+        ServerLevel level =
+                session.level;
 
         OneBlockPlus.LOGGER.info(
-                "Global sculk wave started after bedrock wave."
+                "Bedrock infection completed. Transforming the cluster into a beacon structure."
+        );
+
+        /*
+         * Убираем визуальное скопление и создаём
+         * настоящую структуру с активируемым маяком.
+         */
+        CinematicBedrockBeaconManager.transform(level);
+
+        /*
+         * Только теперь начинается исчезновение мира.
+         */
+        session.stage =
+                Stage.SHATTERING;
+
+        /*
+         * Внешняя область 64 x 64 чанка.
+         */
+        CinematicWideWorldShatterManager.start(level);
+
+        /*
+         * Центральная область с деревней.
+         */
+        CinematicWorldShatterManager.start(level);
+
+        /*
+         * Удаляем нижний слой бедрока,
+         * чтобы камера могла оказаться в настоящей пустоте.
+         */
+        CinematicVoidFloorManager.start(level);
+
+        OneBlockPlus.LOGGER.info(
+                "Beacon transformation completed. World shattering and void preparation started."
         );
     }
 
-    private static boolean tickSculkSpread(
+    /**
+     * Ждёт полного исчезновения загруженных чанков
+     * и очистки нижнего слоя.
+     */
+    private static boolean tickShattering(
             ApocalypseSession session
     ) {
 
-        if (CinematicWideWorldCorruptionManager.isSculkRunning(
-                session.level
-        )) {
+        ServerLevel level =
+                session.level;
+
+        boolean outerRunning =
+                CinematicWideWorldShatterManager.isRunning(
+                        level
+                );
+
+        boolean centralRunning =
+                CinematicWorldShatterManager.isRunning(
+                        level
+                );
+
+        boolean voidFloorRunning =
+                CinematicVoidFloorManager.isRunning(
+                        level
+                );
+
+        if (outerRunning
+                || centralRunning
+                || voidFloorRunning) {
+
             return false;
         }
 
-        CinematicWorldSurfaceCache.clear(
-                session.level
-        );
+        CinematicWorldSurfaceCache.clear(level);
+
+        voidReady = true;
 
         OneBlockPlus.LOGGER.info(
-                "Apocalypse sequence completed. Surface cache released."
+                "Cinematic world completely cleared. The camera can descend into the void."
         );
 
         return true;
     }
 
+    /**
+     * Очистка при прерывании кат-сцены.
+     */
     private static void stopSession(
             ApocalypseSession session
     ) {
@@ -443,11 +352,19 @@ public final class CinematicApocalypseWorldManager {
 
         CinematicWorldShatterManager.stop(level);
 
+        CinematicVoidFloorManager.stop(level);
+
         CinematicWideWorldCorruptionManager.stopBedrock(level);
 
         CinematicWideWorldCorruptionManager.stopSculk(level);
 
+        CinematicBedrockClusterManager.stop(level);
+
+        CinematicBedrockBeaconManager.clear(level);
+
         CinematicWorldSurfaceCache.clear(level);
+
+        voidReady = false;
 
         OneBlockPlus.LOGGER.info(
                 "Apocalypse sequence stopped."
@@ -459,11 +376,29 @@ public final class CinematicApocalypseWorldManager {
         ApocalypseSession session =
                 SESSIONS.remove(level.dimension());
 
-        if (session == null) {
-            return;
-        }
+        if (session != null) {
 
-        stopSession(session);
+            stopSession(session);
+
+        } else {
+
+            /*
+             * Даже если основная последовательность уже
+             * завершилась, аварийно останавливаем оставшиеся
+             * операции, если они ещё существуют.
+             */
+            CinematicWideWorldShatterManager.stop(level);
+
+            CinematicWorldShatterManager.stop(level);
+
+            CinematicVoidFloorManager.stop(level);
+
+            CinematicWideWorldCorruptionManager.stopBedrock(level);
+
+            CinematicWideWorldCorruptionManager.stopSculk(level);
+
+            CinematicWorldSurfaceCache.clear(level);
+        }
     }
 
     public static void stopBedrock(ServerLevel level) {
@@ -478,5 +413,12 @@ public final class CinematicApocalypseWorldManager {
         CinematicWideWorldCorruptionManager.stopSculk(
                 level
         );
+    }
+
+    /**
+     * Показывает, завершена ли подготовка пустоты.
+     */
+    public static boolean isVoidReady() {
+        return voidReady;
     }
 }
