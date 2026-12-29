@@ -40,10 +40,6 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    /*
-     * Начальный облёт теперь занимает 1320 тиков.
-     * Закат начинается на отметке 66 секунд.
-     */
     private static final int SUNSET_START_TICK = 1320;
     private static final int SUNSET_END_TICK = 1920;
     private static final int SUNSET_TIME_RATE = 20;
@@ -80,8 +76,9 @@ public final class CinematicNarrationHud {
     private static final int BEDROCK_CLUSTER_START_TICK = 3500;
 
     /*
-     * Запрос бедроковой волны отправляется после
-     * запланированного завершения второго удара.
+     * Совместимый запрос после удара.
+     * Фактическая волна запускается серверным событием
+     * при завершении повторного удара.
      */
     private static final int BEDROCK_INFECTION_START_TICK = 4700;
 
@@ -89,15 +86,13 @@ public final class CinematicNarrationHud {
     private static final int BEDROCK_SLAM_START_TICK = 4600;
 
     /*
-     * Общий менеджер подготавливается в начале катастрофы.
-     * Фактическое разрушение начнётся после второго удара.
+     * Менеджер готовит кеш в начале катастрофы.
      */
     private static final int WORLD_SHATTER_START_TICK =
             DISASTER_START_TICK;
 
     /*
-     * Останавливаем только визуальный бедроковый массив.
-     * Глобальные волны продолжаются после разрушения.
+     * Визуальный массив удаляется после преобразования.
      */
     private static final int BEDROCK_CLUSTER_STOP_TICK = 5000;
 
@@ -105,9 +100,12 @@ public final class CinematicNarrationHud {
      * ==================================================
      * ПЕРЕХОД В ПУСТОТУ
      * ==================================================
+     *
+     * Камера заканчивает падение на отметке 6500.
+     * Затем появляется затемнение перед показом блока.
      */
 
-    private static final int VOID_FADE_START_TICK = 6160;
+    private static final int VOID_FADE_START_TICK = 6500;
     private static final int VOID_FADE_DURATION_TICKS = 40;
     private static final int VOID_HOLD_END_TICK = 6580;
     private static final int VOID_REVEAL_DURATION_TICKS = 40;
@@ -132,7 +130,7 @@ public final class CinematicNarrationHud {
 
     /*
      * ==================================================
-     * ЗВУКИ ВО ВРЕМЯ ЗАТЕМНЕНИЯ
+     * ЗВУКИ ВО ВРЕМЯ ПЕРЕХОДА В ПУСТОТУ
      * ==================================================
      */
 
@@ -500,9 +498,6 @@ public final class CinematicNarrationHud {
              * ==============================================
              * ПАДЕНИЕ БЕДРОКОВОГО МАССИВА
              * ==============================================
-             *
-             * На этом этапе запускается только визуальный массив.
-             * Глобальное заражение пока не начинается.
              */
 
             if (!bedrockClusterStarted
@@ -522,9 +517,10 @@ public final class CinematicNarrationHud {
              * ЗАПРОС ГЛОБАЛЬНОЙ ВОЛНЫ БЕДРОКА
              * ==============================================
              *
-             * Запрос сохраняется менеджером.
-             * Фактическое распространение начнётся после
-             * второго удара и завершения очистки мира.
+             * Сам запуск волны происходит по событию
+             * завершения физического удара.
+             *
+             * Этот вызов оставлен для совместимости.
              */
 
             if (!bedrockInfectionStarted
@@ -537,16 +533,17 @@ public final class CinematicNarrationHud {
                 startBedrockInfection();
 
                 OneBlockPlus.LOGGER.info(
-                        "Global bedrock infection requested."
+                        "Global bedrock infection confirmed."
                 );
             }
 
             /*
              * ==============================================
-             * ЗАПРОС ГЛОБАЛЬНОЙ ВОЛНЫ СКАЛКА
+             * ЗАПРОС СКАЛКА
              * ==============================================
              *
-             * Она начнётся после завершения бедроковой волны.
+             * В новой последовательности скалк
+             * не распространяется.
              */
 
             if (!sculkSpreadStarted
@@ -557,7 +554,7 @@ public final class CinematicNarrationHud {
                 startSculkSpread();
 
                 OneBlockPlus.LOGGER.info(
-                        "Global sculk spread requested."
+                        "Sculk spread request skipped by the new cinematic sequence."
                 );
             }
 
@@ -583,12 +580,6 @@ public final class CinematicNarrationHud {
              * ==============================================
              * ПОДГОТОВКА РАЗРУШЕНИЯ МИРА
              * ==============================================
-             *
-             * Здесь общий менеджер только подготавливает
-             * последовательность и кеш высот.
-             *
-             * Фактическое разрушение запускается серверным
-             * событием после завершения второго удара.
              */
 
             if (!worldShatterStarted
@@ -604,7 +595,7 @@ public final class CinematicNarrationHud {
                 startWorldShatter();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic apocalypse sequence prepared. Waiting for the second bedrock impact."
+                        "Cinematic apocalypse sequence prepared. Waiting for the bedrock impact."
                 );
             }
 
@@ -612,10 +603,6 @@ public final class CinematicNarrationHud {
              * ==============================================
              * ОСТАНОВКА ВИЗУАЛЬНОГО МАССИВА
              * ==============================================
-             *
-             * Глобальные волны не останавливаются здесь.
-             * Они продолжаются до завершения обработки области
-             * или до финальной молнии.
              */
 
             if (!bedrockClusterStopped
@@ -626,7 +613,7 @@ public final class CinematicNarrationHud {
                 stopBedrockCluster();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic bedrock cluster stopped. Global corruption waves continue independently."
+                        "Cinematic bedrock cluster stop requested."
                 );
             }
 
@@ -689,11 +676,7 @@ public final class CinematicNarrationHud {
                         System.nanoTime();
 
                 /*
-                 * Останавливаем очистку обеих областей,
-                 * распространение бедрока и скалка.
-                 *
-                 * Вызов ставится в очередь сервера до команды
-                 * финального эффекта молнии.
+                 * Останавливаем очистку областей и распространение.
                  */
                 stopWorldShatter();
 
@@ -1237,7 +1220,8 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Второе затемнение после исчезновения мира.
+         * Второе затемнение после исчезновения мира
+         * и завершения падения камеры.
          */
 
         int voidAlpha;
