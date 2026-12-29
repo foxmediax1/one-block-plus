@@ -51,6 +51,12 @@ public final class CinematicWorldSurfaceCache {
 
     private static int[] highestBlockHeights;
 
+    /*
+     * Высота твёрдого дна без учёта воды.
+     * Нужна, чтобы заражение не заменяло океан.
+     */
+    private static int[] groundSurfaceHeights;
+
     private CinematicWorldSurfaceCache() {
     }
 
@@ -62,11 +68,17 @@ public final class CinematicWorldSurfaceCache {
         dimension =
                 level.dimension();
 
+        int cacheSize =
+                WIDTH * DEPTH;
+
         surfaceHeights =
-                new int[WIDTH * DEPTH];
+                new int[cacheSize];
 
         highestBlockHeights =
-                new int[WIDTH * DEPTH];
+                new int[cacheSize];
+
+        groundSurfaceHeights =
+                new int[cacheSize];
 
         Arrays.fill(
                 surfaceHeights,
@@ -75,6 +87,11 @@ public final class CinematicWorldSurfaceCache {
 
         Arrays.fill(
                 highestBlockHeights,
+                UNCAPTURED
+        );
+
+        Arrays.fill(
+                groundSurfaceHeights,
                 UNCAPTURED
         );
     }
@@ -226,6 +243,30 @@ public final class CinematicWorldSurfaceCache {
     }
 
     /**
+     * Возвращает высоту твёрдого дна без учёта жидкости.
+     *
+     * Значение Heightmap.OCEAN_FLOOR является высотой
+     * первого свободного блока над твёрдым основанием.
+     */
+    public static int getGroundSurfaceY(
+            ServerLevel level,
+            int x,
+            int z
+    ) {
+
+        if (!isValidCache(level, x, z)) {
+            return level.getSeaLevel();
+        }
+
+        int value =
+                groundSurfaceHeights[index(x, z)];
+
+        return value == UNCAPTURED
+                ? level.getSeaLevel()
+                : value;
+    }
+
+    /**
      * Возвращает максимальную исходную высоту блоков,
      * включая листву и крыши построек.
      */
@@ -259,6 +300,8 @@ public final class CinematicWorldSurfaceCache {
 
         surfaceHeights = null;
         highestBlockHeights = null;
+        groundSurfaceHeights = null;
+
         dimension = null;
     }
 
@@ -273,6 +316,7 @@ public final class CinematicWorldSurfaceCache {
 
         return surfaceHeights != null
                 && highestBlockHeights != null
+                && groundSurfaceHeights != null
                 && dimension != null
                 && dimension.equals(level.dimension())
                 && x >= MIN_X
@@ -289,6 +333,7 @@ public final class CinematicWorldSurfaceCache {
 
         if (surfaceHeights == null
                 || highestBlockHeights == null
+                || groundSurfaceHeights == null
                 || dimension == null
                 || !dimension.equals(level.dimension())) {
 
@@ -316,11 +361,12 @@ public final class CinematicWorldSurfaceCache {
                 index(x, z);
 
         /*
-         * Не перезаписываем исходную поверхность после
-         * того, как чанк уже был частично или полностью очищен.
+         * Не перезаписываем исходные высоты после того,
+         * как чанк уже был частично или полностью очищен.
          */
         if (surfaceHeights[position] != UNCAPTURED
-                && highestBlockHeights[position] != UNCAPTURED) {
+                && highestBlockHeights[position] != UNCAPTURED
+                && groundSurfaceHeights[position] != UNCAPTURED) {
             return;
         }
 
@@ -334,6 +380,13 @@ public final class CinematicWorldSurfaceCache {
         highestBlockHeights[position] =
                 level.getHeight(
                         Heightmap.Types.WORLD_SURFACE,
+                        x,
+                        z
+                );
+
+        groundSurfaceHeights[position] =
+                level.getHeight(
+                        Heightmap.Types.OCEAN_FLOOR,
                         x,
                         z
                 );
