@@ -24,17 +24,17 @@ public final class CinematicVillageRoutePlanner {
     private static final int WIDE_CAMERA_CLEARANCE = 48;
 
     /*
-     * Координата одиночного блока.
+     * Координата одиночного блока в бездне.
      */
     private static final Vec3 LAST_BLOCK =
-            new Vec3(64.5D, 180.5D, 0.5D);
+            new Vec3(64.5D, -47.5D, 0.5D);
 
     /*
-     * Камера находится приблизительно в 7,7 блока
-     * от центра анимированного блока.
+     * Камера располагается рядом с блоком,
+     * также глубоко под уровнем мира.
      */
     private static final Vec3 LAST_BLOCK_CAMERA =
-            new Vec3(60.5D, 182.0D, -6.0D);
+            new Vec3(60.5D, -44.0D, -6.0D);
 
     private CinematicVillageRoutePlanner() {
     }
@@ -377,9 +377,6 @@ public final class CinematicVillageRoutePlanner {
         /*
          * 02:55–03:03
          * Падение бедрокового массива.
-         *
-         * Камера смотрит непосредственно на место
-         * появления массива в точке (-18, 0).
          */
         addShot(
                 frames,
@@ -421,9 +418,6 @@ public final class CinematicVillageRoutePlanner {
          * 03:10–03:30
          * Подготовка бедрокового массива
          * к повторному удару.
-         *
-         * Это не кадр заражения: сама волна ещё
-         * не должна отображаться до второго удара.
          */
         addShot(
                 frames,
@@ -444,7 +438,6 @@ public final class CinematicVillageRoutePlanner {
         /*
          * 03:30–03:50
          * Второй обзор перед ударом.
-         * Камера продолжает следить за бедроком.
          */
         addShot(
                 frames,
@@ -484,7 +477,7 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * 04:00–04:10
-         * Разлёт блоков и исчезновение мира.
+         * Бедрок начинает поглощать мир.
          */
         addShot(
                 frames,
@@ -500,7 +493,7 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * 04:10–04:30
-         * Бедроковая волна после разрушения.
+         * Бедроковая поверхность и преобразование скопления.
          */
         addShot(
                 frames,
@@ -520,7 +513,7 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * 04:30–04:50
-         * Распространение скалка после бедрока.
+         * Исчезновение мира вокруг маяка.
          */
         addShot(
                 frames,
@@ -539,8 +532,11 @@ public final class CinematicVillageRoutePlanner {
         );
 
         /*
-         * 04:50–04:58
-         * Переход в пустоту.
+         * 04:50–05:17
+         * Высокая панорама после появления маяка.
+         *
+         * Камера ждёт, пока область обзора
+         * полностью исчезнет.
          */
         addShot(
                 frames,
@@ -555,22 +551,22 @@ public final class CinematicVillageRoutePlanner {
                         centerZ
                 ),
                 40,
-                120
+                500
         );
 
         /*
-         * 04:58–05:29
-         * Камера перемещается к одиночному блоку.
+         * 05:17–05:29
+         * Камера падает глубоко в пустоту.
          *
-         * Первые 2 секунды — перемещение.
-         * Затем камера удерживает крупный план.
+         * Первые 8 секунд — плавное движение вниз.
+         * Затем 4 секунды — удержание позиции.
          */
         addShot(
                 frames,
                 LAST_BLOCK_CAMERA,
                 LAST_BLOCK,
-                40,
-                580
+                160,
+                80
         );
 
         /*
