@@ -46,23 +46,22 @@ public final class CinematicWorldShatterManager {
 
     /*
      * Один участок:
-     * 16 x 16 x 32 = 8192 блока.
+     * 16 x 16 x 16 = 4096 блоков.
      */
-    private static final int SLICE_HEIGHT = 32;
+    private static final int SLICE_HEIGHT = 16;
 
     /*
-     * Не более четырёх операций очистки за тик:
-     * максимум 32768 блоков в обрабатываемых участках.
+     * Одна команда очистки за тик.
      */
-    private static final int SLICES_PER_TICK = 4;
+    private static final int SLICES_PER_TICK = 1;
 
     /*
-     * Облегчённая система обломков.
+     * Уменьшенное количество визуальных обломков.
      */
-    private static final int MAX_SCATTER_BLOCKS = 96;
-    private static final int SPAWN_PER_TICK = 4;
+    private static final int MAX_SCATTER_BLOCKS = 48;
+    private static final int SPAWN_PER_TICK = 2;
 
-    private static final int SHARD_FLIGHT_TICKS = 60;
+    private static final int SHARD_FLIGHT_TICKS = 48;
 
     private static final String SHARD_TAG =
             "oneblockplus_world_shard";
@@ -283,14 +282,17 @@ public final class CinematicWorldShatterManager {
                         )
                 );
 
-        /*
-         * Не запускаем генерацию чанка ради определения высоты.
-         */
+        int centerChunkX =
+                Math.floorDiv(centerX, 16);
+
+        int centerChunkZ =
+                Math.floorDiv(centerZ, 16);
+
         int baseY;
 
         if (level.hasChunk(
-                Math.floorDiv(centerX, 16),
-                Math.floorDiv(centerZ, 16)
+                centerChunkX,
+                centerChunkZ
         )) {
 
             baseY =
@@ -313,7 +315,7 @@ public final class CinematicWorldShatterManager {
                 level.getMaxY() - 1;
 
         /*
-         * Выбираем обломки только из загруженных чанков.
+         * Обломки выбираются из загруженных чанков.
          */
         List<BlockSample> samples =
                 collectScatterBlocks(
@@ -327,8 +329,8 @@ public final class CinematicWorldShatterManager {
                 );
 
         /*
-         * Создаём вертикальные участки только
-         * для уже загруженных чанков центральной области.
+         * Создаём список очистки только до фактической
+         * высоты поверхности каждого загруженного чанка.
          */
         List<ChunkSlice> slices =
                 createChunkSlices(
@@ -373,7 +375,7 @@ public final class CinematicWorldShatterManager {
                 level,
                 ParticleTypes.PORTAL,
                 effectPosition,
-                45,
+                30,
                 3.0D,
                 2.0D,
                 3.0D,
@@ -384,7 +386,7 @@ public final class CinematicWorldShatterManager {
                 level,
                 ParticleTypes.END_ROD,
                 effectPosition,
-                30,
+                20,
                 2.0D,
                 2.0D,
                 2.0D,
@@ -395,7 +397,7 @@ public final class CinematicWorldShatterManager {
                 level,
                 ParticleTypes.LARGE_SMOKE,
                 effectPosition,
-                20,
+                15,
                 2.0D,
                 1.5D,
                 2.0D,
@@ -419,12 +421,7 @@ public final class CinematicWorldShatterManager {
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic central shatter started. Loaded chunks: {}, scatter blocks: {}, slices: {}.",
-                slices.size() / Math.max(
-                        1,
-                        (level.getMaxY() - level.getMinY())
-                                / SLICE_HEIGHT
-                ),
+                "Cinematic central shatter started. Scatter blocks: {}, vertical slices: {}.",
                 samples.size(),
                 slices.size()
         );
@@ -469,7 +466,8 @@ public final class CinematicWorldShatterManager {
      * Выбирает ограниченное количество блоков
      * для визуального разлёта.
      *
-     * Незагруженные чанки не читаются и не генерируются.
+     * Шаг выборки увеличен до 8 блоков,
+     * чтобы уменьшить количество проверок блоков.
      */
     private static List<BlockSample> collectScatterBlocks(
             ServerLevel level,
@@ -489,9 +487,9 @@ public final class CinematicWorldShatterManager {
 
         long eligibleCount = 0L;
 
-        for (int x = minX; x <= maxX; x += 4) {
+        for (int x = minX; x <= maxX; x += 8) {
 
-            for (int z = minZ; z <= maxZ; z += 4) {
+            for (int z = minZ; z <= maxZ; z += 8) {
 
                 int chunkX =
                         Math.floorDiv(x, 16);
@@ -579,7 +577,8 @@ public final class CinematicWorldShatterManager {
     /**
      * Разбивает центральную область на вертикальные участки.
      *
-     * Незагруженные чанки исключаются из списка.
+     * Для каждого чанка сохраняются исходные высоты.
+     * Очистка идёт только до поверхности, а не до потолка мира.
      */
     private static List<ChunkSlice> createChunkSlices(
             ServerLevel level,
@@ -618,6 +617,15 @@ public final class CinematicWorldShatterManager {
                     continue;
                 }
 
+                /*
+                 * Кеш сохраняет исходную высоту до очистки.
+                 */
+                CinematicWorldSurfaceCache.captureChunk(
+                        level,
+                        chunkX,
+                        chunkZ
+                );
+
                 int chunkMinX =
                         chunkX * 16;
 
@@ -642,13 +650,49 @@ public final class CinematicWorldShatterManager {
                 int sliceMaxZ =
                         Math.min(maxZ, chunkMaxZ);
 
+                int highestSurfaceY =
+                        level.getMinY() + 1;
+
+                for (int x = sliceMinX;
+                     x <= sliceMaxX;
+                     x++) {
+
+                    for (int z = sliceMinZ;
+                         z <= sliceMaxZ;
+                         z++) {
+
+                        highestSurfaceY = Math.max(
+                                highestSurfaceY,
+                                CinematicWorldSurfaceCache.getHighestBlockY(
+                                        level,
+                                        x,
+                                        z
+                                )
+                        );
+                    }
+                }
+
+                /*
+                 * WORLD_SURFACE возвращает позицию над верхним блоком.
+                 * Поэтому очищаем до highestSurfaceY - 1.
+                 */
+                int chunkClearMaxY =
+                        Math.min(
+                                maxY,
+                                highestSurfaceY - 1
+                        );
+
+                if (chunkClearMaxY < minY) {
+                    continue;
+                }
+
                 for (int sliceMinY = minY;
-                     sliceMinY <= maxY;
+                     sliceMinY <= chunkClearMaxY;
                      sliceMinY += SLICE_HEIGHT) {
 
                     int sliceMaxY =
                             Math.min(
-                                    maxY,
+                                    chunkClearMaxY,
                                     sliceMinY + SLICE_HEIGHT - 1
                             );
 
@@ -854,11 +898,11 @@ public final class CinematicWorldShatterManager {
                         state
                 ),
                 origin,
-                3,
+                2,
                 0.20D,
                 0.20D,
                 0.20D,
-                0.06D
+                0.05D
         );
 
         sendParticles(
@@ -928,10 +972,7 @@ public final class CinematicWorldShatterManager {
                     position.z
             );
 
-            /*
-             * Частицы отправляются реже, чем раньше.
-             */
-            if (piece.age % 12 == 0) {
+            if (piece.age % 16 == 0) {
 
                 sendParticles(
                         session.level,
@@ -945,7 +986,7 @@ public final class CinematicWorldShatterManager {
                 );
             }
 
-            if (piece.age % 30 == 0) {
+            if (piece.age % 32 == 0) {
 
                 sendParticles(
                         session.level,
@@ -1098,33 +1139,33 @@ public final class CinematicWorldShatterManager {
                 level,
                 ParticleTypes.PORTAL,
                 center,
-                80,
+                45,
                 8.0D,
                 5.0D,
                 8.0D,
-                0.35D
+                0.30D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.END_ROD,
                 center,
-                40,
+                25,
                 7.0D,
                 5.0D,
                 7.0D,
-                0.12D
+                0.10D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.LARGE_SMOKE,
                 center,
-                30,
+                20,
                 8.0D,
                 4.0D,
                 8.0D,
-                0.08D
+                0.07D
         );
 
         playSound(
@@ -1247,9 +1288,6 @@ public final class CinematicWorldShatterManager {
         );
     }
 
-    /**
-     * Проверяет, продолжает ли менеджер разрушать центральную область.
-     */
     public static boolean isRunning(ServerLevel level) {
         return SESSIONS.containsKey(level.dimension());
     }
