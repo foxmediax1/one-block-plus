@@ -40,8 +40,12 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int SUNSET_START_TICK = 1880;
-    private static final int SUNSET_END_TICK = 2480;
+    /*
+     * Начальный облёт теперь занимает 1320 тиков.
+     * Закат начинается на отметке 66 секунд.
+     */
+    private static final int SUNSET_START_TICK = 1320;
+    private static final int SUNSET_END_TICK = 1920;
     private static final int SUNSET_TIME_RATE = 20;
 
     /*
@@ -50,9 +54,9 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int BLACK_FADE_START_TICK = 2480;
+    private static final int BLACK_FADE_START_TICK = 1920;
     private static final int BLACK_FADE_DURATION_TICKS = 40;
-    private static final int BLACK_HOLD_END_TICK = 2860;
+    private static final int BLACK_HOLD_END_TICK = 2300;
     private static final int IMAGE_RESTORE_DURATION_TICKS = 40;
 
     /*
@@ -61,9 +65,9 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int DISASTER_START_TICK = 2860;
-    private static final int METEOR_START_TICK = 3060;
-    private static final int ENDERMEN_START_TICK = 3260;
+    private static final int DISASTER_START_TICK = 2300;
+    private static final int METEOR_START_TICK = 2500;
+    private static final int ENDERMEN_START_TICK = 2700;
 
     private static final int METEOR_WAVE_INTERVAL_TICKS = 115;
 
@@ -73,23 +77,29 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int BEDROCK_CLUSTER_START_TICK = 4060;
-    private static final int BEDROCK_INFECTION_START_TICK = 4200;
-
-    private static final int SCULK_SPREAD_START_TICK = 4360;
-    private static final int BEDROCK_SLAM_START_TICK = 5160;
+    private static final int BEDROCK_CLUSTER_START_TICK = 3500;
 
     /*
-     * Разрушение начинается одновременно с катастрофой.
+     * Запрос бедроковой волны отправляется после
+     * запланированного завершения второго удара.
+     */
+    private static final int BEDROCK_INFECTION_START_TICK = 4700;
+
+    private static final int SCULK_SPREAD_START_TICK = 4860;
+    private static final int BEDROCK_SLAM_START_TICK = 4600;
+
+    /*
+     * Общий менеджер подготавливается в начале катастрофы.
+     * Фактическое разрушение начнётся после второго удара.
      */
     private static final int WORLD_SHATTER_START_TICK =
             DISASTER_START_TICK;
 
     /*
      * Останавливаем только визуальный бедроковый массив.
-     * Глобальные волны завершаются самостоятельно.
+     * Глобальные волны продолжаются после разрушения.
      */
-    private static final int BEDROCK_CLUSTER_STOP_TICK = 5560;
+    private static final int BEDROCK_CLUSTER_STOP_TICK = 5000;
 
     /*
      * ==================================================
@@ -97,9 +107,9 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int VOID_FADE_START_TICK = 5920;
+    private static final int VOID_FADE_START_TICK = 6160;
     private static final int VOID_FADE_DURATION_TICKS = 40;
-    private static final int VOID_HOLD_END_TICK = 6340;
+    private static final int VOID_HOLD_END_TICK = 6580;
     private static final int VOID_REVEAL_DURATION_TICKS = 40;
 
     /*
@@ -108,7 +118,7 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int ONE_BLOCK_REVEAL_START_TICK = 6340;
+    private static final int ONE_BLOCK_REVEAL_START_TICK = 6580;
 
     /*
      * ==================================================
@@ -126,7 +136,7 @@ public final class CinematicNarrationHud {
      * ==================================================
      */
 
-    private static final int VOID_THUNDER_START_TICK = 6140;
+    private static final int VOID_THUNDER_START_TICK = 6380;
 
     /*
      * ==================================================
@@ -150,62 +160,62 @@ public final class CinematicNarrationHud {
                     ),
 
                     new NarrationCue(
-                            1530,
-                            1780,
+                            1080,
+                            1280,
                             "И будет продолжать процветать!"
                     ),
 
                     new NarrationCue(
-                            2860,
-                            3060,
+                            2300,
+                            2500,
                             "Но их счастье продлилось не долго."
                     ),
 
                     new NarrationCue(
-                            3060,
-                            3260,
+                            2500,
+                            2700,
                             "С неба начали падать метеориты."
                     ),
 
                     new NarrationCue(
-                            3260,
-                            3660,
+                            2700,
+                            3100,
                             "А Эндер-мены стали разрушать всё на своём пути..."
                     ),
 
                     new NarrationCue(
-                            4060,
-                            4180,
+                            3500,
+                            3620,
                             "И вдруг неожиданно с неба падает бедрок..."
                     ),
 
                     new NarrationCue(
-                            4360,
-                            4760,
+                            4800,
+                            5200,
                             "И весь мир исчезает с моментальной скоростью...."
                     ),
 
                     new NarrationCue(
-                            5560,
-                            5720,
+                            5800,
+                            5960,
                             "Вот таким образом и начинается ваша история...."
                     ),
 
                     new NarrationCue(
-                            6540,
-                            6620,
+                            6780,
+                            6860,
                             "Хм.... Так то лучше будет!"
                     ),
 
                     new NarrationCue(
-                            6620,
-                            6700,
+                            6860,
+                            6940,
                             "Но.... что-то тут не хватает?"
                     ),
 
                     new NarrationCue(
-                            6900,
-                            6980,
+                            7020,
+                            7100,
                             "...."
                     ),
 
@@ -512,8 +522,9 @@ public final class CinematicNarrationHud {
              * ЗАПРОС ГЛОБАЛЬНОЙ ВОЛНЫ БЕДРОКА
              * ==============================================
              *
-             * Общий менеджер начнёт её только после
-             * завершения разрушения всей территории.
+             * Запрос сохраняется менеджером.
+             * Фактическое распространение начнётся после
+             * второго удара и завершения очистки мира.
              */
 
             if (!bedrockInfectionStarted
@@ -570,13 +581,14 @@ public final class CinematicNarrationHud {
 
             /*
              * ==============================================
-             * РАЗРУШЕНИЕ МИРА
+             * ПОДГОТОВКА РАЗРУШЕНИЯ МИРА
              * ==============================================
              *
-             * Начинается одновременно с катастрофой.
+             * Здесь общий менеджер только подготавливает
+             * последовательность и кеш высот.
              *
-             * Сначала разрушается внешняя территория.
-             * Затем общий менеджер запускает разрушение деревни.
+             * Фактическое разрушение запускается серверным
+             * событием после завершения второго удара.
              */
 
             if (!worldShatterStarted
@@ -592,7 +604,7 @@ public final class CinematicNarrationHud {
                 startWorldShatter();
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic apocalypse world destruction started."
+                        "Cinematic apocalypse sequence prepared. Waiting for the second bedrock impact."
                 );
             }
 
@@ -602,7 +614,8 @@ public final class CinematicNarrationHud {
              * ==============================================
              *
              * Глобальные волны не останавливаются здесь.
-             * Они продолжаются до завершения обработки области.
+             * Они продолжаются до завершения обработки области
+             * или до финальной молнии.
              */
 
             if (!bedrockClusterStopped
@@ -675,12 +688,21 @@ public final class CinematicNarrationHud {
                 finalTransitionStartNanos =
                         System.nanoTime();
 
+                /*
+                 * Останавливаем очистку обеих областей,
+                 * распространение бедрока и скалка.
+                 *
+                 * Вызов ставится в очередь сервера до команды
+                 * финального эффекта молнии.
+                 */
+                stopWorldShatter();
+
                 executeServerCommands(
                         "function one-block-plus:cinematic/intro/reveal_one_block_finale"
                 );
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic final lightning flash started."
+                        "Cinematic final lightning flash started. World destruction and corruption stopped."
                 );
             }
         }
