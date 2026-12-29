@@ -2,7 +2,6 @@ package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -24,25 +23,24 @@ public final class CinematicWideWorldShatterManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    /*
-     * Размер области — 64 x 64 чанка.
-     */
     private static final int CHUNKS_PER_AXIS = 64;
 
     /*
-     * Не более двух команд fill за один серверный тик.
-     *
-     * Одна команда обрабатывает максимум:
-     * 16 x 16 x 128 = 32768 блоков.
+     * Одна операция обрабатывает:
+     * 16 x 16 x 16 = 4096 блоков.
      */
-    private static final int FILL_COMMANDS_PER_TICK = 2;
+    private static final int VERTICAL_SLICE_HEIGHT = 16;
 
     /*
-     * За один тик разрешено просмотреть до 256 координат чанков.
-     *
-     * Незагруженные чанки пропускаются без генерации.
+     * Только одна команда fill за серверный тик.
      */
-    private static final int CHUNK_SCAN_BUDGET_PER_TICK = 256;
+    private static final int FILL_COMMANDS_PER_TICK = 1;
+
+    /*
+     * Незагруженные координаты быстро просматриваются,
+     * но сами чанки не генерируются.
+     */
+    private static final int CHUNK_SCAN_BUDGET_PER_TICK = 128;
 
     private static final int MIN_CHUNK_X =
             Math.floorDiv(CENTER_X, 16) - 31;
@@ -114,8 +112,10 @@ public final class CinematicWideWorldShatterManager {
                 int minY,
                 int maxY
         ) {
+
             this.minX = minX;
             this.minZ = minZ;
+
             this.nextY = minY;
             this.maxY = maxY;
         }
@@ -128,6 +128,7 @@ public final class CinematicWideWorldShatterManager {
     private static final class ShatterSession {
 
         private final ServerLevel level;
+
         private final List<ChunkCoordinate> chunks;
 
         private int chunkIndex;
@@ -143,14 +144,12 @@ public final class CinematicWideWorldShatterManager {
                 ServerLevel level,
                 List<ChunkCoordinate> chunks
         ) {
+
             this.level = level;
             this.chunks = chunks;
         }
     }
 
-    /**
-     * Регистрирует серверный обработчик один раз.
-     */
     private static void register() {
 
         if (registered) {
@@ -176,6 +175,7 @@ public final class CinematicWideWorldShatterManager {
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+
             OneBlockPlus.LOGGER.warn(
                     "Wide world shatter cancelled: wrong dimension."
             );
@@ -186,6 +186,7 @@ public final class CinematicWideWorldShatterManager {
         register();
 
         if (SESSIONS.containsKey(level.dimension())) {
+
             OneBlockPlus.LOGGER.warn(
                     "Wide world shatter is already active."
             );
@@ -268,9 +269,6 @@ public final class CinematicWideWorldShatterManager {
         );
     }
 
-    /**
-     * Главный серверный цикл.
-     */
     private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
@@ -323,10 +321,6 @@ public final class CinematicWideWorldShatterManager {
 
         while (commandBudget > 0 && scanBudget > 0) {
 
-            /*
-             * Сначала продолжаем очистку чанка,
-             * если его вертикальная область не закончена.
-             */
             if (session.activeTask != null) {
 
                 processActiveTask(session);
@@ -335,7 +329,9 @@ public final class CinematicWideWorldShatterManager {
                 session.fillCommands++;
 
                 if (session.activeTask.isComplete()) {
+
                     session.activeTask = null;
+
                     session.clearedChunks++;
                 }
 
@@ -355,17 +351,16 @@ public final class CinematicWideWorldShatterManager {
             scanBudget--;
 
             /*
-             * ВАЖНО:
-             * не вызываем getChunkAt().
-             *
-             * Незагруженный чанк не генерируется ради
-             * немедленного уничтожения.
+             * Не вызываем getChunkAt():
+             * незагруженные чанки не генерируются.
              */
             if (!session.level.hasChunk(
                     chunk.x(),
                     chunk.z()
             )) {
+
                 session.skippedChunks++;
+
                 continue;
             }
 
@@ -375,9 +370,6 @@ public final class CinematicWideWorldShatterManager {
                             chunk
                     );
 
-            /*
-             * Чанк может оказаться пустым.
-             */
             if (session.activeTask == null) {
                 session.clearedChunks++;
             }
@@ -385,7 +377,7 @@ public final class CinematicWideWorldShatterManager {
     }
 
     /**
-     * Создаёт задачу очистки для уже загруженного чанка.
+     * Создаёт задачу для уже загруженного чанка.
      */
     private static ChunkClearTask createChunkTask(
             ServerLevel level,
@@ -399,8 +391,7 @@ public final class CinematicWideWorldShatterManager {
                 chunk.z() * 16;
 
         /*
-         * Сохраняем исходные высоты до удаления блоков.
-         * Кеш не должен перезаписывать ранее сохранённые высоты.
+         * Сохраняем исходные высоты перед очисткой.
          */
         CinematicWorldSurfaceCache.captureChunk(
                 level,
@@ -432,7 +423,7 @@ public final class CinematicWideWorldShatterManager {
         int clearMaxY =
                 Math.min(
                         level.getMaxY() - 1,
-                        highestSurfaceY
+                        highestSurfaceY - 1
                 );
 
         if (clearMaxY < clearMinY) {
@@ -449,7 +440,7 @@ public final class CinematicWideWorldShatterManager {
 
     /**
      * Очищает один вертикальный участок размером
-     * не более 16 x 16 x 128 блоков.
+     * не более 16 x 16 x 16 блоков.
      */
     private static void processActiveTask(
             ShatterSession session
@@ -461,7 +452,7 @@ public final class CinematicWideWorldShatterManager {
         int sliceMaxY =
                 Math.min(
                         task.maxY,
-                        task.nextY + 127
+                        task.nextY + VERTICAL_SLICE_HEIGHT - 1
                 );
 
         String command =
@@ -488,13 +479,14 @@ public final class CinematicWideWorldShatterManager {
     private static boolean isSessionComplete(
             ShatterSession session
     ) {
+
         return session.chunkIndex >= session.chunks.size()
                 && session.activeTask == null;
     }
 
     /**
      * Удаляет оставшиеся сущности во внешней области.
-     * Камера и BlockDisplay сохраняются.
+     * Игроки и BlockDisplay сохраняются.
      */
     private static void finish(ServerLevel level) {
 
@@ -535,16 +527,10 @@ public final class CinematicWideWorldShatterManager {
                 );
     }
 
-    /**
-     * Проверяет, продолжается ли очистка внешней области.
-     */
     public static boolean isRunning(ServerLevel level) {
         return SESSIONS.containsKey(level.dimension());
     }
 
-    /**
-     * Аварийная остановка.
-     */
     public static void stop(ServerLevel level) {
 
         ShatterSession session =
