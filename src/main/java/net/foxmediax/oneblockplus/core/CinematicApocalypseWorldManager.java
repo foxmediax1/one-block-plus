@@ -36,9 +36,7 @@ public final class CinematicApocalypseWorldManager {
 
         WAIT_DESTRUCTION,
 
-        OUTER_SHATTER,
-
-        CORE_SHATTER,
+        SHATTERING,
 
         WAIT_BEDROCK,
 
@@ -85,7 +83,7 @@ public final class CinematicApocalypseWorldManager {
     /**
      * Подготавливает последовательность катастрофы.
      *
-     * Внешняя область пока не разрушается.
+     * Очистка мира пока не начинается.
      * Запросы бедрока и скалка будут сохранены.
      */
     public static void start(ServerLevel level) {
@@ -153,21 +151,43 @@ public final class CinematicApocalypseWorldManager {
             return;
         }
 
-        session.stage =
-                Stage.OUTER_SHATTER;
+        /*
+         * Сначала сохраняем исходные высоты центральной деревни.
+         * После этого оба менеджера могут очищать свои области
+         * независимо друг от друга.
+         */
+        CinematicWorldSurfaceCache.captureRange(
+                level,
+                -112,
+                79,
+                -96,
+                95
+        );
 
+        session.stage =
+                Stage.SHATTERING;
+
+        /*
+         * Внешний менеджер пропускает центральные 12 x 12 чанков.
+         */
         CinematicWideWorldShatterManager.start(level);
 
+        /*
+         * Центральный менеджер очищает только деревню.
+         * Эти две области не пересекаются.
+         */
+        CinematicWorldShatterManager.start(level);
+
         OneBlockPlus.LOGGER.info(
-                "Second bedrock impact confirmed. World destruction started."
+                "Second bedrock impact confirmed. Outer and central world destruction started in parallel."
         );
     }
 
     /**
      * Запоминает запрос на распространение бедрока.
      *
-     * Волна начнётся только после полного разрушения
-     * внешней и центральной областей.
+     * Волна начнётся только после завершения обеих
+     * областей разрушения.
      */
     public static void requestBedrock(ServerLevel level) {
 
@@ -252,11 +272,8 @@ public final class CinematicApocalypseWorldManager {
                     // Ожидаем повторного удара бедрока.
                 }
 
-                case OUTER_SHATTER ->
-                        tickOuterShatter(session);
-
-                case CORE_SHATTER ->
-                        tickCoreShatter(session);
+                case SHATTERING ->
+                        tickShattering(session);
 
                 case WAIT_BEDROCK ->
                         tickWaitBedrock(session);
@@ -278,54 +295,29 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Ожидает завершения внешней области.
+     * Ждёт завершения внешнего и центрального разрушения.
      */
-    private static void tickOuterShatter(
+    private static void tickShattering(
             ApocalypseSession session
     ) {
 
-        if (CinematicWideWorldShatterManager.isRunning(
-                session.level
-        )) {
+        boolean outerRunning =
+                CinematicWideWorldShatterManager.isRunning(
+                        session.level
+                );
+
+        boolean centralRunning =
+                CinematicWorldShatterManager.isRunning(
+                        session.level
+                );
+
+        if (outerRunning || centralRunning) {
             return;
         }
-
-        /*
-         * Сохраняем высоты центральной деревни,
-         * пока она ещё существует.
-         */
-        CinematicWorldSurfaceCache.captureRange(
-                session.level,
-                -112,
-                79,
-                -96,
-                95
-        );
-
-        CinematicWorldShatterManager.start(
-                session.level
-        );
-
-        session.stage =
-                Stage.CORE_SHATTER;
 
         OneBlockPlus.LOGGER.info(
-                "Outer world destruction completed. Central village destruction started."
+                "Outer and central world destruction completed."
         );
-    }
-
-    /**
-     * Ждёт фактического завершения центрального разрушения.
-     */
-    private static void tickCoreShatter(
-            ApocalypseSession session
-    ) {
-
-        if (CinematicWorldShatterManager.isRunning(
-                session.level
-        )) {
-            return;
-        }
 
         if (session.bedrockRequested) {
 
