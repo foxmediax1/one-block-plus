@@ -308,6 +308,9 @@ public final class CinematicWideWorldCorruptionManager {
 
     /**
      * Наносит бедрок или скалк на один загруженный чанк.
+     *
+     * Используется высота OCEAN_FLOOR, поэтому блоки
+     * размещаются на твёрдом дне, а вода остаётся сверху.
      */
     private static void spreadChunk(
             SpreadSession session,
@@ -327,15 +330,15 @@ public final class CinematicWideWorldCorruptionManager {
 
             for (int z = minZ; z < minZ + 16; z++) {
 
-                int surfaceY =
-                        CinematicWorldSurfaceCache.getSurfaceY(
+                int groundSurfaceY =
+                        CinematicWorldSurfaceCache.getGroundSurfaceY(
                                 level,
                                 x,
                                 z
                         );
 
                 int topY =
-                        surfaceY - 1;
+                        groundSurfaceY - 1;
 
                 if (topY - 1 <= level.getMinY()
                         || topY >= level.getMaxY()) {
