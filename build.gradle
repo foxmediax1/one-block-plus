@@ -32,12 +32,6 @@ repositories {
 			includeGroup "curse.maven"
 		}
 	}
-
-	// Cascade
-	maven {
-		name = "Cascade"
-		url = "https://raw.githubusercontent.com/ChocoBooyy/maven/main"
-	}
 }
 
 fabricApi {
@@ -58,9 +52,6 @@ dependencies {
 
 	// VFX Weaver — кинематографические эффекты
 	implementation "maven.modrinth:HBhB8m4j:gw8sDAAN"
-
-	// Cascade — пространственные визуальные эффекты
-	implementation "dev.chocoboy.cascade:cascade-fabric:1.0.0+26.1"
 
 	// AAA Particles 2.3.4 — Effekseer
 	// Fabric, Minecraft 26.1.2
