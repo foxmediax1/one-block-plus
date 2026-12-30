@@ -5,6 +5,7 @@ plugins {
 }
 
 repositories {
+	// Modrinth
 	exclusiveContent {
 		forRepository {
 			maven {
@@ -18,6 +19,21 @@ repositories {
 		}
 	}
 
+	// Curse Maven — AAA Particles
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "CurseMaven"
+				url = "https://cursemaven.com/"
+			}
+		}
+
+		filter {
+			includeGroup "curse.maven"
+		}
+	}
+
+	// Cascade
 	maven {
 		name = "Cascade"
 		url = "https://raw.githubusercontent.com/ChocoBooyy/maven/main"
@@ -35,17 +51,24 @@ dependencies {
 	// Minecraft и основные библиотеки
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-	// ApricityUI — HTML/CSS интерфейсы и анимации
+	// ApricityUI — интерфейсы и анимации
 	implementation "maven.modrinth:UfPdUeGy:XVfX4YVY"
 
-	// VFX Weaver — кинематографические эффекты и обработка изображения
+	// VFX Weaver — кинематографические эффекты
 	implementation "maven.modrinth:HBhB8m4j:gw8sDAAN"
 
-	// Cascade — частицы, лучи, энергетические эффекты и освещение
+	// Cascade — пространственные визуальные эффекты
 	implementation "dev.chocoboy.cascade:cascade-fabric:1.0.0+26.1"
+
+	// AAA Particles 2.3.4 — Effekseer
+	// Fabric, Minecraft 26.1.2
+	implementation "curse.maven:aaa-particles-979809:9239381"
+
+	// AAA Particles: World 2.0.0
+	// Улучшенные эффекты молний и взрывов
+	implementation "maven.modrinth:Yr92MC4d:z1qK6okH"
 }
 
 processResources {
@@ -73,7 +96,7 @@ jar {
 	inputs.property "projectName", projectName
 
 	from("LICENSE") {
-		rename { "${it}_${projectName}"}
+		rename { "${it}_${projectName}" }
 	}
 }
 
