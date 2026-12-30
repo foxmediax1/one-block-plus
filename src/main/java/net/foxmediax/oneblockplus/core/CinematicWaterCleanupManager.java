@@ -12,8 +12,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -51,8 +51,18 @@ public final class CinematicWaterCleanupManager {
     private static final int CHUNKS_Z =
             MAX_CHUNK_Z - MIN_CHUNK_Z + 1;
 
+    /*
+     * Проверяем 8192 координаты чанков за тик.
+     * Это не загружает новые чанки.
+     */
     private static final int SCAN_BUDGET_PER_TICK = 8192;
-    private static final int CLEAN_CHUNKS_PER_TICK = 3;
+
+    /*
+     * Раньше было 3 чанка за тик.
+     * Теперь обрабатываем 12.
+     */
+    private static final int CLEAN_CHUNKS_PER_TICK = 12;
+
     private static final int BACKGROUND_CHUNKS_PER_TICK = 1;
 
     private static final Map<
@@ -145,13 +155,13 @@ public final class CinematicWaterCleanupManager {
         registered = true;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic 3000-block water cleanup manager registered."
+                "Optimized cinematic water cleanup manager registered."
         );
     }
 
     /*
      * ==============================================
-     * ОБРАБОТКА НОВЫХ ЧАНКОВ
+     * НОВЫЕ ЗАГРУЖЕННЫЕ ЧАНКИ
      * ==============================================
      */
 
@@ -308,7 +318,7 @@ public final class CinematicWaterCleanupManager {
             iterator.remove();
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic cleanup completed. Chunks: {}, water blocks removed: {}, structure blocks removed: {}.",
+                    "Cinematic cleanup completed. Chunks: {}, removed water: {}, removed structure helpers: {}.",
                     session.cleanedChunks,
                     session.removedWater,
                     session.removedStructures
@@ -382,11 +392,11 @@ public final class CinematicWaterCleanupManager {
             ChunkCoordinate chunk =
                     session.pending.removeFirst();
 
-            cleanedThisTick++;
-
             if (!session.level.hasChunk(chunk.x, chunk.z)) {
                 continue;
             }
+
+            cleanedThisTick++;
 
             try {
 
@@ -526,7 +536,7 @@ public final class CinematicWaterCleanupManager {
 
     /*
      * ==============================================
-     * ОЧИСТКА ОДНОГО ЧАНКА
+     * ОПТИМИЗИРОВАННАЯ ОЧИСТКА ОДНОГО ЧАНКА
      * ==============================================
      */
 
@@ -541,8 +551,8 @@ public final class CinematicWaterCleanupManager {
         int removedWater = 0;
         int removedStructures = 0;
 
-        int minY = level.getMinY();
-        int maxY = level.getMaxY();
+        int minWorldY = level.getMinY();
+        int maxWorldY = level.getMaxY();
 
         BlockPos.MutableBlockPos position =
                 new BlockPos.MutableBlockPos();
@@ -559,7 +569,66 @@ public final class CinematicWaterCleanupManager {
                     continue;
                 }
 
-                for (int y = minY; y < maxY; y++) {
+                /*
+                 * Высота твёрдой поверхности без воды.
+                 */
+                int groundY =
+                        level.getHeight(
+                                Heightmap.Types.OCEAN_FLOOR,
+                                x,
+                                z
+                        );
+
+                /*
+                 * Верхняя граница всех непустых блоков,
+                 * включая воду.
+                 */
+                int worldSurfaceY =
+                        level.getHeight(
+                                Heightmap.Types.WORLD_SURFACE,
+                                x,
+                                z
+                        );
+
+                /*
+                 * Учитываем листву и другие непроходимые
+                 * блоки, выступающие выше поверхности.
+                 */
+                int motionSurfaceY =
+                        level.getHeight(
+                                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                                x,
+                                z
+                        );
+
+                /*
+                 * Вода обычно находится между океанским дном
+                 * и поверхностью. Для служебных блоков и
+                 * waterlogged-блоков добавляем небольшой запас.
+                 */
+                int bottomY =
+                        Math.max(
+                                minWorldY,
+                                Math.min(
+                                        groundY,
+                                        worldSurfaceY
+                                ) - 2
+                        );
+
+                int topY =
+                        Math.min(
+                                maxWorldY - 1,
+                                Math.max(
+                                        worldSurfaceY,
+                                        motionSurfaceY
+                                ) + 3
+                        );
+
+                if (topY < bottomY) {
+                    continue;
+                }
+
+                for (int y = bottomY; y <= topY; y++) {
 
                     position.set(x, y, z);
 
@@ -570,6 +639,9 @@ public final class CinematicWaterCleanupManager {
                         continue;
                     }
 
+                    /*
+                     * Удаляем блоки-помощники шаблонов.
+                     */
                     if (state.is(Blocks.STRUCTURE_BLOCK)
                             || state.is(Blocks.JIGSAW)
                             || state.is(Blocks.STRUCTURE_VOID)) {
@@ -586,6 +658,9 @@ public final class CinematicWaterCleanupManager {
                         continue;
                     }
 
+                    /*
+                     * Сначала удаляем воду из waterlogged-блоков.
+                     */
                     if (state.hasProperty(
                             BlockStateProperties.WATERLOGGED
                     ) && state.getValue(
@@ -610,6 +685,9 @@ public final class CinematicWaterCleanupManager {
                         continue;
                     }
 
+                    /*
+                     * Затем удаляем все блоки воды.
+                     */
                     if (!state.getFluidState().is(FluidTags.WATER)) {
                         continue;
                     }
@@ -634,7 +712,7 @@ public final class CinematicWaterCleanupManager {
 
     /*
      * ==============================================
-     * CALLBACK
+     * ЗАВЕРШЕНИЕ И ВЫЗОВ КАМЕРЫ
      * ==============================================
      */
 
@@ -662,7 +740,7 @@ public final class CinematicWaterCleanupManager {
 
     /*
      * ==============================================
-     * MIXIN BYPASS
+     * ЗАЩИТА ОТ ПОВТОРНОГО ПЕРЕХВАТА MIXIN
      * ==============================================
      */
 
