@@ -1,5 +1,9 @@
 package net.foxmediax.oneblockplus.core;
 
+import dev.chocoboy.cascade.Vfx;
+import dev.chocoboy.cascade.engine.emitter.ShapeSpec;
+import dev.chocoboy.cascade.engine.tween.Easings;
+
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.particles.ColorParticleOption;
@@ -43,6 +47,11 @@ public final class CinematicBedrockClusterManager {
 
     private static final int MAX_LIFETIME_TICKS = 1500;
 
+    private static final int SPHERE_GRID_RADIUS = 2;
+
+    private static final double SPHERE_RADIUS_SQUARED = 5.1D;
+    private static final double PIECE_SPACING = 0.92D;
+
     private static final String CLUSTER_TAG =
             "oneblockplus_cinematic_bedrock_cluster";
 
@@ -61,21 +70,21 @@ public final class CinematicBedrockClusterManager {
         private final Display.BlockDisplay entity;
 
         private final double offsetX;
-        private final double offsetZ;
         private final double offsetY;
+        private final double offsetZ;
 
         private ClusterPiece(
                 Display.BlockDisplay entity,
                 double offsetX,
-                double offsetZ,
-                double offsetY
+                double offsetY,
+                double offsetZ
         ) {
 
             this.entity = entity;
 
             this.offsetX = offsetX;
-            this.offsetZ = offsetZ;
             this.offsetY = offsetY;
+            this.offsetZ = offsetZ;
         }
     }
 
@@ -114,9 +123,14 @@ public final class CinematicBedrockClusterManager {
 
             this.groundY = groundY;
 
+            /*
+             * Центр сферы находится на три блока выше
+             * верхней поверхности, чтобы нижняя часть
+             * шара не уходила в землю.
+             */
             this.center = new Vec3(
                     centerX + 0.5D,
-                    groundY + 1.0D,
+                    groundY + 3.0D,
                     centerZ + 0.5D
             );
         }
@@ -140,7 +154,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Создаёт объёмное скопление бедрока в небе.
+     * Создаёт сферическое скопление бедрока в небе.
      */
     public static void start(ServerLevel level) {
 
@@ -190,42 +204,12 @@ public final class CinematicBedrockClusterManager {
                         groundY
                 );
 
-        /*
-         * Нижний слой — 45 блоков.
-         */
-        addLayer(
-                session,
-                3,
-                5,
-                0.0D
-        );
-
-        /*
-         * Средний слой — 21 блок.
-         */
-        addLayer(
-                session,
-                2,
-                3,
-                1.0D
-        );
-
-        /*
-         * Верхний слой — 5 блоков.
-         *
-         * Всего 71 BlockDisplay.
-         */
-        addLayer(
-                session,
-                1,
-                1,
-                2.0D
-        );
+        addSphere(session);
 
         if (session.pieces.isEmpty()) {
 
             OneBlockPlus.LOGGER.error(
-                    "Could not create cinematic bedrock cluster."
+                    "Could not create cinematic bedrock sphere."
             );
 
             return;
@@ -239,7 +223,7 @@ public final class CinematicBedrockClusterManager {
         Vec3 spawnPosition =
                 session.center.add(
                         0.0D,
-                        FALL_HEIGHT + 1.0D,
+                        FALL_HEIGHT,
                         0.0D
                 );
 
@@ -301,15 +285,30 @@ public final class CinematicBedrockClusterManager {
                 0.06D
         );
 
-        sendParticles(
+        Vfx.emitter()
+                .shape(ShapeSpec.sphere(3.2F))
+                .count(110)
+                .lifetime(48)
+                .speed(0.12F)
+                .size(0.20F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0x5D9DBB,
+                        0xB9F0FF,
+                        0xFFFFFF
+                )
+                .trail(4)
+                .play(
+                        level,
+                        spawnPosition
+                );
+
+        Vfx.dome(
                 level,
-                ParticleTypes.END_ROD,
                 spawnPosition,
-                25,
-                2.5D,
-                2.0D,
-                2.5D,
-                0.08D
+                6.0F,
+                0x79DFFF,
+                48
         );
 
         playSound(
@@ -328,56 +327,71 @@ public final class CinematicBedrockClusterManager {
                 0.7F
         );
 
+        /*
+         * Дополнительные падающие группы начинаются
+         * вместе с появлением главного скопления.
+         */
+        CinematicBedrockSkyfallManager.start(level);
+
+        /*
+         * Разрушители домов переходят в фазу
+         * круговой телепортации над поселением.
+         */
+        CinematicEndermanOrbitManager.start(level);
+
         OneBlockPlus.LOGGER.info(
-                "Cinematic bedrock cluster spawned. Pieces: {}.",
+                "Spherical cinematic bedrock cluster spawned. Pieces: {}.",
                 session.pieces.size()
         );
     }
 
     /**
-     * Добавляет горизонтальный слой массива.
+     * Формирует объёмную сферу из блоков.
      */
-    private static void addLayer(
-            ClusterSession session,
-            int radius,
-            int maxManhattanDistance,
-            double verticalOffset
+    private static void addSphere(
+            ClusterSession session
     ) {
 
-        for (int offsetX = -radius;
-             offsetX <= radius;
-             offsetX++) {
+        for (int gridX = -SPHERE_GRID_RADIUS;
+             gridX <= SPHERE_GRID_RADIUS;
+             gridX++) {
 
-            for (int offsetZ = -radius;
-                 offsetZ <= radius;
-                 offsetZ++) {
+            for (int gridY = -SPHERE_GRID_RADIUS;
+                 gridY <= SPHERE_GRID_RADIUS;
+                 gridY++) {
 
-                int distance =
-                        Math.abs(offsetX)
-                                + Math.abs(offsetZ);
+                for (int gridZ = -SPHERE_GRID_RADIUS;
+                     gridZ <= SPHERE_GRID_RADIUS;
+                     gridZ++) {
 
-                if (distance > maxManhattanDistance) {
-                    continue;
+                    double distanceSquared =
+                            gridX * gridX
+                                    + gridY * gridY
+                                    + gridZ * gridZ;
+
+                    if (distanceSquared > SPHERE_RADIUS_SQUARED) {
+                        continue;
+                    }
+
+                    addPiece(
+                            session,
+                            gridX * PIECE_SPACING,
+                            gridY * PIECE_SPACING,
+                            gridZ * PIECE_SPACING
+                    );
                 }
-
-                addPiece(
-                        session,
-                        offsetX,
-                        offsetZ,
-                        verticalOffset
-                );
             }
         }
     }
 
     /**
-     * Создаёт отдельный блок бедрока.
+     * Создаёт один блок внутри сферического массива.
      */
     private static void addPiece(
             ClusterSession session,
             double offsetX,
-            double offsetZ,
-            double offsetY
+            double offsetY,
+            double offsetZ
     ) {
 
         Display.BlockDisplay display =
@@ -391,9 +405,10 @@ public final class CinematicBedrockClusterManager {
         );
 
         display.setPos(
-                session.centerX + offsetX,
-                session.groundY + FALL_HEIGHT + offsetY,
-                session.centerZ + offsetZ
+                session.center.x + offsetX
+                        + 0.0D,
+                session.center.y + FALL_HEIGHT + offsetY,
+                session.center.z + offsetZ
         );
 
         display.setNoGravity(true);
@@ -411,8 +426,8 @@ public final class CinematicBedrockClusterManager {
                 new ClusterPiece(
                         display,
                         offsetX,
-                        offsetZ,
-                        offsetY
+                        offsetY,
+                        offsetZ
                 )
         );
     }
@@ -443,14 +458,19 @@ public final class CinematicBedrockClusterManager {
                 0.65F
         );
 
+        Vfx.dome(
+                level,
+                session.center,
+                7.0F,
+                0xA5EDFF,
+                48
+        );
+
         OneBlockPlus.LOGGER.info(
                 "Cinematic bedrock cluster slam started."
         );
     }
 
-    /**
-     * Серверный цикл.
-     */
     private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
@@ -493,7 +513,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Плавное падение всего массива.
+     * Плавное падение главного бедрокового шара.
      */
     private static void updateFalling(
             ClusterSession session
@@ -507,12 +527,13 @@ public final class CinematicBedrockClusterManager {
                 );
 
         double eased =
-                progress * progress;
+                progress * progress
+                        * (3.0D - 2.0D * progress);
 
         double y =
                 session.groundY
-                        + FALL_HEIGHT
-                        - FALL_HEIGHT * eased;
+                        + 3.0D
+                        + FALL_HEIGHT * (1.0D - eased);
 
         double rotation =
                 session.elapsedTicks * 0.045D;
@@ -528,7 +549,7 @@ public final class CinematicBedrockClusterManager {
             Vec3 trailPosition =
                     new Vec3(
                             session.centerX + 0.5D,
-                            y + 0.8D,
+                            y,
                             session.centerZ + 0.5D
                     );
 
@@ -592,21 +613,25 @@ public final class CinematicBedrockClusterManager {
             emitFallingRing(session, y);
         }
 
+        if (session.elapsedTicks % 14 == 0) {
+            emitSphereAura(session, y);
+        }
+
         if (session.elapsedTicks >= FALL_TICKS) {
             processImpact(session);
         }
     }
 
     /**
-     * Создаёт кольцо частиц вокруг падающего массива.
+     * Кольцо вокруг падающего шара.
      */
     private static void emitFallingRing(
             ClusterSession session,
             double y
     ) {
 
-        final int points = 12;
-        final double radius = 4.2D;
+        final int points = 16;
+        final double radius = 3.2D;
 
         for (int i = 0; i < points; i++) {
 
@@ -617,7 +642,7 @@ public final class CinematicBedrockClusterManager {
                     new Vec3(
                             session.centerX + 0.5D
                                     + Math.cos(angle) * radius,
-                            y + 0.4D,
+                            y,
                             session.centerZ + 0.5D
                                     + Math.sin(angle) * radius
                     );
@@ -632,25 +657,55 @@ public final class CinematicBedrockClusterManager {
                     0.025D,
                     0.08D
             );
-
-            if (i % 3 == 0) {
-
-                sendParticles(
-                        session.level,
-                        ParticleTypes.SOUL_FIRE_FLAME,
-                        position,
-                        1,
-                        0.025D,
-                        0.025D,
-                        0.025D,
-                        0.03D
-                );
-            }
         }
     }
 
     /**
-     * Первый удар бедрокового массива о землю.
+     * Энергетическая оболочка вокруг шара.
+     */
+    private static void emitSphereAura(
+            ClusterSession session,
+            double y
+    ) {
+
+        Vec3 position =
+                new Vec3(
+                        session.centerX + 0.5D,
+                        y,
+                        session.centerZ + 0.5D
+                );
+
+        Vfx.emitter()
+                .shape(ShapeSpec.sphere(3.0F))
+                .count(30)
+                .lifetime(24)
+                .speed(0.055F)
+                .size(0.12F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0x8ACDE8,
+                        0xE8FCFF
+                )
+                .trail(3)
+                .play(
+                        session.level,
+                        position
+                );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.ELECTRIC_SPARK,
+                position,
+                10,
+                2.4D,
+                2.4D,
+                2.4D,
+                0.08D
+        );
+    }
+
+    /**
+     * Первый удар бедрокового шара о землю.
      */
     private static void processImpact(
             ClusterSession session
@@ -663,7 +718,11 @@ public final class CinematicBedrockClusterManager {
         session.impactProcessed = true;
 
         Vec3 impact =
-                session.center;
+                new Vec3(
+                        session.centerX + 0.5D,
+                        session.groundY + 1.2D,
+                        session.centerZ + 0.5D
+                );
 
         sendParticles(
                 session.level,
@@ -734,15 +793,29 @@ public final class CinematicBedrockClusterManager {
                 0.25D
         );
 
-        sendParticles(
+        Vfx.emitter()
+                .shape(ShapeSpec.sphere(4.0F))
+                .count(120)
+                .lifetime(38)
+                .speed(0.18F)
+                .size(0.20F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0x8ADFFF,
+                        0xFFFFFF
+                )
+                .trail(4)
+                .play(
+                        session.level,
+                        impact
+                );
+
+        Vfx.dome(
                 session.level,
-                ParticleTypes.END_ROD,
                 impact,
-                45,
-                3.0D,
-                2.0D,
-                3.0D,
-                0.12D
+                8.0F,
+                0x9CEBFF,
+                38
         );
 
         playSound(
@@ -773,7 +846,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Массив вращается и выпускает волны после первого удара.
+     * Шар вращается и выпускает волны после первого удара.
      */
     private static void updateLanded(
             ClusterSession session
@@ -786,7 +859,7 @@ public final class CinematicBedrockClusterManager {
                 Math.sin(session.elapsedTicks * 0.08D) * 0.08D;
 
         double y =
-                session.groundY + 1.0D + bob;
+                session.groundY + 3.0D + bob;
 
         movePieces(
                 session,
@@ -808,6 +881,29 @@ public final class CinematicBedrockClusterManager {
                     session,
                     radius,
                     32
+            );
+        }
+
+        if (session.elapsedTicks % 32 == 0) {
+
+            Vec3 position =
+                    new Vec3(
+                            session.centerX + 0.5D,
+                            y,
+                            session.centerZ + 0.5D
+                    );
+
+            Vfx.dome(
+                    session.level,
+                    position,
+                    5.5F,
+                    0x79DFFF,
+                    30
+            );
+
+            emitSphereAura(
+                    session,
+                    y
             );
         }
 
@@ -838,7 +934,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Поднимает массив и резко опускает его на землю.
+     * Поднимает шар и резко опускает его на землю.
      */
     private static void updateSlam(
             ClusterSession session
@@ -860,7 +956,7 @@ public final class CinematicBedrockClusterManager {
 
             y =
                     session.groundY
-                            + 1.0D
+                            + 3.0D
                             + 14.0D * eased;
 
         } else {
@@ -877,7 +973,7 @@ public final class CinematicBedrockClusterManager {
 
             y =
                     session.groundY
-                            + 15.0D
+                            + 17.0D
                             - 14.0D * eased;
         }
 
@@ -937,14 +1033,14 @@ public final class CinematicBedrockClusterManager {
             return;
         }
 
-        /*
-         * Массив закончил повторное падение.
-         * Его нижний слой достиг поверхности.
-         */
         session.slamFinished = true;
 
         Vec3 impact =
-                session.center;
+                new Vec3(
+                        session.centerX + 0.5D,
+                        session.groundY + 1.2D,
+                        session.centerZ + 0.5D
+                );
 
         sendParticles(
                 session.level,
@@ -1015,15 +1111,29 @@ public final class CinematicBedrockClusterManager {
                 0.3D
         );
 
-        sendParticles(
+        Vfx.emitter()
+                .shape(ShapeSpec.sphere(5.5F))
+                .count(160)
+                .lifetime(48)
+                .speed(0.2F)
+                .size(0.22F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0x8ADFFF,
+                        0xFFFFFF
+                )
+                .trail(5)
+                .play(
+                        session.level,
+                        impact
+                );
+
+        Vfx.dome(
                 session.level,
-                ParticleTypes.END_ROD,
                 impact,
-                55,
-                3.5D,
-                2.0D,
-                3.5D,
-                0.15D
+                11.0F,
+                0x9CEBFF,
+                48
         );
 
         emitWave(
@@ -1053,13 +1163,8 @@ public final class CinematicBedrockClusterManager {
         );
 
         /*
-         * КРИТИЧЕСКИЙ МОМЕНТ:
-         *
-         * Разрушение запускается только сейчас,
-         * после реального завершения повторного удара.
-         *
-         * Это серверное событие, поэтому оно не обгоняется
-         * клиентским таймером при просадках TPS.
+         * Заражение стартует только после реального
+         * завершения повторного удара.
          */
         CinematicApocalypseWorldManager.beginDestruction(
                 session.level
@@ -1067,7 +1172,7 @@ public final class CinematicBedrockClusterManager {
     }
 
     /**
-     * Перемещает отдельные блоки по вращающемуся массиву.
+     * Перемещает отдельные блоки по вращающемуся сферическому массиву.
      */
     private static void movePieces(
             ClusterSession session,
@@ -1099,9 +1204,9 @@ public final class CinematicBedrockClusterManager {
                             + piece.offsetZ * cos;
 
             piece.entity.setPos(
-                    session.centerX + rotatedX,
+                    session.centerX + 0.5D + rotatedX,
                     y + piece.offsetY,
-                    session.centerZ + rotatedZ
+                    session.centerZ + 0.5D + rotatedZ
             );
 
             piece.entity.setYRot(yaw);
@@ -1256,6 +1361,8 @@ public final class CinematicBedrockClusterManager {
                 piece.entity.discard();
             }
         }
+
+        session.pieces.clear();
     }
 
     public static void stop(ServerLevel level) {
