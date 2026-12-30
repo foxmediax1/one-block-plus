@@ -37,9 +37,15 @@ public final class CinematicEndermanOrbitManager {
 
     private static final int ORBITER_COUNT = 8;
 
-    private static final int UPDATE_INTERVAL_TICKS = 12;
+    private static final int UPDATE_INTERVAL_TICKS = 1;
+    private static final int TRAIL_INTERVAL_TICKS = 2;
+    private static final int WAVE_INTERVAL_TICKS = 12;
 
     private static final double ORBIT_RADIUS = 29.0D;
+
+    private static final double ORBIT_ANGULAR_SPEED = 0.014D;
+    private static final double ORBIT_RADIUS_WOBBLE = 0.35D;
+    private static final double ORBIT_HEIGHT_WOBBLE = 0.85D;
 
     private static final String ORBIT_TAG =
             "oneblockplus_intro_orbiting_enderman";
@@ -94,7 +100,7 @@ public final class CinematicEndermanOrbitManager {
 
     /**
      * Переключает эндерменов с разрушения домов
-     * на непрерывную орбиту над деревней.
+     * на непрерывную круговую орбиту.
      */
     public static void start(ServerLevel level) {
 
@@ -108,10 +114,6 @@ public final class CinematicEndermanOrbitManager {
 
         stop(level);
 
-        /*
-         * Завершаем старую фазу разрушения.
-         * Старый менеджер удаляет своих актёров.
-         */
         CinematicEndermanRampageManager.stop(level);
 
         int surfaceY =
@@ -184,6 +186,10 @@ public final class CinematicEndermanOrbitManager {
                         CENTER_Z + 0.5D
                 );
 
+        /*
+         * Большая энергетическая волна
+         * при появлении орбитальных эндерменов.
+         */
         Vfx.dome(
                 level,
                 center,
@@ -263,7 +269,8 @@ public final class CinematicEndermanOrbitManager {
                         );
 
                 /*
-                 * Мгновенное перемещение по круговой траектории.
+                 * Перемещение каждый тик,
+                 * без больших телепортационных скачков.
                  */
                 enderman.setPos(
                         next.x,
@@ -273,61 +280,79 @@ public final class CinematicEndermanOrbitManager {
 
                 enderman.setDeltaMovement(Vec3.ZERO);
 
-                Vfx.beam()
-                        .color(0xFFFFFF)
-                        .width(0.12F)
-                        .arc(0.28F)
-                        .segments(10)
-                        .play(
-                                session.level,
-                                previous,
-                                next
-                        );
+                /*
+                 * Белый энергетический след.
+                 * Выводим его через тик, чтобы не перегружать VFX.
+                 */
+                if (session.age % TRAIL_INTERVAL_TICKS == 0) {
+
+                    Vfx.beam()
+                            .color(0xFFFFFF)
+                            .width(0.12F)
+                            .arc(0.12F)
+                            .segments(6)
+                            .play(
+                                    session.level,
+                                    previous,
+                                    next
+                            );
+                }
 
                 /*
-                 * Белая волна вокруг точки телепортации.
+                 * Небольшая волна при прохождении
+                 * очередной точки орбиты.
                  */
-                Vfx.emitter()
-                        .shape(ShapeSpec.ring(0.85F))
-                        .count(18)
-                        .lifetime(20)
-                        .speed(0.035F)
-                        .size(0.11F, 0.0F, Easings.EASE_OUT_QUAD)
-                        .gradient(
-                                Easings.LINEAR,
-                                0xFFFFFF,
-                                0xD7F8FF
-                        )
-                        .orbit()
-                        .play(
-                                session.level,
-                                next
-                        );
+                if (session.age % WAVE_INTERVAL_TICKS == 0) {
 
-                sendParticles(
-                        session.level,
-                        ParticleTypes.END_ROD,
-                        next,
-                        4,
-                        0.25D,
-                        0.35D,
-                        0.25D,
-                        0.04D
-                );
+                    Vfx.emitter()
+                            .shape(ShapeSpec.ring(0.85F))
+                            .count(14)
+                            .lifetime(16)
+                            .speed(0.035F)
+                            .size(0.10F, 0.0F, Easings.EASE_OUT_QUAD)
+                            .gradient(
+                                    Easings.LINEAR,
+                                    0xFFFFFF,
+                                    0xD7F8FF
+                            )
+                            .orbit()
+                            .play(
+                                    session.level,
+                                    next
+                            );
 
-                sendParticles(
-                        session.level,
-                        ParticleTypes.PORTAL,
-                        previous,
-                        5,
-                        0.3D,
-                        0.4D,
-                        0.3D,
-                        0.04D
-                );
+                    sendParticles(
+                            session.level,
+                            ParticleTypes.END_ROD,
+                            next,
+                            3,
+                            0.20D,
+                            0.30D,
+                            0.20D,
+                            0.035D
+                    );
+                }
+
+                if (session.age % 4 == 0) {
+
+                    sendParticles(
+                            session.level,
+                            ParticleTypes.PORTAL,
+                            previous,
+                            2,
+                            0.20D,
+                            0.30D,
+                            0.20D,
+                            0.025D
+                    );
+                }
             }
 
-            if (session.age % 48 == 0) {
+            /*
+             * Большая непрерывная окружность
+             * вокруг всей деревни.
+             */
+            if (session.age % 64 == 0) {
 
                 Vec3 center =
                         new Vec3(
@@ -339,8 +364,8 @@ public final class CinematicEndermanOrbitManager {
                 Vfx.emitter()
                         .shape(ShapeSpec.ring((float) ORBIT_RADIUS))
                         .count(64)
-                        .lifetime(28)
-                        .speed(0.04F)
+                        .lifetime(32)
+                        .speed(0.035F)
                         .size(0.10F, 0.0F, Easings.EASE_OUT_QUAD)
                         .gradient(
                                 Easings.LINEAR,
@@ -371,11 +396,17 @@ public final class CinematicEndermanOrbitManager {
                         / Math.max(1, ORBITER_COUNT);
 
         double angle =
-                phase + age * 0.08D;
+                phase + age * ORBIT_ANGULAR_SPEED;
 
+        /*
+         * Радиус почти постоянный.
+         * Небольшое колебание сохраняет живую анимацию,
+         * но не превращает окружность в многоугольник.
+         */
         double radius =
                 ORBIT_RADIUS
-                        + Math.sin(age * 0.035D + phase) * 2.2D;
+                        + Math.sin(age * 0.007D + phase)
+                        * ORBIT_RADIUS_WOBBLE;
 
         double x =
                 CENTER_X + 0.5D
@@ -387,7 +418,8 @@ public final class CinematicEndermanOrbitManager {
 
         double y =
                 session.baseY
-                        + Math.sin(age * 0.055D + phase) * 2.0D;
+                        + Math.sin(age * 0.018D + phase)
+                        * ORBIT_HEIGHT_WOBBLE;
 
         return new Vec3(x, y, z);
     }
