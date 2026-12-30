@@ -18,7 +18,6 @@ import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -91,9 +90,7 @@ public final class CinematicEndermanOrbitManager {
         }
     }
 
-    public static void start(
-            ServerLevel level
-    ) {
+    public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
@@ -209,12 +206,18 @@ public final class CinematicEndermanOrbitManager {
                     enderman.getId()
             );
 
+            /*
+             * Индекс фиксируем в отдельной переменной:
+             * Java разрешает захватывать её в lambda.
+             */
+            int actorIndex = i;
+
             OrbitActor actor =
                     session.actors.computeIfAbsent(
                             enderman.getId(),
                             ignored -> new OrbitActor(
                                     enderman,
-                                    i,
+                                    actorIndex,
                                     session.age
                             )
                     );
@@ -234,10 +237,6 @@ public final class CinematicEndermanOrbitManager {
         );
     }
 
-    /**
-     * Телепортирует эндермена на следующую точку
-     * воздушного кольца вокруг деревни.
-     */
     private static void teleportAroundVillage(
             OrbitSession session,
             OrbitActor actor
@@ -300,10 +299,6 @@ public final class CinematicEndermanOrbitManager {
                         z
                 );
 
-        /*
-         * Белая волна остаётся между точкой
-         * исчезновения и точкой появления.
-         */
         emitWhiteWave(
                 level,
                 previousPosition,
@@ -370,9 +365,6 @@ public final class CinematicEndermanOrbitManager {
                         + (actor.index % 3) * 2;
     }
 
-    /**
-     * Создаёт изогнутую белую волну по траектории телепортации.
-     */
     private static void emitWhiteWave(
             ServerLevel level,
             Vec3 from,
