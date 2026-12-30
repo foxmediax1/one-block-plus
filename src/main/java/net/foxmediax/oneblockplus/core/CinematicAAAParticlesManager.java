@@ -4,8 +4,8 @@ package net.foxmediax.oneblockplus.core;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -46,20 +46,20 @@ public final class CinematicAAAParticlesManager {
 
     private static final int MISSING_CLUSTER_TIMEOUT = 30;
 
-    private static final ResourceLocation LIGHTNING_EFFECT =
-            ResourceLocation.fromNamespaceAndPath(
+    private static final Identifier LIGHTNING_EFFECT =
+            Identifier.fromNamespaceAndPath(
                     "aaa_particles_world",
                     "lightning/main"
             );
 
-    private static final ResourceLocation BIG_EXPLOSION_EFFECT =
-            ResourceLocation.fromNamespaceAndPath(
+    private static final Identifier BIG_EXPLOSION_EFFECT =
+            Identifier.fromNamespaceAndPath(
                     "aaa_particles_world",
                     "explosion/main"
             );
 
-    private static final ResourceLocation BLUE_EXPLOSION_EFFECT =
-            ResourceLocation.fromNamespaceAndPath(
+    private static final Identifier BLUE_EXPLOSION_EFFECT =
+            Identifier.fromNamespaceAndPath(
                     "aaa_particles_world",
                     "explosion_mini/blue"
             );
@@ -498,7 +498,7 @@ public final class CinematicAAAParticlesManager {
      */
     private static void playEffect(
             ServerLevel level,
-            ResourceLocation effectId,
+            Identifier effectId,
             Vec3 position,
             float scale
     ) {
