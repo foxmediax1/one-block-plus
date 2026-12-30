@@ -14,7 +14,7 @@ public final class Vfx {
 
     /*
      * ==============================================
-     * STATIC DOME
+     * DOME
      * ==============================================
      */
 
@@ -43,7 +43,42 @@ public final class Vfx {
 
     /*
      * ==============================================
-     * EMITTER BUILDER
+     * LIGHT
+     * ==============================================
+     */
+
+    /**
+     * Визуальный световой импульс AAA.
+     *
+     * Это визуальная вспышка, а не изменение освещённости
+     * блоков Minecraft.
+     */
+    public static void light(
+            ServerLevel level,
+            Vec3 position,
+            int color,
+            float radius,
+            int duration
+    ) {
+
+        float scale =
+                0.75F
+                        + Math.min(1.0F, radius * 0.16F)
+                        + Math.min(0.20F, duration * 0.002F);
+
+        CinematicAAAParticlesManager.playEnergySphere(
+                level,
+                position,
+                Math.max(0.4F, radius * 0.22F),
+                5,
+                scale,
+                color
+        );
+    }
+
+    /*
+     * ==============================================
+     * EMITTER
      * ==============================================
      */
 
@@ -64,6 +99,14 @@ public final class Vfx {
         private float startSize = 0.12F;
 
         private float endSize;
+
+        private float gravityX;
+        private float gravityY;
+        private float gravityZ;
+
+        private float spin;
+
+        private float stretch = 1.0F;
 
         private Easings sizeEasing =
                 Easings.EASE_OUT_QUAD;
@@ -115,8 +158,11 @@ public final class Vfx {
                 Easings easing
         ) {
 
-            this.startSize = Math.max(0.0F, startSize);
-            this.endSize = Math.max(0.0F, endSize);
+            this.startSize =
+                    Math.max(0.0F, startSize);
+
+            this.endSize =
+                    Math.max(0.0F, endSize);
 
             this.sizeEasing =
                     easing == null
@@ -137,10 +183,12 @@ public final class Vfx {
                             : easing;
 
             if (colors != null && colors.length > 0) {
-                this.colors = Arrays.copyOf(
-                        colors,
-                        colors.length
-                );
+
+                this.colors =
+                        Arrays.copyOf(
+                                colors,
+                                colors.length
+                        );
             }
 
             return this;
@@ -157,6 +205,34 @@ public final class Vfx {
 
             this.trailLength =
                     Math.max(0, trailLength);
+
+            return this;
+        }
+
+        public EmitterBuilder gravity(
+                float x,
+                float y,
+                float z
+        ) {
+
+            gravityX = x;
+            gravityY = y;
+            gravityZ = z;
+
+            return this;
+        }
+
+        public EmitterBuilder spin(float spin) {
+
+            this.spin = spin;
+
+            return this;
+        }
+
+        public EmitterBuilder stretch(float stretch) {
+
+            this.stretch =
+                    Math.max(0.1F, stretch);
 
             return this;
         }
@@ -225,6 +301,13 @@ public final class Vfx {
 
         private float calculateScale(float radius) {
 
+            float gravityMagnitude =
+                    (float) Math.sqrt(
+                            gravityX * gravityX
+                                    + gravityY * gravityY
+                                    + gravityZ * gravityZ
+                    );
+
             float result =
                     0.62F
                             + radius * 0.018F
@@ -232,7 +315,10 @@ public final class Vfx {
                             + startSize * 1.4F
                             + trailLength * 0.035F
                             + Math.min(0.2F, speed * 0.5F)
-                            + Math.min(0.15F, lifetime * 0.002F);
+                            + Math.min(0.15F, lifetime * 0.002F)
+                            + Math.min(0.12F, gravityMagnitude * 4.0F)
+                            + Math.min(0.12F, Math.abs(spin) * 0.025F)
+                            + Math.min(0.15F, stretch * 0.04F);
 
             if (sizeEasing == Easings.LINEAR) {
                 result += endSize * 0.2F;
@@ -251,12 +337,25 @@ public final class Vfx {
 
     /*
      * ==============================================
-     * BEAM BUILDER
+     * BEAM
      * ==============================================
      */
 
     public static BeamBuilder beam() {
         return new BeamBuilder();
+    }
+
+    public static void beam(
+            ServerLevel level,
+            Vec3 from,
+            Vec3 to
+    ) {
+
+        beam().play(
+                level,
+                from,
+                to
+        );
     }
 
     public static final class BeamBuilder {
@@ -281,28 +380,28 @@ public final class Vfx {
 
         public BeamBuilder width(float width) {
 
-            this.width = Math.max(0.01F, width);
+            this.width =
+                    Math.max(0.01F, width);
 
             return this;
         }
 
         public BeamBuilder arc(float arc) {
 
-            this.arc = Math.max(0.0F, arc);
+            this.arc =
+                    Math.max(0.0F, arc);
 
             return this;
         }
 
         public BeamBuilder segments(int segments) {
 
-            this.segments = Math.max(1, segments);
+            this.segments =
+                    Math.max(1, segments);
 
             return this;
         }
 
-        /**
-         * Заменяет старый Cascade Beam направленной AAA-молнией.
-         */
         public void play(
                 ServerLevel level,
                 Vec3 from,
@@ -317,6 +416,10 @@ public final class Vfx {
                             + arc * 0.35F
                             + (float) distance * 0.008F
                             + segments * 0.008F;
+
+            if (color == 0x000000) {
+                scale *= 0.8F;
+            }
 
             scale = Math.max(
                     0.55F,
