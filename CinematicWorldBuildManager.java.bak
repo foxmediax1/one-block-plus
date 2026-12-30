@@ -1,0 +1,252 @@
+package net.foxmediax.oneblockplus.core;
+
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+
+import net.foxmediax.oneblockplus.OneBlockPlus;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Consumer;
+
+public final class CinematicWorldBuildManager {
+
+    private static final int CENTER_X = -18;
+    private static final int CENTER_Z = 0;
+
+    /*
+     * Радиус загрузки чанков.
+     *
+     * Эти границы дают 12 x 12 = 144 чанка.
+     */
+    private static final int CHUNK_LOAD_RADIUS = 88;
+    private static final int CHUNKS_PER_TICK = 16;
+
+    /*
+     * Границы основной площадки деревни.
+     */
+    private static final int PAD_MIN_X = -64;
+    private static final int PAD_MAX_X = 47;
+
+    private static final int PAD_MIN_Z = -48;
+    private static final int PAD_MAX_Z = 47;
+
+    /*
+     * Переходная полоса за пределами площадки:
+     * за 16 блоков поверхность плавно возвращается
+     * к фактической высоте окружающего мира.
+     *
+     * Центральная площадка остаётся ровной для домов,
+     * дорог и заранее рассчитанных кадров камеры.
+     */
+    private static final int TRANSITION_WIDTH = 16;
+
+    private static final int TRANSITION_MIN_X =
+            PAD_MIN_X - TRANSITION_WIDTH;
+
+    private static final int TRANSITION_MAX_X =
+            PAD_MAX_X + TRANSITION_WIDTH;
+
+    private static final int TRANSITION_MIN_Z =
+            PAD_MIN_Z - TRANSITION_WIDTH;
+
+    private static final int TRANSITION_MAX_Z =
+            PAD_MAX_Z + TRANSITION_WIDTH;
+
+    private static final int COLUMNS_PER_TICK = 128;
+
+    private static final int MIN_CLEAR_ABOVE = 48;
+
+    /*
+     * Координаты маркера готовности относительно центра.
+     */
+    private static final int MARKER_X_OFFSET = 88;
+    private static final int MARKER_Y_OFFSET = 125;
+    private static final int MARKER_Z_OFFSET = 86;
+
+    private static final long LAYOUT_TIMEOUT_NANOS =
+            120_000_000_000L;
+
+    private static final ResourceKey<Level> CINEMATIC_DIMENSION =
+            CinematicDimensionManager.DIMENSION_KEY;
+
+    private static final net.minecraft.resources.Identifier BUILD_FUNCTION =
+            OneBlockPlus.id(
+                    "cinematic/intro/build_landscape"
+            );
+
+    private static final Map<
+            ResourceKey<Level>,
+            BuildSession
+            > SESSIONS = new HashMap<>();
+
+    private static boolean registered;
+
+    private CinematicWorldBuildManager() {
+    }
+
+    private enum Stage {
+
+        LOADING_CHUNKS,
+
+        FLATTENING_SURFACE,
+
+        WAITING_FOR_LAYOUT,
+
+        COMPLETE,
+
+        FAILED
+    }
+
+    private record ChunkCoordinate(
+            int x,
+            int z
+    ) {
+    }
+
+    private record ColumnCoordinate(
+            int x,
+            int z,
+            int targetY,
+            boolean waterColumn
+    ) {
+    }
+
+    private static final class BuildSession {
+
+        private final ServerLevel level;
+
+        private final UUID playerId;
+
+        private final Consumer<Boolean> completion;
+
+        private final List<ChunkCoordinate> chunks =
+                new ArrayList<>();
+
+        private final List<ColumnCoordinate> columns =
+                new ArrayList<>();
+
+        private Stage stage =
+                Stage.LOADING_CHUNKS;
+
+        private int chunkIndex;
+
+        private int columnIndex;
+
+        private int baseY;
+
+        private boolean islandMode;
+
+        private BlockPos layoutReadyPos;
+
+        private long layoutDeadlineNanos;
+
+        private BuildSession(
+                ServerLevel level,
+                UUID playerId,
+                Consumer<Boolean> completion
+        ) {
+
+            this.level = level;
+            this.playerId = playerId;
+            this.completion = completion;
+        }
+    }
+
+    /**
+     * Регистрирует серверный обработчик.
+     */
+    public static void register() {
+
+        if (registered) {
+            return;
+        }
+
+        ServerTickEvents.END_SERVER_TICK.register(
+                CinematicWorldBuildManager::tick
+        );
+
+        registered = true;
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic dynamic surface build manager registered."
+        );
+    }
+
+    /**
+     * Начинает подготовку отдельного измерения.
+     */
+    public static boolean begin(
+            ServerPlayer player,
+            Consumer<Boolean> completion
+    ) {
+
+        if (!player.level().dimension().equals(CINEMATIC_DIMENSION)) {
+
+            player.sendSystemMessage(
+                    Component.literal(
+                            "One Block+: кат-сцена должна запускаться в cinematic_world."
+                    )
+            );
+
+            return false;
+        }
+
+        ServerLevel level =
+                player.level();
+
+        if (SESSIONS.containsKey(level.dimension())) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cinematic world preparation is already active."
+            );
+
+            return false;
+        }
+
+        BuildSession session =
+                new BuildSession(
+                        level,
+                        player.getUUID(),
+                        completion
+                );
+
+        int minChunkX =
+                Math.floorDiv(
+                        CENTER_X - CHUNK_LOAD_RADIUS,
+                        16
+                );
+
+        int maxChunkX =
+                Math.floorDiv(
+                        CENTER_X + CHUNK_LOAD_RADIUS,
+                        16
+                );
+
+        int minChunkZ =
+                Math.floorDiv(
+                        CENTER_Z - CHUNK_LOAD_RADIUS,
+                        16
+                );
+
+        int maxChunkZ =
+                Math.floorDiv(
+                        CENTER
