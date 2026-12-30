@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.PermissionSet;
+
 import net.minecraft.world.level.Level;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -30,19 +31,16 @@ public final class CinematicFastWorldShatterManager {
     private static final int MAX_CHUNK_Z = 32;
 
     /*
-     * 16 * 16 * 127 = 32512 блоков.
-     * Это безопасно укладывается в лимит fill.
+     * 16 * 16 * 63 = 16128 блоков.
+     * Меньший объём одной операции снижает пиковую нагрузку.
      */
-    private static final int SLICE_HEIGHT = 127;
+    private static final int SLICE_HEIGHT = 63;
 
     /*
-     * Сколько команд очистки выполняется за один серверный тик.
+     * Одна команда очистки за серверный тик.
      */
-    private static final int COMMANDS_PER_TICK = 6;
+    private static final int COMMANDS_PER_TICK = 1;
 
-    /*
-     * Сколько чанков максимум проверяется за один тик.
-     */
     private static final int CHUNKS_PER_TICK = 1024;
 
     private static final int MIN_X = MIN_CHUNK_X * 16;
@@ -143,7 +141,7 @@ public final class CinematicFastWorldShatterManager {
     }
 
     /**
-     * Запускает ускоренную очистку области 64x64 чанка.
+     * Запускает очистку области 64x64 чанка.
      */
     public static void start(ServerLevel level) {
 
@@ -313,8 +311,8 @@ public final class CinematicFastWorldShatterManager {
             scanBudget--;
 
             /*
-             * Не вызываем getChunkAt().
-             * Незагруженные чанки не генерируются.
+             * Незагруженные чанки пропускаются.
+             * Новая генерация чанков не запускается.
              */
             if (!session.level.hasChunk(
                     chunk.x(),
@@ -382,10 +380,6 @@ public final class CinematicFastWorldShatterManager {
         int minY =
                 level.getMinY();
 
-        /*
-         * Очищаем до исходной верхней границы,
-         * не затрагивая маяк над поверхностью.
-         */
         int maxY =
                 Math.min(
                         level.getMaxY() - 1,
@@ -405,7 +399,7 @@ public final class CinematicFastWorldShatterManager {
     }
 
     /**
-     * Очищает один вертикальный участок размером 16x16x127.
+     * Очищает один вертикальный участок размером 16x16x63.
      */
     private static void processActiveTask(
             ShatterSession session
