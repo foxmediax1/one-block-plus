@@ -11,13 +11,13 @@ public final class CinematicLoadingScreen extends ApricityScreen {
     private static final String HTML_PATH =
             "screens/cinematic_loading.html";
 
-    private static final int TICKS_PER_STAGE = 50;
+    private static final int TICKS_PER_STAGE = 32;
 
     private static final String INITIAL_TITLE =
-            "Загрузка игры";
+            "Подготовка игрового мира";
 
     private static final String INITIAL_SUBTITLE =
-            "ПОДГОТОВКА ИГРОВОГО МИРА";
+            "ОЖИДАНИЕ ИГРОВОГО МИРА";
 
     private static final LoadingStage[] CINEMATIC_STAGES = {
 
@@ -27,38 +27,38 @@ public final class CinematicLoadingScreen extends ApricityScreen {
             ),
 
             new LoadingStage(
-                    "Генерация мира",
+                    "Генерация ландшафта",
                     "ЗАГРУЗКА И ПОДГОТОВКА ЧАНКОВ"
             ),
 
             new LoadingStage(
-                    "Анализ ландшафта",
-                    "ОПРЕДЕЛЕНИЕ БИОМА И ЕСТЕСТВЕННОГО РЕЛЬЕФА"
+                    "Анализ поверхности",
+                    "ОПРЕДЕЛЕНИЕ РЕЛЬЕФА И БИОМА"
             ),
 
             new LoadingStage(
-                    "Подготовка поверхности",
-                    "ФОРМИРОВАНИЕ И ОЧИСТКА ТЕРРИТОРИИ"
+                    "Подготовка территории",
+                    "ФОРМИРОВАНИЕ ПЛОЩАДКИ ДЕРЕВНИ"
             ),
 
             new LoadingStage(
-                    "Создание деревни",
+                    "Строительство деревни",
                     "РАЗМЕЩЕНИЕ ДОМОВ И ДОРОГ"
             ),
 
             new LoadingStage(
                     "Подготовка окружения",
-                    "УСТАНОВКА РАСТИТЕЛЬНОСТИ И ЖИТЕЛЕЙ"
+                    "РАСТИТЕЛЬНОСТЬ И ЖИЗНЬ ДЕРЕВНИ"
             ),
 
             new LoadingStage(
-                    "Подготовка мира",
+                    "Очистка мира",
                     "УДАЛЕНИЕ ВОДЫ И СЛУЖЕБНЫХ БЛОКОВ"
             ),
 
             new LoadingStage(
-                    "Завершение загрузки",
-                    "ПОДГОТОВКА КИНЕМАТОГРАФИЧЕСКОЙ КАМЕРЫ"
+                    "Подготовка сцены",
+                    "ИНИЦИАЛИЗАЦИЯ КИНЕМАТОГРАФИЧЕСКОЙ КАМЕРЫ"
             )
     };
 
@@ -86,7 +86,7 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         super(HTML_PATH);
 
         /*
-         * Сервер обязан продолжать работу,
+         * Сервер продолжает работать,
          * пока игрок находится на экране загрузки.
          */
         setPauseGame(false);
@@ -99,7 +99,7 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
     /*
      * ==============================================
-     * ПЕРЕХОД НА ЭТАП КИНЕМАТОГРАФИЧЕСКОГО МИРА
+     * ПОКАЗ ЭКРАНА ПОСЛЕ ТЕЛЕПОРТАЦИИ
      * ==============================================
      */
 
@@ -119,11 +119,6 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
             } else {
 
-                /*
-                 * Если Minecraft закрыл экран при смене
-                 * измерения, создаём его заново сразу
-                 * в режиме подготовки кат-сцены.
-                 */
                 client.setScreen(
                         new CinematicLoadingScreen(true)
                 );
@@ -148,7 +143,7 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
     /*
      * ==============================================
-     * ОБНОВЛЕНИЕ ЭТАПОВ
+     * ОБНОВЛЕНИЕ ЭКРАНА
      * ==============================================
      */
 
@@ -161,6 +156,23 @@ public final class CinematicLoadingScreen extends ApricityScreen {
             return;
         }
 
+        /*
+         * Камера уже запущена.
+         * Закрываем загрузочный экран, чтобы он
+         * не перекрывал вступительную сцену.
+         */
+        if (CinematicCameraController.isActive()) {
+
+            Minecraft client =
+                    Minecraft.getInstance();
+
+            if (client.screen == this) {
+                client.setScreen(null);
+            }
+
+            return;
+        }
+
         preparationTicks++;
 
         int stageIndex =
@@ -169,13 +181,20 @@ public final class CinematicLoadingScreen extends ApricityScreen {
                         CINEMATIC_STAGES.length - 1
                 );
 
-        if (stageIndex == lastDisplayedStage) {
-            return;
+        boolean stageChanged =
+                stageIndex != lastDisplayedStage;
+
+        if (stageChanged) {
+            lastDisplayedStage = stageIndex;
         }
 
-        lastDisplayedStage = stageIndex;
-
-        updateLoadingState();
+        /*
+         * Повторяем синхронизацию с HTML,
+         * если документ ещё не был активен при первом обновлении.
+         */
+        if (stageChanged || preparationTicks % 10 == 0) {
+            updateLoadingState();
+        }
     }
 
     /*
@@ -201,6 +220,9 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         Element subtitle =
                 document.getElementById("loading-subtitle");
 
+        Element stageLabel =
+                document.getElementById("loading-stage");
+
         if (!cinematicPreparation) {
 
             setText(
@@ -211,6 +233,11 @@ public final class CinematicLoadingScreen extends ApricityScreen {
             setText(
                     subtitle,
                     INITIAL_SUBTITLE
+            );
+
+            setText(
+                    stageLabel,
+                    "ПОДГОТОВКА"
             );
 
             document.body.setAttribute(
@@ -240,9 +267,22 @@ public final class CinematicLoadingScreen extends ApricityScreen {
                 stage.subtitle()
         );
 
+        setText(
+                stageLabel,
+                "ЭТАП "
+                        + (stageIndex + 1)
+                        + " / "
+                        + CINEMATIC_STAGES.length
+        );
+
         document.body.setAttribute(
                 "data-mode",
                 "cinematic"
+        );
+
+        document.body.setAttribute(
+                "data-stage",
+                String.valueOf(stageIndex + 1)
         );
     }
 
