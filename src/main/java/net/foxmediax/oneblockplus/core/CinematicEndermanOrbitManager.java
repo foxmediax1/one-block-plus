@@ -1,3 +1,4 @@
+
 package net.foxmediax.oneblockplus.core;
 
 import dev.chocoboy.cascade.Vfx;
@@ -10,6 +11,7 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 
 import net.minecraft.resources.ResourceKey;
+
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
@@ -26,26 +28,44 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class CinematicEndermanOrbitManager {
 
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    private static final int ORBITER_COUNT = 8;
+    private static final int ORBITER_COUNT = 10;
 
-    private static final int UPDATE_INTERVAL_TICKS = 1;
-    private static final int TRAIL_INTERVAL_TICKS = 2;
-    private static final int WAVE_INTERVAL_TICKS = 12;
+    private static final int ORBIT_DURATION_TICKS = 110;
+    private static final int CONVERGENCE_DURATION_TICKS = 48;
+
+    private static final int TOTAL_DURATION_TICKS =
+            ORBIT_DURATION_TICKS
+                    + CONVERGENCE_DURATION_TICKS;
+
+    private static final int TRAIL_INTERVAL_TICKS = 4;
+    private static final int PARTICLE_INTERVAL_TICKS = 7;
+
+    private static final int RING_INTERVAL_TICKS = 20;
 
     private static final double ORBIT_RADIUS = 29.0D;
 
-    private static final double ORBIT_ANGULAR_SPEED = 0.014D;
-    private static final double ORBIT_RADIUS_WOBBLE = 0.35D;
-    private static final double ORBIT_HEIGHT_WOBBLE = 0.85D;
+    private static final double CONVERGENCE_START_RADIUS =
+            ORBIT_RADIUS * 0.78D;
+
+    private static final double FINAL_RADIUS = 0.35D;
+
+    private static final double START_ANGULAR_SPEED = 0.045D;
+    private static final double ORBIT_ANGULAR_SPEED = 0.28D;
+    private static final double FINAL_ANGULAR_SPEED = 0.62D;
+
+    private static final double ORBIT_RADIUS_WOBBLE = 0.28D;
+    private static final double ORBIT_HEIGHT_WOBBLE = 0.8D;
 
     private static final String ORBIT_TAG =
             "oneblockplus_intro_orbiting_enderman";
@@ -54,6 +74,27 @@ public final class CinematicEndermanOrbitManager {
             ResourceKey<Level>,
             OrbitSession
             > SESSIONS = new HashMap<>();
+
+    /*
+     * Измерения, в которых эндермены завершили схождение.
+     *
+     * Последовательность бедрока забирает этот сигнал
+     * и только после него создаёт скопление.
+     */
+    private static final Set<
+            ResourceKey<Level>
+            > CONVERGENCE_COMPLETE = new HashSet<>();
+
+    /*
+     * CinematicBedrockClusterManager.start() вызывает
+     * этот менеджер повторно после создания скопления.
+     *
+     * Пропускаем именно этот повторный запуск,
+     * чтобы эндермены не появлялись второй раз.
+     */
+    private static final Set<
+            ResourceKey<Level>
+            > SKIP_NEXT_START = new HashSet<>();
 
     private static boolean registered;
 
@@ -68,16 +109,22 @@ public final class CinematicEndermanOrbitManager {
                 new ArrayList<>();
 
         private final double baseY;
+        private final double convergenceY;
 
         private int age;
 
+        private double orbitAngle;
+
         private OrbitSession(
                 ServerLevel level,
-                double baseY
+                double baseY,
+                double convergenceY
         ) {
 
             this.level = level;
+
             this.baseY = baseY;
+            this.convergenceY = convergenceY;
         }
     }
 
@@ -99,14 +146,29 @@ public final class CinematicEndermanOrbitManager {
     }
 
     /**
-     * Переключает эндерменов с разрушения домов
-     * на непрерывную круговую орбиту.
+     * Начинает фазу орбитального движения эндерменов.
      */
     public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+            return;
+        }
+
+        ResourceKey<Level> dimension =
+                level.dimension();
+
+        /*
+         * Скрываем повторный запуск,
+         * который делает менеджер бедрокового скопления.
+         */
+        if (SKIP_NEXT_START.remove(dimension)) {
+
+            OneBlockPlus.LOGGER.debug(
+                    "Enderman orbit restart skipped after convergence."
+            );
+
             return;
         }
 
@@ -123,10 +185,21 @@ public final class CinematicEndermanOrbitManager {
                         CENTER_Z
                 );
 
+        double baseY =
+                surfaceY + 19.0D;
+
+        /*
+         * Конечная точка эндерменов совпадает
+         * примерно с высотой появления бедрокового ядра.
+         */
+        double convergenceY =
+                surfaceY + 54.0D;
+
         OrbitSession session =
                 new OrbitSession(
                         level,
-                        surfaceY + 19.0D
+                        baseY,
+                        convergenceY
                 );
 
         for (int i = 0; i < ORBITER_COUNT; i++) {
@@ -147,11 +220,18 @@ public final class CinematicEndermanOrbitManager {
 
             enderman.addTag(ORBIT_TAG);
 
+            double phase =
+                    Math.PI * 2.0D * i / ORBITER_COUNT;
+
             Vec3 initialPosition =
-                    getOrbitPosition(
-                            session,
-                            i,
-                            0
+                    new Vec3(
+                            CENTER_X + 0.5D
+                                    + Math.cos(phase) * ORBIT_RADIUS,
+                            baseY
+                                    + Math.sin(phase * 1.7D)
+                                    * ORBIT_HEIGHT_WOBBLE,
+                            CENTER_Z + 0.5D
+                                    + Math.sin(phase) * ORBIT_RADIUS
                     );
 
             enderman.setPos(
@@ -159,6 +239,8 @@ public final class CinematicEndermanOrbitManager {
                     initialPosition.y,
                     initialPosition.z
             );
+
+            enderman.setDeltaMovement(Vec3.ZERO);
 
             if (level.addFreshEntity(enderman)) {
 
@@ -170,44 +252,52 @@ public final class CinematicEndermanOrbitManager {
             }
         }
 
+        /*
+         * Если создать эндерменов не получилось,
+         * не блокируем дальнейшее появление бедрока.
+         */
         if (session.endermen.isEmpty()) {
+
+            CONVERGENCE_COMPLETE.add(dimension);
+
+            OneBlockPlus.LOGGER.warn(
+                    "No cinematic Endermen could be spawned. Bedrock sequence can continue."
+            );
+
             return;
         }
 
         SESSIONS.put(
-                level.dimension(),
+                dimension,
                 session
         );
 
         Vec3 center =
                 new Vec3(
                         CENTER_X + 0.5D,
-                        session.baseY,
+                        baseY,
                         CENTER_Z + 0.5D
                 );
 
-        /*
-         * Большая энергетическая волна
-         * при появлении орбитальных эндерменов.
-         */
         Vfx.dome(
                 level,
                 center,
-                26.0F,
-                0xF1FBFF,
+                27.0F,
+                0xD5F5FF,
                 36
         );
 
         Vfx.emitter()
-                .shape(ShapeSpec.ring(26.0F))
-                .count(80)
-                .lifetime(36)
-                .speed(0.035F)
+                .shape(ShapeSpec.ring((float) ORBIT_RADIUS))
+                .count(90)
+                .lifetime(42)
+                .speed(0.05F)
                 .size(0.12F, 0.0F, Easings.EASE_OUT_QUAD)
                 .gradient(
                         Easings.LINEAR,
                         0xFFFFFF,
-                        0xC8F6FF
+                        0xBCEEFF,
+                        0x84CFFF
                 )
                 .orbit()
                 .play(
@@ -216,8 +306,10 @@ public final class CinematicEndermanOrbitManager {
                 );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic Enderman orbit started. Endermen: {}.",
-                session.endermen.size()
+                "Cinematic Enderman convergence started. Endermen: {}, orbit duration: {} ticks, convergence duration: {} ticks.",
+                session.endermen.size(),
+                ORBIT_DURATION_TICKS,
+                CONVERGENCE_DURATION_TICKS
         );
     }
 
@@ -245,188 +337,439 @@ public final class CinematicEndermanOrbitManager {
 
             session.age++;
 
-            if (session.age % UPDATE_INTERVAL_TICKS != 0) {
-                continue;
+            if (session.age <= ORBIT_DURATION_TICKS) {
+
+                updateOrbit(session);
+
+            } else {
+
+                updateConvergence(session);
             }
 
-            for (int i = 0; i < session.endermen.size(); i++) {
+            if (session.age >= TOTAL_DURATION_TICKS) {
 
-                EnderMan enderman =
-                        session.endermen.get(i);
+                finishConvergence(session);
 
-                if (enderman.isRemoved()) {
-                    continue;
-                }
+                iterator.remove();
 
-                Vec3 previous =
-                        enderman.position();
-
-                Vec3 next =
-                        getOrbitPosition(
-                                session,
-                                i,
-                                session.age
-                        );
-
-                /*
-                 * Перемещение каждый тик,
-                 * без больших телепортационных скачков.
-                 */
-                enderman.setPos(
-                        next.x,
-                        next.y,
-                        next.z
+                CONVERGENCE_COMPLETE.add(
+                        session.level.dimension()
                 );
-
-                enderman.setDeltaMovement(Vec3.ZERO);
-
-                /*
-                 * Белый энергетический след.
-                 * Выводим его через тик, чтобы не перегружать VFX.
-                 */
-                if (session.age % TRAIL_INTERVAL_TICKS == 0) {
-
-                    Vfx.beam()
-                            .color(0xFFFFFF)
-                            .width(0.12F)
-                            .arc(0.12F)
-                            .segments(6)
-                            .play(
-                                    session.level,
-                                    previous,
-                                    next
-                            );
-                }
-
-                /*
-                 * Небольшая волна при прохождении
-                 * очередной точки орбиты.
-                 */
-                if (session.age % WAVE_INTERVAL_TICKS == 0) {
-
-                    Vfx.emitter()
-                            .shape(ShapeSpec.ring(0.85F))
-                            .count(14)
-                            .lifetime(16)
-                            .speed(0.035F)
-                            .size(0.10F, 0.0F, Easings.EASE_OUT_QUAD)
-                            .gradient(
-                                    Easings.LINEAR,
-                                    0xFFFFFF,
-                                    0xD7F8FF
-                            )
-                            .orbit()
-                            .play(
-                                    session.level,
-                                    next
-                            );
-
-                    sendParticles(
-                            session.level,
-                            ParticleTypes.END_ROD,
-                            next,
-                            3,
-                            0.20D,
-                            0.30D,
-                            0.20D,
-                            0.035D
-                    );
-                }
-
-                if (session.age % 4 == 0) {
-
-                    sendParticles(
-                            session.level,
-                            ParticleTypes.PORTAL,
-                            previous,
-                            2,
-                            0.20D,
-                            0.30D,
-                            0.20D,
-                            0.025D
-                    );
-                }
-            }
-
-            /*
-             * Большая непрерывная окружность
-             * вокруг всей деревни.
-             */
-            if (session.age % 64 == 0) {
-
-                Vec3 center =
-                        new Vec3(
-                                CENTER_X + 0.5D,
-                                session.baseY,
-                                CENTER_Z + 0.5D
-                        );
-
-                Vfx.emitter()
-                        .shape(ShapeSpec.ring((float) ORBIT_RADIUS))
-                        .count(64)
-                        .lifetime(32)
-                        .speed(0.035F)
-                        .size(0.10F, 0.0F, Easings.EASE_OUT_QUAD)
-                        .gradient(
-                                Easings.LINEAR,
-                                0xFFFFFF,
-                                0xBFEFFF
-                        )
-                        .orbit()
-                        .play(
-                                session.level,
-                                center
-                        );
             }
         }
     }
 
     /**
-     * Вычисляет положение эндермена на круговой орбите.
+     * Первая фаза:
+     *
+     * Эндермены движутся по почти круговым траекториям.
+     * Скорость постепенно увеличивается,
+     * радиус понемногу сокращается.
      */
-    private static Vec3 getOrbitPosition(
-            OrbitSession session,
-            int index,
-            int age
+    private static void updateOrbit(
+            OrbitSession session
     ) {
 
-        double phase =
-                Math.PI * 2.0D
-                        * index
-                        / Math.max(1, ORBITER_COUNT);
+        double progress =
+                session.age
+                        / (double) ORBIT_DURATION_TICKS;
 
-        double angle =
-                phase + age * ORBIT_ANGULAR_SPEED;
+        double eased =
+                smoothStep(progress);
 
-        /*
-         * Радиус почти постоянный.
-         * Небольшое колебание сохраняет живую анимацию,
-         * но не превращает окружность в многоугольник.
-         */
+        double angularSpeed =
+                lerp(
+                        START_ANGULAR_SPEED,
+                        ORBIT_ANGULAR_SPEED,
+                        eased
+                );
+
+        session.orbitAngle += angularSpeed;
+
         double radius =
-                ORBIT_RADIUS
-                        + Math.sin(age * 0.007D + phase)
-                        * ORBIT_RADIUS_WOBBLE;
+                lerp(
+                        ORBIT_RADIUS,
+                        CONVERGENCE_START_RADIUS,
+                        eased
+                );
 
-        double x =
-                CENTER_X + 0.5D
-                        + Math.cos(angle) * radius;
+        double height =
+                lerp(
+                        session.baseY,
+                        session.convergenceY,
+                        eased
+                );
 
-        double z =
-                CENTER_Z + 0.5D
-                        + Math.sin(angle) * radius;
+        updateEndermenPositions(
+                session,
+                radius,
+                height,
+                ORBIT_RADIUS_WOBBLE,
+                ORBIT_HEIGHT_WOBBLE
+        );
 
-        double y =
-                session.baseY
-                        + Math.sin(age * 0.018D + phase)
-                        * ORBIT_HEIGHT_WOBBLE;
-
-        return new Vec3(x, y, z);
+        emitOrbitRing(
+                session,
+                radius
+        );
     }
 
-    private static <T extends ParticleOptions> void sendParticles(
+    /**
+     * Вторая фаза:
+     *
+     * Скорость вращения резко увеличивается,
+     * а радиус спирали сокращается почти до нуля.
+     */
+    private static void updateConvergence(
+            OrbitSession session
+    ) {
+
+        int convergenceAge =
+                session.age - ORBIT_DURATION_TICKS;
+
+        double progress =
+                convergenceAge
+                        / (double) CONVERGENCE_DURATION_TICKS;
+
+        double eased =
+                smoothStep(progress);
+
+        double angularSpeed =
+                lerp(
+                        ORBIT_ANGULAR_SPEED,
+                        FINAL_ANGULAR_SPEED,
+                        eased
+                );
+
+        session.orbitAngle += angularSpeed;
+
+        double radius =
+                lerp(
+                        CONVERGENCE_START_RADIUS,
+                        FINAL_RADIUS,
+                        eased
+                );
+
+        double height =
+                session.convergenceY;
+
+        updateEndermenPositions(
+                session,
+                radius,
+                height,
+                0.0D,
+                0.7D * (1.0D - eased)
+        );
+
+        /*
+         * Усиливаем центральный поток
+         * ближе к завершению схождения.
+         */
+        if (convergenceAge % 8 == 0) {
+
+            Vfx.emitter()
+                    .shape(ShapeSpec.ring(
+                            (float) Math.max(0.8D, radius)
+                    ))
+                    .count(32)
+                    .lifetime(20)
+                    .speed(0.12F)
+                    .size(0.14F, 0.0F, Easings.EASE_OUT_QUAD)
+                    .gradient(
+                            Easings.LINEAR,
+                            0xFFFFFF,
+                            0xA7EBFF,
+                            0x4CA9FF
+                    )
+                    .orbit()
+                    .play(
+                            session.level,
+                            new Vec3(
+                                    CENTER_X + 0.5D,
+                                    session.convergenceY,
+                                    CENTER_Z + 0.5D
+                            )
+                    );
+        }
+    }
+
+    /**
+     * Общий расчёт координат для всех эндерменов.
+     */
+    private static void updateEndermenPositions(
+            OrbitSession session,
+            double radius,
+            double height,
+            double radiusWobble,
+            double heightWobble
+    ) {
+
+        Vec3 center =
+                new Vec3(
+                        CENTER_X + 0.5D,
+                        height,
+                        CENTER_Z + 0.5D
+                );
+
+        for (int i = 0; i < session.endermen.size(); i++) {
+
+            EnderMan enderman =
+                    session.endermen.get(i);
+
+            if (enderman.isRemoved()) {
+                continue;
+            }
+
+            double phase =
+                    Math.PI * 2.0D * i / session.endermen.size();
+
+            double angle =
+                    session.orbitAngle + phase;
+
+            double currentRadius =
+                    radius
+                            + Math.sin(
+                            session.age * 0.055D + phase
+                    ) * radiusWobble;
+
+            double x =
+                    center.x
+                            + Math.cos(angle) * currentRadius;
+
+            double z =
+                    center.z
+                            + Math.sin(angle) * currentRadius;
+
+            double y =
+                    height
+                            + Math.sin(
+                            session.age * 0.13D + phase
+                    ) * heightWobble;
+
+            Vec3 previous =
+                    enderman.position();
+
+            Vec3 next =
+                    new Vec3(
+                            x,
+                            y,
+                            z
+                    );
+
+            enderman.setPos(
+                    next.x,
+                    next.y,
+                    next.z
+            );
+
+            enderman.setDeltaMovement(Vec3.ZERO);
+
+            /*
+             * Непрерывный световой след.
+             */
+            if (session.age % TRAIL_INTERVAL_TICKS == 0) {
+
+                Vfx.beam()
+                        .color(0xE9FAFF)
+                        .width(0.14F)
+                        .arc(0.10F)
+                        .segments(7)
+                        .play(
+                                session.level,
+                                previous,
+                                next
+                        );
+            }
+
+            if (session.age % PARTICLE_INTERVAL_TICKS == 0) {
+
+                sendParticles(
+                        session.level,
+                        ParticleTypes.END_ROD,
+                        next,
+                        2,
+                        0.15D,
+                        0.20D,
+                        0.15D,
+                        0.025D
+                );
+
+                sendParticles(
+                        session.level,
+                        ParticleTypes.PORTAL,
+                        previous,
+                        2,
+                        0.16D,
+                        0.20D,
+                        0.16D,
+                        0.025D
+                );
+            }
+        }
+    }
+
+    /**
+     * Кольцо вокруг всей группы.
+     */
+    private static void emitOrbitRing(
+            OrbitSession session,
+            double radius
+    ) {
+
+        if (session.age % RING_INTERVAL_TICKS != 0) {
+            return;
+        }
+
+        Vfx.emitter()
+                .shape(ShapeSpec.ring((float) radius))
+                .count(48)
+                .lifetime(24)
+                .speed(0.04F)
+                .size(0.09F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0xFFFFFF,
+                        0xC5F1FF
+                )
+                .orbit()
+                .play(
+                        session.level,
+                        new Vec3(
+                                CENTER_X + 0.5D,
+                                session.baseY
+                                        + (
+                                        session.convergenceY
+                                                - session.baseY
+                                ) * smoothStep(
+                                        session.age
+                                                / (double) ORBIT_DURATION_TICKS
+                                ),
+                                CENTER_Z + 0.5D
+                        )
+                );
+    }
+
+    /**
+     * Финальная вспышка:
+     *
+     * Все эндермены сходятся в одну точку,
+     * после чего появляется энергетическая вспышка
+     * и разрешается создание бедрокового ядра.
+     */
+    private static void finishConvergence(
+            OrbitSession session
+    ) {
+
+        Vec3 center =
+                new Vec3(
+                        CENTER_X + 0.5D,
+                        session.convergenceY,
+                        CENTER_Z + 0.5D
+                );
+
+        removeEndermen(session);
+
+        Vfx.dome(
+                session.level,
+                center,
+                11.0F,
+                0xB8EDFF,
+                44
+        );
+
+        Vfx.emitter()
+                .shape(ShapeSpec.sphere(4.5F))
+                .count(180)
+                .lifetime(42)
+                .speed(0.17F)
+                .size(0.24F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0xFFFFFF,
+                        0xB7F2FF,
+                        0x478EFF
+                )
+                .trail(6)
+                .play(
+                        session.level,
+                        center
+                );
+
+        Vfx.emitter()
+                .shape(ShapeSpec.ring(8.0F))
+                .count(110)
+                .lifetime(34)
+                .speed(0.12F)
+                .size(0.18F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0xFFFFFF,
+                        0x8DE4FF,
+                        0x347DFF
+                )
+                .orbit()
+                .play(
+                        session.level,
+                        center
+                );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.END_ROD,
+                center,
+                65,
+                3.0D,
+                3.0D,
+                3.0D,
+                0.16D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.PORTAL,
+                center,
+                90,
+                3.5D,
+                3.0D,
+                3.5D,
+                0.20D
+        );
+
+        sendParticles(
+                session.level,
+                ParticleTypes.ELECTRIC_SPARK,
+                center,
+                90,
+                3.0D,
+                3.0D,
+                3.0D,
+                0.20D
+        );
+
+        /*
+         * AAA Particles:
+         * большая синяя вспышка при схождении.
+         */
+        CinematicAAAParticlesManager.playBlueExplosion(
+                session.level,
+                center,
+                2.2F
+        );
+
+        CinematicAAAParticlesManager.playBigExplosion(
+                session.level,
+                center,
+                0.55F
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic Enderman convergence completed."
+        );
+    }
+
+    private static void sendParticles(
             ServerLevel level,
-            T particle,
+            ParticleOptions particle,
             Vec3 position,
             int count,
             double spreadX,
@@ -464,10 +807,63 @@ public final class CinematicEndermanOrbitManager {
         session.endermen.clear();
     }
 
+    private static double smoothStep(double value) {
+
+        double t =
+                Math.clamp(
+                        value,
+                        0.0D,
+                        1.0D
+                );
+
+        return t * t * (3.0D - 2.0D * t);
+    }
+
+    private static double lerp(
+            double start,
+            double end,
+            double progress
+    ) {
+
+        return start + (end - start) * progress;
+    }
+
+    /**
+     * Сообщает последовательности бедрока,
+     * что эндермены завершили схождение.
+     */
+    public static boolean consumeConvergenceComplete(
+            ServerLevel level
+    ) {
+
+        return CONVERGENCE_COMPLETE.remove(
+                level.dimension()
+        );
+    }
+
+    /**
+     * Пропускает повторный запуск из
+     * CinematicBedrockClusterManager.start().
+     */
+    public static void skipNextStart(
+            ServerLevel level
+    ) {
+
+        SKIP_NEXT_START.add(
+                level.dimension()
+        );
+    }
+
     public static void stop(ServerLevel level) {
 
+        ResourceKey<Level> dimension =
+                level.dimension();
+
         OrbitSession session =
-                SESSIONS.remove(level.dimension());
+                SESSIONS.remove(dimension);
+
+        CONVERGENCE_COMPLETE.remove(dimension);
+        SKIP_NEXT_START.remove(dimension);
 
         if (session == null) {
             return;
