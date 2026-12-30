@@ -48,6 +48,12 @@ public final class CinematicWaterCleanupManager {
     ) {
     }
 
+    private record ChunkCleanupResult(
+            int removedWaterBlocks,
+            int removedStructureBlocks
+    ) {
+    }
+
     private static final class CleanupSession {
 
         private final ServerLevel level;
@@ -62,9 +68,12 @@ public final class CinematicWaterCleanupManager {
 
         private int removedWaterBlocks;
 
+        private int removedStructureBlocks;
+
         private int cleanedChunks;
 
         private CleanupSession(ServerLevel level) {
+
             this.level = level;
         }
     }
@@ -88,7 +97,7 @@ public final class CinematicWaterCleanupManager {
         registered = true;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic water cleanup manager registered."
+                "Cinematic world cleanup manager registered."
         );
     }
 
@@ -182,7 +191,7 @@ public final class CinematicWaterCleanupManager {
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic water cleanup started. Chunks: {}.",
+                "Cinematic water and structure cleanup started. Chunks: {}.",
                 session.chunks.size()
         );
     }
@@ -227,18 +236,24 @@ public final class CinematicWaterCleanupManager {
 
                 try {
 
-                    session.removedWaterBlocks +=
+                    ChunkCleanupResult result =
                             cleanChunk(
                                     session.level,
                                     chunk
                             );
+
+                    session.removedWaterBlocks +=
+                            result.removedWaterBlocks();
+
+                    session.removedStructureBlocks +=
+                            result.removedStructureBlocks();
 
                     session.cleanedChunks++;
 
                 } catch (RuntimeException exception) {
 
                     OneBlockPlus.LOGGER.error(
-                            "Could not remove water from cinematic chunk {}, {}.",
+                            "Could not clean cinematic chunk {}, {}.",
                             chunk.x(),
                             chunk.z(),
                             exception
@@ -253,9 +268,10 @@ public final class CinematicWaterCleanupManager {
             iterator.remove();
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic water cleanup completed. Chunks: {}, removed water blocks: {}.",
+                    "Cinematic cleanup completed. Chunks: {}, removed water blocks: {}, removed structure helper blocks: {}.",
                     session.cleanedChunks,
-                    session.removedWaterBlocks
+                    session.removedWaterBlocks,
+                    session.removedStructureBlocks
             );
 
             runCallbacks(session);
@@ -268,7 +284,7 @@ public final class CinematicWaterCleanupManager {
      * ==============================================
      */
 
-    private static int cleanChunk(
+    private static ChunkCleanupResult cleanChunk(
             ServerLevel level,
             ChunkCoordinate chunk
     ) {
@@ -279,7 +295,8 @@ public final class CinematicWaterCleanupManager {
         int minZ =
                 chunk.z() * 16;
 
-        int removed = 0;
+        int removedWater = 0;
+        int removedStructure = 0;
 
         int minY =
                 level.getMinY();
@@ -305,6 +322,26 @@ public final class CinematicWaterCleanupManager {
                         continue;
                     }
 
+                    /*
+                     * Удаляем все служебные блоки структур
+                     * по всей высоте и во всех подготовленных чанках.
+                     */
+                    if (state.is(Blocks.STRUCTURE_BLOCK)
+                            || state.is(Blocks.JIGSAW)
+                            || state.is(Blocks.STRUCTURE_VOID)) {
+
+                        if (level.setBlock(
+                                position,
+                                Blocks.AIR.defaultBlockState(),
+                                2
+                        )) {
+
+                            removedStructure++;
+                        }
+
+                        continue;
+                    }
+
                     if (!state.getFluidState().is(FluidTags.WATER)) {
                         continue;
                     }
@@ -312,8 +349,8 @@ public final class CinematicWaterCleanupManager {
                     BlockState replacement;
 
                     /*
-                     * Водяные лестницы, люки, листву и другие
-                     * waterlogged-блоки сохраняем.
+                     * Waterlogged-блоки сохраняем,
+                     * но убираем из них воду.
                      */
                     if (state.hasProperty(
                             BlockStateProperties.WATERLOGGED
@@ -333,22 +370,22 @@ public final class CinematicWaterCleanupManager {
                                 Blocks.AIR.defaultBlockState();
                     }
 
-                    /*
-                     * Флаг 2 обновляет клиентов без запуска
-                     * цепочки соседних обновлений жидкости.
-                     */
                     if (level.setBlock(
                             position,
                             replacement,
                             2
                     )) {
-                        removed++;
+
+                        removedWater++;
                     }
                 }
             }
         }
 
-        return removed;
+        return new ChunkCleanupResult(
+                removedWater,
+                removedStructure
+        );
     }
 
     /*
@@ -370,7 +407,7 @@ public final class CinematicWaterCleanupManager {
             } catch (RuntimeException exception) {
 
                 OneBlockPlus.LOGGER.error(
-                        "Cinematic camera start callback failed after water cleanup.",
+                        "Cinematic camera start callback failed after cleanup.",
                         exception
                 );
             }
