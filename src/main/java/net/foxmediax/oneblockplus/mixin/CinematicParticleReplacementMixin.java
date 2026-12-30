@@ -4,6 +4,8 @@ import net.foxmediax.oneblockplus.core.CinematicAAAParticlesManager;
 import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+
 import net.minecraft.server.level.ServerLevel;
 
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +16,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Заменяет ванильные частицы кат-сцены на AAA Particles.
+ * Заменяет только крупные взрывные вспышки кат-сцены.
+ *
+ * Обычные частицы Minecraft остаются ванильными:
+ * огонь, лава, дым, портал, блоковые обломки и искры.
  */
 @Mixin(ServerLevel.class)
 public abstract class CinematicParticleReplacementMixin {
@@ -24,7 +29,7 @@ public abstract class CinematicParticleReplacementMixin {
             at = @At("HEAD"),
             cancellable = true
     )
-    private <T extends ParticleOptions> void oneblockplus$replaceCinematicParticles(
+    private <T extends ParticleOptions> void oneblockplus$replaceCinematicExplosions(
             T particle,
             boolean overrideLimiter,
             boolean alwaysShow,
@@ -42,10 +47,20 @@ public abstract class CinematicParticleReplacementMixin {
         ServerLevel level =
                 (ServerLevel) (Object) this;
 
-        // Не затрагиваем обычные измерения Minecraft.
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+            return;
+        }
+
+        /*
+         * Не трогаем обычные частицы.
+         * В частности, FLAME и BLOCK теперь
+         * отображаются оригинальными средствами Minecraft.
+         */
+        if (particle.getType() != ParticleTypes.FLASH
+                && particle.getType() != ParticleTypes.EXPLOSION_EMITTER) {
+
             return;
         }
 
