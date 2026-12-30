@@ -10,36 +10,43 @@ summon minecraft:villager ~-30 ~1 ~12
 summon minecraft:villager ~15 ~1 ~-12
 
 # --------------------------------------------------
-# ЖИТЕЛИ ДОПОЛНИТЕЛЬНЫХ ДОМОВ
+# ЖИТЕЛИ СТАРЫХ ДОМОВ
 # --------------------------------------------------
 
-# Житель северо-западного жилого дома.
 summon minecraft:villager ~-37 ~1 ~-37 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
 
-# Пастух возле своего дома.
 summon minecraft:villager ~-37 ~1 ~10 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:shepherd",level:2,type:"minecraft:plains"}}
 
-# Библиотекарь.
 summon minecraft:villager ~12 ~1 ~39 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:librarian",level:2,type:"minecraft:plains"}}
 
-# Житель возле мясной лавки.
 summon minecraft:villager ~35 ~1 ~-23 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:butcher",level:2,type:"minecraft:plains"}}
 
-# Картограф возле восточного дома.
 summon minecraft:villager ~45 ~1 ~13 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:cartographer",level:2,type:"minecraft:plains"}}
 
-# Житель центральной площади.
 summon minecraft:villager ~4 ~1 ~2 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
 
-# --------------------------------------------------
-# НОВЫЕ ЖИТЕЛИ ДВУХ ДОПОЛНИТЕЛЬНЫХ ДОМОВ
-# --------------------------------------------------
-
-# Бронник возле своего дома.
 summon minecraft:villager ~-40 ~1 ~-6 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:armorer",level:2,type:"minecraft:plains"}}
 
-# Мясник возле второй мясной лавки.
 summon minecraft:villager ~1 ~1 ~-20 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:butcher",level:2,type:"minecraft:plains"}}
+
+# --------------------------------------------------
+# ЖИТЕЛИ НОВЫХ ДОМОВ
+# --------------------------------------------------
+
+# Рыбак.
+summon minecraft:villager ~-40 ~1 ~21 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:fisherman",level:2,type:"minecraft:plains"}}
+
+# Кузнец инструментов.
+summon minecraft:villager ~53 ~1 ~-38 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:toolsmith",level:2,type:"minecraft:plains"}}
+
+# Оружейник.
+summon minecraft:villager ~54 ~1 ~35 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:weaponsmith",level:2,type:"minecraft:plains"}}
+
+# Кожевник.
+summon minecraft:villager ~-40 ~1 ~40 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:leatherworker",level:2,type:"minecraft:plains"}}
+
+# Конюх.
+summon minecraft:villager ~-4 ~1 ~42 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
 
 # --------------------------------------------------
 # ФЕРМЕР НА ГРЯДКАХ
@@ -54,54 +61,79 @@ summon minecraft:villager ~18 ~1 ~-12 {PersistenceRequired:1b,VillagerData:{prof
 summon minecraft:villager ~18 ~1 ~23 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Tags:["oneblockplus_intro_beekeeper"]}
 
 # --------------------------------------------------
-# ПЧЁЛЫ ВОЗЛЕ УЛЬЕВ
+# ПЧЁЛЫ
 # --------------------------------------------------
 
 summon minecraft:bee ~12 ~2 ~20
 summon minecraft:bee ~13 ~2 ~22
-
 summon minecraft:bee ~16 ~2 ~23
 summon minecraft:bee ~18 ~2 ~25
-
 summon minecraft:bee ~20 ~2 ~23
 summon minecraft:bee ~22 ~2 ~24
-
 summon minecraft:bee ~24 ~2 ~23
 summon minecraft:bee ~25 ~2 ~27
 
+# Дополнительные пчёлы у цветочной рощи.
+summon minecraft:bee ~10 ~2 ~24
+summon minecraft:bee ~15 ~2 ~29
+summon minecraft:bee ~27 ~2 ~25
+summon minecraft:bee ~29 ~2 ~20
+
 # --------------------------------------------------
-# КОШКИ В ДЕРЕВНЕ
+# КОШКИ
 # --------------------------------------------------
 
-# Кошка возле центральной площади.
 summon minecraft:cat ~-4 ~1 ~7 {PersistenceRequired:1b}
-
-# Кошка возле торговой зоны.
 summon minecraft:cat ~25 ~1 ~-8 {PersistenceRequired:1b}
-
-# Кошка возле западных домов.
 summon minecraft:cat ~-35 ~1 ~14 {PersistenceRequired:1b}
-
-# Кошка возле библиотеки.
 summon minecraft:cat ~12 ~1 ~38 {PersistenceRequired:1b}
+summon minecraft:cat ~-16 ~1 ~-30 {PersistenceRequired:1b}
+summon minecraft:cat ~42 ~1 ~30 {PersistenceRequired:1b}
 
 # --------------------------------------------------
 # ЖИВОТНЫЕ В ЗАГОНЕ
 # --------------------------------------------------
 
-summon minecraft:cow ~32 ~1 ~8
-summon minecraft:cow ~36 ~1 ~11
+summon minecraft:cow ~32 ~1 ~8 {PersistenceRequired:1b}
+summon minecraft:cow ~36 ~1 ~11 {PersistenceRequired:1b}
+summon minecraft:cow ~38 ~1 ~9 {PersistenceRequired:1b}
 
-summon minecraft:sheep ~32 ~1 ~12
-summon minecraft:sheep ~36 ~1 ~8
+summon minecraft:sheep ~32 ~1 ~12 {PersistenceRequired:1b}
+summon minecraft:sheep ~36 ~1 ~8 {PersistenceRequired:1b}
+summon minecraft:sheep ~39 ~1 ~12 {PersistenceRequired:1b}
 
-summon minecraft:chicken ~34 ~1 ~10
-summon minecraft:pig ~34 ~1 ~12
+summon minecraft:chicken ~34 ~1 ~10 {PersistenceRequired:1b}
+summon minecraft:chicken ~35 ~1 ~14 {PersistenceRequired:1b}
+
+summon minecraft:pig ~34 ~1 ~12 {PersistenceRequired:1b}
+summon minecraft:pig ~39 ~1 ~14 {PersistenceRequired:1b}
+
+# --------------------------------------------------
+# ЛОШАДИ И ОСЁЛ ВОЗЛЕ КОНЮШНИ
+# --------------------------------------------------
+
+summon minecraft:horse ~-5 ~1 ~40 {PersistenceRequired:1b}
+summon minecraft:horse ~-1 ~1 ~41 {PersistenceRequired:1b}
+summon minecraft:donkey ~-9 ~1 ~42 {PersistenceRequired:1b}
+
+# --------------------------------------------------
+# ДОПОЛНИТЕЛЬНЫЕ ЖИВОТНЫЕ НА ОКРАИНЕ
+# --------------------------------------------------
+
+summon minecraft:rabbit ~-38 ~1 ~34 {PersistenceRequired:1b}
+summon minecraft:rabbit ~-34 ~1 ~37 {PersistenceRequired:1b}
+summon minecraft:fox ~44 ~1 ~-46 {PersistenceRequired:1b}
+
+# --------------------------------------------------
+# ЗАЩИТНИК ДЕРЕВНИ
+# --------------------------------------------------
+
+summon minecraft:iron_golem ~-8 ~1 ~2 {PersistenceRequired:1b}
 
 # --------------------------------------------------
 # ЗАВЕРШЕНИЕ
 # --------------------------------------------------
 
-tellraw @a {"text":"One Block+: жители, кошки, пчёлы и животные появились в деревне.","color":"green"}
+tellraw @a {"text":"One Block+: жители, пчёлы, кошки, лошади и животные появились в деревне.","color":"green"}
 
 function one-block-plus:cinematic/intro/build_details
