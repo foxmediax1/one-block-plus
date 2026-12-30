@@ -1,5 +1,5 @@
 # --------------------------------------------------
-# СТРОИТЕЛЬСТВО ПОСЕЛЕНИЯ НА ПОВЕРХНОСТИ
+# СТРОИТЕЛЬСТВО ПОСЕЛЕНИЯ В ОТДЕЛЬНОМ ИЗМЕРЕНИИ
 # --------------------------------------------------
 
 execute unless dimension one-block-plus:cinematic_world run return 0
@@ -12,12 +12,14 @@ gamerule minecraft:advance_weather false
 gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing true
 
-# Сначала устанавливаем штатные дома.
+# Сначала устанавливаем дома.
 function one-block-plus:cinematic/intro/build_village
 
 # Затем ферму, пасеку, парк, жителей и декорации.
-# Все этапы вызываются непосредственно,
-# чтобы сохранить исходную позицию строительства.
 function one-block-plus:cinematic/intro/build_gardens
 
-tellraw @a {"text":"One Block+: строительство деревни на поверхности завершено.","color":"green"}
+# Удаляем все картины из области кат-сцены.
+# Это удаляет именно внутриигровые сущности painting.
+kill @e[type=minecraft:painting,x=-112,y=-64,z=-96,dx=192,dy=384,dz=192]
+
+tellraw @a {"text":"One Block+: строительство завершено. Картины удалены.","color":"green"}
