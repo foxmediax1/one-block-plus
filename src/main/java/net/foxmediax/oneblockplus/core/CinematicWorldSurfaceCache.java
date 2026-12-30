@@ -1,107 +1,99 @@
 package net.foxmediax.oneblockplus.core;
 
-import net.minecraft.core.BlockPos;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 
-/**
- * Сохраняет исходные высоты поверхности до уничтожения мира.
- *
- * Область: 64 x 64 чанка.
- *
- * Кеш используется внешним и центральным разрушением,
- * а также последующими волнами бедрока и скалка.
- */
 public final class CinematicWorldSurfaceCache {
 
-    private static final int MIN_CHUNK_X = -33;
-    private static final int MAX_CHUNK_X = 30;
+    private static final int CENTER_X = -18;
+    private static final int CENTER_Z = 0;
 
-    private static final int MIN_CHUNK_Z = -31;
-    private static final int MAX_CHUNK_Z = 32;
+    private static final int CACHE_RADIUS = 3000;
 
-    private static final int MIN_X =
-            MIN_CHUNK_X * 16;
-
-    private static final int MAX_X =
-            MAX_CHUNK_X * 16 + 15;
-
-    private static final int MIN_Z =
-            MIN_CHUNK_Z * 16;
-
-    private static final int MAX_Z =
-            MAX_CHUNK_Z * 16 + 15;
-
-    private static final int WIDTH =
-            MAX_X - MIN_X + 1;
-
-    private static final int DEPTH =
-            MAX_Z - MIN_Z + 1;
-
-    private static final int UNCAPTURED =
-            Integer.MIN_VALUE;
+    private static final long CACHE_RADIUS_SQUARED =
+            (long) CACHE_RADIUS * CACHE_RADIUS;
 
     private static ResourceKey<Level> dimension;
 
-    private static int[] surfaceHeights;
+    private static final Map<Long, ChunkHeightData> CHUNKS =
+            new HashMap<>();
 
-    private static int[] highestBlockHeights;
+    private static boolean registered;
 
-    /*
-     * Высота твёрдого дна без учёта воды.
-     * Нужна, чтобы заражение не заменяло океан.
-     */
-    private static int[] groundSurfaceHeights;
+    private static final class ChunkHeightData {
+
+        private final int[] surface = new int[256];
+        private final int[] highest = new int[256];
+        private final int[] ground = new int[256];
+
+        private final boolean[] captured = new boolean[256];
+    }
 
     private CinematicWorldSurfaceCache() {
     }
 
-    /**
-     * Начинает новый кеш для измерения кат-сцены.
+    /*
+     * ==============================================
+     * НАЧАЛО КЕШИРОВАНИЯ
+     * ==============================================
      */
+
     public static void begin(ServerLevel level) {
 
-        dimension =
-                level.dimension();
+        dimension = level.dimension();
 
-        int cacheSize =
-                WIDTH * DEPTH;
+        CHUNKS.clear();
 
-        surfaceHeights =
-                new int[cacheSize];
+        registerChunkCapture();
+    }
 
-        highestBlockHeights =
-                new int[cacheSize];
+    private static void registerChunkCapture() {
 
-        groundSurfaceHeights =
-                new int[cacheSize];
+        if (registered) {
+            return;
+        }
 
-        Arrays.fill(
-                surfaceHeights,
-                UNCAPTURED
+        ServerChunkEvents.CHUNK_LOAD.register(
+                CinematicWorldSurfaceCache::onChunkLoad
         );
 
-        Arrays.fill(
-                highestBlockHeights,
-                UNCAPTURED
-        );
+        registered = true;
+    }
 
-        Arrays.fill(
-                groundSurfaceHeights,
-                UNCAPTURED
+    private static void onChunkLoad(
+            ServerLevel level,
+            LevelChunk chunk,
+            boolean generated
+    ) {
+
+        if (!isValidDimension(level)) {
+            return;
+        }
+
+        ChunkPos position = chunk.getPos();
+
+        captureChunk(
+                level,
+                position.x,
+                position.z
         );
     }
 
-    /**
-     * Сохраняет высоты загруженных чанков заданной области.
-     *
-     * Незагруженные чанки пропускаются:
-     * кеш не должен запускать их генерацию.
+    /*
+     * ==============================================
+     * СОХРАНЕНИЕ ЧАНКОВ
+     * ==============================================
      */
+
     public static void captureRange(
             ServerLevel level,
             int minX,
@@ -112,86 +104,43 @@ public final class CinematicWorldSurfaceCache {
 
         ensureCache(level);
 
-        int boundedMinX =
-                Math.max(MIN_X, minX);
+        int minChunkX =
+                Math.floorDiv(minX, 16);
 
-        int boundedMaxX =
-                Math.min(MAX_X, maxX);
+        int maxChunkX =
+                Math.floorDiv(maxX, 16);
 
-        int boundedMinZ =
-                Math.max(MIN_Z, minZ);
+        int minChunkZ =
+                Math.floorDiv(minZ, 16);
 
-        int boundedMaxZ =
-                Math.min(MAX_Z, maxZ);
+        int maxChunkZ =
+                Math.floorDiv(maxZ, 16);
 
-        if (boundedMinX > boundedMaxX
-                || boundedMinZ > boundedMaxZ) {
-            return;
-        }
-
-        int firstChunkX =
-                Math.floorDiv(boundedMinX, 16);
-
-        int lastChunkX =
-                Math.floorDiv(boundedMaxX, 16);
-
-        int firstChunkZ =
-                Math.floorDiv(boundedMinZ, 16);
-
-        int lastChunkZ =
-                Math.floorDiv(boundedMaxZ, 16);
-
-        for (int chunkX = firstChunkX;
-             chunkX <= lastChunkX;
+        for (int chunkX = minChunkX;
+             chunkX <= maxChunkX;
              chunkX++) {
 
-            for (int chunkZ = firstChunkZ;
-                 chunkZ <= lastChunkZ;
+            for (int chunkZ = minChunkZ;
+                 chunkZ <= maxChunkZ;
                  chunkZ++) {
+
+                if (!chunkIntersectsRadius(chunkX, chunkZ)) {
+                    continue;
+                }
 
                 if (!level.hasChunk(chunkX, chunkZ)) {
                     continue;
                 }
 
-                int fromX =
-                        Math.max(
-                                boundedMinX,
-                                chunkX * 16
-                        );
-
-                int toX =
-                        Math.min(
-                                boundedMaxX,
-                                chunkX * 16 + 15
-                        );
-
-                int fromZ =
-                        Math.max(
-                                boundedMinZ,
-                                chunkZ * 16
-                        );
-
-                int toZ =
-                        Math.min(
-                                boundedMaxZ,
-                                chunkZ * 16 + 15
-                        );
-
-                for (int x = fromX; x <= toX; x++) {
-
-                    for (int z = fromZ; z <= toZ; z++) {
-                        captureColumn(level, x, z);
-                    }
-                }
+                captureChunk(
+                        level,
+                        chunkX,
+                        chunkZ
+                );
             }
         }
     }
 
-    /**
-     * Сохраняет все 256 столбцов уже загруженного чанка.
-     *
-     * Если высоты были сохранены ранее, они не перезаписываются.
-     */
     public static void captureChunk(
             ServerLevel level,
             int chunkX,
@@ -200,203 +149,253 @@ public final class CinematicWorldSurfaceCache {
 
         ensureCache(level);
 
-        if (!level.hasChunk(chunkX, chunkZ)) {
+        if (!level.hasChunk(chunkX, chunkZ)
+                || !chunkIntersectsRadius(chunkX, chunkZ)) {
             return;
         }
 
-        int minX =
-                chunkX * 16;
+        ChunkHeightData data =
+                CHUNKS.computeIfAbsent(
+                        chunkKey(chunkX, chunkZ),
+                        ignored -> new ChunkHeightData()
+                );
 
-        int minZ =
-                chunkZ * 16;
+        int minX = chunkX * 16;
+        int minZ = chunkZ * 16;
 
         for (int x = minX; x < minX + 16; x++) {
 
             for (int z = minZ; z < minZ + 16; z++) {
-                captureColumn(level, x, z);
+
+                if (!isInsideRadius(x, z)) {
+                    continue;
+                }
+
+                captureColumn(
+                        level,
+                        data,
+                        x,
+                        z
+                );
             }
         }
     }
 
-    /**
-     * Возвращает исходную высоту поверхности.
-     *
-     * При отсутствии сохранённых данных используется
-     * безопасная высота уровня моря.
-     */
-    public static int getSurfaceY(
-            ServerLevel level,
-            int x,
-            int z
-    ) {
-
-        if (!isValidCache(level, x, z)) {
-            return level.getSeaLevel();
-        }
-
-        int value =
-                surfaceHeights[index(x, z)];
-
-        return value == UNCAPTURED
-                ? level.getSeaLevel()
-                : value;
-    }
-
-    /**
-     * Возвращает высоту твёрдого дна без учёта жидкости.
-     *
-     * Значение Heightmap.OCEAN_FLOOR является высотой
-     * первого свободного блока над твёрдым основанием.
-     */
-    public static int getGroundSurfaceY(
-            ServerLevel level,
-            int x,
-            int z
-    ) {
-
-        if (!isValidCache(level, x, z)) {
-            return level.getSeaLevel();
-        }
-
-        int value =
-                groundSurfaceHeights[index(x, z)];
-
-        return value == UNCAPTURED
-                ? level.getSeaLevel()
-                : value;
-    }
-
-    /**
-     * Возвращает максимальную исходную высоту блоков,
-     * включая листву и крыши построек.
-     */
-    public static int getHighestBlockY(
-            ServerLevel level,
-            int x,
-            int z
-    ) {
-
-        if (!isValidCache(level, x, z)) {
-            return level.getSeaLevel();
-        }
-
-        int value =
-                highestBlockHeights[index(x, z)];
-
-        return value == UNCAPTURED
-                ? level.getSeaLevel()
-                : value;
-    }
-
-    /**
-     * Освобождает память после завершения кат-сцены.
-     */
-    public static void clear(ServerLevel level) {
-
-        if (dimension == null
-                || !dimension.equals(level.dimension())) {
-            return;
-        }
-
-        surfaceHeights = null;
-        highestBlockHeights = null;
-        groundSurfaceHeights = null;
-
-        dimension = null;
-    }
-
-    /**
-     * Проверяет соответствие кеша измерению и координатам.
-     */
-    private static boolean isValidCache(
-            ServerLevel level,
-            int x,
-            int z
-    ) {
-
-        return surfaceHeights != null
-                && highestBlockHeights != null
-                && groundSurfaceHeights != null
-                && dimension != null
-                && dimension.equals(level.dimension())
-                && x >= MIN_X
-                && x <= MAX_X
-                && z >= MIN_Z
-                && z <= MAX_Z;
-    }
-
-    /**
-     * Создаёт кеш, если он ещё не существует
-     * или относится к другому измерению.
-     */
-    private static void ensureCache(ServerLevel level) {
-
-        if (surfaceHeights == null
-                || highestBlockHeights == null
-                || groundSurfaceHeights == null
-                || dimension == null
-                || !dimension.equals(level.dimension())) {
-
-            begin(level);
-        }
-    }
-
-    /**
-     * Сохраняет высоты одного столбца только при первом обращении.
-     */
     private static void captureColumn(
             ServerLevel level,
+            ChunkHeightData data,
             int x,
             int z
     ) {
 
-        if (x < MIN_X
-                || x > MAX_X
-                || z < MIN_Z
-                || z > MAX_Z) {
+        int index =
+                ((x & 15) << 4) | (z & 15);
+
+        if (data.captured[index]) {
             return;
         }
 
-        int position =
-                index(x, z);
-
-        /*
-         * Не перезаписываем исходные высоты после того,
-         * как чанк уже был частично или полностью очищен.
-         */
-        if (surfaceHeights[position] != UNCAPTURED
-                && highestBlockHeights[position] != UNCAPTURED
-                && groundSurfaceHeights[position] != UNCAPTURED) {
-            return;
-        }
-
-        surfaceHeights[position] =
+        data.surface[index] =
                 level.getHeight(
                         Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         x,
                         z
                 );
 
-        highestBlockHeights[position] =
+        data.highest[index] =
                 level.getHeight(
                         Heightmap.Types.WORLD_SURFACE,
                         x,
                         z
                 );
 
-        groundSurfaceHeights[position] =
+        data.ground[index] =
                 level.getHeight(
                         Heightmap.Types.OCEAN_FLOOR,
                         x,
                         z
                 );
+
+        data.captured[index] = true;
     }
 
-    private static int index(
+    /*
+     * ==============================================
+     * ПОЛУЧЕНИЕ ИСХОДНЫХ ВЫСОТ
+     * ==============================================
+     */
+
+    public static int getSurfaceY(
+            ServerLevel level,
             int x,
             int z
     ) {
-        return (x - MIN_X) * DEPTH
-                + (z - MIN_Z);
+
+        return getHeight(
+                level,
+                x,
+                z,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                0
+        );
+    }
+
+    public static int getHighestBlockY(
+            ServerLevel level,
+            int x,
+            int z
+    ) {
+
+        return getHeight(
+                level,
+                x,
+                z,
+                Heightmap.Types.WORLD_SURFACE,
+                1
+        );
+    }
+
+    public static int getGroundSurfaceY(
+            ServerLevel level,
+            int x,
+            int z
+    ) {
+
+        return getHeight(
+                level,
+                x,
+                z,
+                Heightmap.Types.OCEAN_FLOOR,
+                2
+        );
+    }
+
+    private static int getHeight(
+            ServerLevel level,
+            int x,
+            int z,
+            Heightmap.Types type,
+            int dataType
+    ) {
+
+        if (!isValidDimension(level)
+                || !isInsideRadius(x, z)) {
+
+            return level.getHeight(type, x, z);
+        }
+
+        ChunkHeightData data =
+                CHUNKS.get(
+                        chunkKey(
+                                Math.floorDiv(x, 16),
+                                Math.floorDiv(z, 16)
+                        )
+                );
+
+        if (data == null) {
+            return level.getHeight(type, x, z);
+        }
+
+        int index =
+                ((x & 15) << 4) | (z & 15);
+
+        if (!data.captured[index]) {
+            return level.getHeight(type, x, z);
+        }
+
+        return switch (dataType) {
+            case 0 -> data.surface[index];
+            case 1 -> data.highest[index];
+            case 2 -> data.ground[index];
+            default -> level.getHeight(type, x, z);
+        };
+    }
+
+    /*
+     * ==============================================
+     * ПРОВЕРКИ ГРАНИЦ
+     * ==============================================
+     */
+
+    private static boolean isInsideRadius(
+            int x,
+            int z
+    ) {
+
+        long dx = x - CENTER_X;
+        long dz = z - CENTER_Z;
+
+        return dx * dx + dz * dz
+                <= CACHE_RADIUS_SQUARED;
+    }
+
+    private static boolean chunkIntersectsRadius(
+            int chunkX,
+            int chunkZ
+    ) {
+
+        int minX = chunkX * 16;
+        int minZ = chunkZ * 16;
+
+        int nearestX =
+                Math.max(
+                        minX,
+                        Math.min(CENTER_X, minX + 15)
+                );
+
+        int nearestZ =
+                Math.max(
+                        minZ,
+                        Math.min(CENTER_Z, minZ + 15)
+                );
+
+        long dx = nearestX - CENTER_X;
+        long dz = nearestZ - CENTER_Z;
+
+        return dx * dx + dz * dz
+                <= CACHE_RADIUS_SQUARED;
+    }
+
+    private static long chunkKey(
+            int chunkX,
+            int chunkZ
+    ) {
+
+        return ((long) chunkX << 32)
+                ^ (chunkZ & 0xFFFFFFFFL);
+    }
+
+    private static boolean isValidDimension(
+            ServerLevel level
+    ) {
+
+        return dimension != null
+                && dimension.equals(level.dimension());
+    }
+
+    private static void ensureCache(
+            ServerLevel level
+    ) {
+
+        if (!isValidDimension(level)) {
+            begin(level);
+        }
+    }
+
+    /*
+     * ==============================================
+     * ОЧИСТКА
+     * ==============================================
+     */
+
+    public static void clear(ServerLevel level) {
+
+        if (!isValidDimension(level)) {
+            return;
+        }
+
+        CHUNKS.clear();
+
+        dimension = null;
     }
 }
