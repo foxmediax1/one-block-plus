@@ -4,7 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
 		"ExampleMixin",
-		"CinematicParticleReplacementMixin"
+		"CinematicParticleReplacementMixin",
+		"CinematicInstantWorldShatterMixin",
+		"CinematicSurfaceBeaconMixin",
+		"CinematicSurfaceCacheCaptureMixin"
 	],
 	"client": [
 		"CreateWorldScreenMixin",
@@ -15,7 +18,8 @@
 		"CinematicCameraFocusMixin",
 		"CinematicCameraShakeMixin",
 		"CinematicSkyColorMixin",
-		"CinematicBedrockImpactMixin"
+		"CinematicBedrockImpactMixin",
+		"CinematicCameraWaterCleanupMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
