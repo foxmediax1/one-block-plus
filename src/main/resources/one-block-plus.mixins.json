@@ -24,7 +24,9 @@
 		"CinematicCameraShakeMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
-		"CinematicCameraWaterCleanupMixin"
+		"CinematicCameraWaterCleanupMixin",
+		"CinematicLoadingScreenMixin",
+		"CinematicLoadingChatMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
