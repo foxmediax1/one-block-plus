@@ -22,7 +22,7 @@ public final class CinematicCameraFovController {
 
             new FovKeyframe(2500, 1.13F),
 
-            new FovKeyframe(3500, 0.96F),,
+            new FovKeyframe(3500, 0.96F),
 
             new FovKeyframe(4600, 1.18F),
 
@@ -68,7 +68,8 @@ public final class CinematicCameraFovController {
                 cameraEntity.getId();
 
         /*
-         * При появлении новой камеры начинается новая временная шкала.
+         * При появлении новой камеры
+         * начинается новая временная шкала.
          */
         if (trackedEntityId != entityId
                 || startTimeNanos == 0L) {
