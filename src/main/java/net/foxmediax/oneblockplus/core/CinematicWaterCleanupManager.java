@@ -1,5 +1,6 @@
 package net.foxmediax.oneblockplus.core;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.BlockPos;
@@ -12,45 +13,84 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
+import net.minecraft.world.level.chunk.LevelChunk;
+
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public final class CinematicWaterCleanupManager {
 
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    private static final int CHUNK_LOAD_RADIUS = 88;
+    private static final int CLEANUP_RADIUS = 3000;
 
-    private static final int CHUNKS_PER_TICK = 3;
+    private static final long CLEANUP_RADIUS_SQUARED =
+            (long) CLEANUP_RADIUS * CLEANUP_RADIUS;
+
+    private static final int MIN_CHUNK_X =
+            Math.floorDiv(CENTER_X - CLEANUP_RADIUS, 16);
+
+    private static final int MAX_CHUNK_X =
+            Math.floorDiv(CENTER_X + CLEANUP_RADIUS, 16);
+
+    private static final int MIN_CHUNK_Z =
+            Math.floorDiv(CENTER_Z - CLEANUP_RADIUS, 16);
+
+    private static final int MAX_CHUNK_Z =
+            Math.floorDiv(CENTER_Z + CLEANUP_RADIUS, 16);
+
+    private static final int CHUNKS_Z =
+            MAX_CHUNK_Z - MIN_CHUNK_Z + 1;
+
+    private static final int SCAN_BUDGET_PER_TICK = 8192;
+    private static final int CLEAN_CHUNKS_PER_TICK = 3;
+    private static final int BACKGROUND_CHUNKS_PER_TICK = 1;
 
     private static final Map<
             ResourceKey<Level>,
             CleanupSession
             > SESSIONS = new HashMap<>();
 
+    private static final ArrayDeque<ChunkCoordinate> BACKGROUND_QUEUE =
+            new ArrayDeque<>();
+
+    private static final Set<Long> BACKGROUND_QUEUED =
+            new HashSet<>();
+
     private static final ThreadLocal<Boolean> CAMERA_START_BYPASS =
             ThreadLocal.withInitial(() -> false);
 
+    private static ServerLevel watchedLevel;
+
     private static boolean registered;
 
-    private CinematicWaterCleanupManager() {
+    private static final class ChunkCoordinate {
+
+        private final int x;
+        private final int z;
+
+        private ChunkCoordinate(int x, int z) {
+            this.x = x;
+            this.z = z;
+        }
+
+        private long key() {
+            return chunkKey(x, z);
+        }
     }
 
-    private record ChunkCoordinate(
-            int x,
-            int z
-    ) {
-    }
-
-    private record ChunkCleanupResult(
-            int removedWaterBlocks,
-            int removedStructureBlocks
+    private record CleanupResult(
+            int waterBlocks,
+            int structureBlocks
     ) {
     }
 
@@ -58,24 +98,28 @@ public final class CinematicWaterCleanupManager {
 
         private final ServerLevel level;
 
-        private final List<ChunkCoordinate> chunks =
-                new ArrayList<>();
+        private final ArrayDeque<ChunkCoordinate> pending =
+                new ArrayDeque<>();
+
+        private final Set<Long> scheduledChunks =
+                new HashSet<>();
 
         private final List<Runnable> callbacks =
                 new ArrayList<>();
 
-        private int chunkIndex;
-
-        private int removedWaterBlocks;
-
-        private int removedStructureBlocks;
+        private int scanIndex;
 
         private int cleanedChunks;
 
-        private CleanupSession(ServerLevel level) {
+        private int removedWater;
+        private int removedStructures;
 
+        private CleanupSession(ServerLevel level) {
             this.level = level;
         }
+    }
+
+    private CinematicWaterCleanupManager() {
     }
 
     /*
@@ -94,11 +138,85 @@ public final class CinematicWaterCleanupManager {
                 CinematicWaterCleanupManager::tick
         );
 
+        ServerChunkEvents.CHUNK_LOAD.register(
+                CinematicWaterCleanupManager::onChunkLoad
+        );
+
         registered = true;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic world cleanup manager registered."
+                "Cinematic 3000-block water cleanup manager registered."
         );
+    }
+
+    /*
+     * ==============================================
+     * ОБРАБОТКА НОВЫХ ЧАНКОВ
+     * ==============================================
+     */
+
+    private static void onChunkLoad(
+            ServerLevel level,
+            LevelChunk chunk,
+            boolean generated
+    ) {
+
+        if (!level.dimension().equals(
+                CinematicDimensionManager.DIMENSION_KEY
+        )) {
+            return;
+        }
+
+        watchedLevel = level;
+
+        var position = chunk.getPos();
+
+        int chunkX = position.x;
+        int chunkZ = position.z;
+
+        if (!chunkIntersectsRadius(chunkX, chunkZ)) {
+            return;
+        }
+
+        ChunkCoordinate coordinate =
+                new ChunkCoordinate(
+                        chunkX,
+                        chunkZ
+                );
+
+        CleanupSession session =
+                SESSIONS.get(level.dimension());
+
+        if (session != null) {
+
+            enqueue(
+                    session,
+                    coordinate
+            );
+
+        } else {
+
+            enqueueBackground(coordinate);
+        }
+    }
+
+    private static void enqueue(
+            CleanupSession session,
+            ChunkCoordinate coordinate
+    ) {
+
+        if (session.scheduledChunks.add(coordinate.key())) {
+            session.pending.addLast(coordinate);
+        }
+    }
+
+    private static void enqueueBackground(
+            ChunkCoordinate coordinate
+    ) {
+
+        if (BACKGROUND_QUEUED.add(coordinate.key())) {
+            BACKGROUND_QUEUE.addLast(coordinate);
+        }
     }
 
     /*
@@ -125,6 +243,8 @@ public final class CinematicWaterCleanupManager {
 
         register();
 
+        watchedLevel = level;
+
         CleanupSession existing =
                 SESSIONS.get(level.dimension());
 
@@ -144,55 +264,14 @@ public final class CinematicWaterCleanupManager {
             session.callbacks.add(completion);
         }
 
-        int minChunkX =
-                Math.floorDiv(
-                        CENTER_X - CHUNK_LOAD_RADIUS,
-                        16
-                );
-
-        int maxChunkX =
-                Math.floorDiv(
-                        CENTER_X + CHUNK_LOAD_RADIUS,
-                        16
-                );
-
-        int minChunkZ =
-                Math.floorDiv(
-                        CENTER_Z - CHUNK_LOAD_RADIUS,
-                        16
-                );
-
-        int maxChunkZ =
-                Math.floorDiv(
-                        CENTER_Z + CHUNK_LOAD_RADIUS,
-                        16
-                );
-
-        for (int chunkX = minChunkX;
-             chunkX <= maxChunkX;
-             chunkX++) {
-
-            for (int chunkZ = minChunkZ;
-                 chunkZ <= maxChunkZ;
-                 chunkZ++) {
-
-                session.chunks.add(
-                        new ChunkCoordinate(
-                                chunkX,
-                                chunkZ
-                        )
-                );
-            }
-        }
-
         SESSIONS.put(
                 level.dimension(),
                 session
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic water and structure cleanup started. Chunks: {}.",
-                session.chunks.size()
+                "Cinematic water cleanup started. Radius: {} blocks.",
+                CLEANUP_RADIUS
         );
     }
 
@@ -215,67 +294,234 @@ public final class CinematicWaterCleanupManager {
             CleanupSession session =
                     iterator.next().getValue();
 
-            int processed = 0;
+            scanLoadedChunks(session);
 
-            while (processed < CHUNKS_PER_TICK
-                    && session.chunkIndex < session.chunks.size()) {
+            cleanPendingChunks(session);
 
-                ChunkCoordinate chunk =
-                        session.chunks.get(
-                                session.chunkIndex++
-                        );
+            boolean scanComplete =
+                    session.scanIndex >= totalChunkCoordinates();
 
-                processed++;
-
-                if (!session.level.hasChunk(
-                        chunk.x(),
-                        chunk.z()
-                )) {
-                    continue;
-                }
-
-                try {
-
-                    ChunkCleanupResult result =
-                            cleanChunk(
-                                    session.level,
-                                    chunk
-                            );
-
-                    session.removedWaterBlocks +=
-                            result.removedWaterBlocks();
-
-                    session.removedStructureBlocks +=
-                            result.removedStructureBlocks();
-
-                    session.cleanedChunks++;
-
-                } catch (RuntimeException exception) {
-
-                    OneBlockPlus.LOGGER.error(
-                            "Could not clean cinematic chunk {}, {}.",
-                            chunk.x(),
-                            chunk.z(),
-                            exception
-                    );
-                }
-            }
-
-            if (session.chunkIndex < session.chunks.size()) {
+            if (!scanComplete || !session.pending.isEmpty()) {
                 continue;
             }
 
             iterator.remove();
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic cleanup completed. Chunks: {}, removed water blocks: {}, removed structure helper blocks: {}.",
+                    "Cinematic cleanup completed. Chunks: {}, water blocks removed: {}, structure blocks removed: {}.",
                     session.cleanedChunks,
-                    session.removedWaterBlocks,
-                    session.removedStructureBlocks
+                    session.removedWater,
+                    session.removedStructures
             );
 
             runCallbacks(session);
         }
+
+        processBackgroundQueue();
+    }
+
+    /*
+     * ==============================================
+     * ПОИСК УЖЕ ЗАГРУЖЕННЫХ ЧАНКОВ
+     * ==============================================
+     */
+
+    private static void scanLoadedChunks(
+            CleanupSession session
+    ) {
+
+        int scanned = 0;
+
+        while (session.scanIndex < totalChunkCoordinates()
+                && scanned < SCAN_BUDGET_PER_TICK) {
+
+            int index =
+                    session.scanIndex++;
+
+            scanned++;
+
+            int chunkX =
+                    MIN_CHUNK_X + index / CHUNKS_Z;
+
+            int chunkZ =
+                    MIN_CHUNK_Z + index % CHUNKS_Z;
+
+            if (!chunkIntersectsRadius(chunkX, chunkZ)) {
+                continue;
+            }
+
+            if (!session.level.hasChunk(chunkX, chunkZ)) {
+                continue;
+            }
+
+            enqueue(
+                    session,
+                    new ChunkCoordinate(
+                            chunkX,
+                            chunkZ
+                    )
+            );
+        }
+    }
+
+    /*
+     * ==============================================
+     * ПЕРВОНАЧАЛЬНАЯ ОЧИСТКА
+     * ==============================================
+     */
+
+    private static void cleanPendingChunks(
+            CleanupSession session
+    ) {
+
+        int cleanedThisTick = 0;
+
+        while (cleanedThisTick < CLEAN_CHUNKS_PER_TICK
+                && !session.pending.isEmpty()) {
+
+            ChunkCoordinate chunk =
+                    session.pending.removeFirst();
+
+            cleanedThisTick++;
+
+            if (!session.level.hasChunk(chunk.x, chunk.z)) {
+                continue;
+            }
+
+            try {
+
+                CleanupResult result =
+                        cleanChunk(
+                                session.level,
+                                chunk
+                        );
+
+                session.removedWater +=
+                        result.waterBlocks();
+
+                session.removedStructures +=
+                        result.structureBlocks();
+
+                session.cleanedChunks++;
+
+            } catch (RuntimeException exception) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Could not clean cinematic chunk {}, {}.",
+                        chunk.x,
+                        chunk.z,
+                        exception
+                );
+            }
+        }
+    }
+
+    /*
+     * ==============================================
+     * ФОНОВАЯ ОЧИСТКА НОВЫХ ЧАНКОВ
+     * ==============================================
+     */
+
+    private static void processBackgroundQueue() {
+
+        ServerLevel level = watchedLevel;
+
+        if (level == null) {
+            return;
+        }
+
+        int processed = 0;
+
+        while (processed < BACKGROUND_CHUNKS_PER_TICK
+                && !BACKGROUND_QUEUE.isEmpty()) {
+
+            ChunkCoordinate chunk =
+                    BACKGROUND_QUEUE.removeFirst();
+
+            BACKGROUND_QUEUED.remove(
+                    chunk.key()
+            );
+
+            if (SESSIONS.containsKey(level.dimension())) {
+                continue;
+            }
+
+            if (!level.hasChunk(chunk.x, chunk.z)) {
+                continue;
+            }
+
+            try {
+
+                cleanChunk(
+                        level,
+                        chunk
+                );
+
+            } catch (RuntimeException exception) {
+
+                OneBlockPlus.LOGGER.error(
+                        "Background cinematic water cleanup failed for chunk {}, {}.",
+                        chunk.x,
+                        chunk.z,
+                        exception
+                );
+            }
+
+            processed++;
+        }
+    }
+
+    /*
+     * ==============================================
+     * ПРОВЕРКА РАДИУСА
+     * ==============================================
+     */
+
+    private static boolean chunkIntersectsRadius(
+            int chunkX,
+            int chunkZ
+    ) {
+
+        int minX = chunkX * 16;
+        int minZ = chunkZ * 16;
+
+        int nearestX =
+                Math.max(
+                        minX,
+                        Math.min(CENTER_X, minX + 15)
+                );
+
+        int nearestZ =
+                Math.max(
+                        minZ,
+                        Math.min(CENTER_Z, minZ + 15)
+                );
+
+        long dx = nearestX - CENTER_X;
+        long dz = nearestZ - CENTER_Z;
+
+        return dx * dx + dz * dz
+                <= CLEANUP_RADIUS_SQUARED;
+    }
+
+    private static int totalChunkCoordinates() {
+
+        int width =
+                MAX_CHUNK_X - MIN_CHUNK_X + 1;
+
+        int depth =
+                MAX_CHUNK_Z - MIN_CHUNK_Z + 1;
+
+        return width * depth;
+    }
+
+    private static long chunkKey(
+            int x,
+            int z
+    ) {
+
+        return ((long) x << 32)
+                ^ (z & 0xFFFFFFFFL);
     }
 
     /*
@@ -284,25 +530,19 @@ public final class CinematicWaterCleanupManager {
      * ==============================================
      */
 
-    private static ChunkCleanupResult cleanChunk(
+    private static CleanupResult cleanChunk(
             ServerLevel level,
             ChunkCoordinate chunk
     ) {
 
-        int minX =
-                chunk.x() * 16;
-
-        int minZ =
-                chunk.z() * 16;
+        int minX = chunk.x * 16;
+        int minZ = chunk.z * 16;
 
         int removedWater = 0;
-        int removedStructure = 0;
+        int removedStructures = 0;
 
-        int minY =
-                level.getMinY();
-
-        int maxY =
-                level.getMaxY();
+        int minY = level.getMinY();
+        int maxY = level.getMaxY();
 
         BlockPos.MutableBlockPos position =
                 new BlockPos.MutableBlockPos();
@@ -310,6 +550,14 @@ public final class CinematicWaterCleanupManager {
         for (int x = minX; x < minX + 16; x++) {
 
             for (int z = minZ; z < minZ + 16; z++) {
+
+                long dx = x - CENTER_X;
+                long dz = z - CENTER_Z;
+
+                if (dx * dx + dz * dz
+                        > CLEANUP_RADIUS_SQUARED) {
+                    continue;
+                }
 
                 for (int y = minY; y < maxY; y++) {
 
@@ -322,10 +570,6 @@ public final class CinematicWaterCleanupManager {
                         continue;
                     }
 
-                    /*
-                     * Удаляем все служебные блоки структур
-                     * по всей высоте и во всех подготовленных чанках.
-                     */
                     if (state.is(Blocks.STRUCTURE_BLOCK)
                             || state.is(Blocks.JIGSAW)
                             || state.is(Blocks.STRUCTURE_VOID)) {
@@ -336,7 +580,31 @@ public final class CinematicWaterCleanupManager {
                                 2
                         )) {
 
-                            removedStructure++;
+                            removedStructures++;
+                        }
+
+                        continue;
+                    }
+
+                    if (state.hasProperty(
+                            BlockStateProperties.WATERLOGGED
+                    ) && state.getValue(
+                            BlockStateProperties.WATERLOGGED
+                    )) {
+
+                        BlockState dryState =
+                                state.setValue(
+                                        BlockStateProperties.WATERLOGGED,
+                                        false
+                                );
+
+                        if (level.setBlock(
+                                position,
+                                dryState,
+                                2
+                        )) {
+
+                            removedWater++;
                         }
 
                         continue;
@@ -346,33 +614,9 @@ public final class CinematicWaterCleanupManager {
                         continue;
                     }
 
-                    BlockState replacement;
-
-                    /*
-                     * Waterlogged-блоки сохраняем,
-                     * но убираем из них воду.
-                     */
-                    if (state.hasProperty(
-                            BlockStateProperties.WATERLOGGED
-                    ) && state.getValue(
-                            BlockStateProperties.WATERLOGGED
-                    )) {
-
-                        replacement =
-                                state.setValue(
-                                        BlockStateProperties.WATERLOGGED,
-                                        false
-                                );
-
-                    } else {
-
-                        replacement =
-                                Blocks.AIR.defaultBlockState();
-                    }
-
                     if (level.setBlock(
                             position,
-                            replacement,
+                            Blocks.AIR.defaultBlockState(),
                             2
                     )) {
 
@@ -382,9 +626,9 @@ public final class CinematicWaterCleanupManager {
             }
         }
 
-        return new ChunkCleanupResult(
+        return new CleanupResult(
                 removedWater,
-                removedStructure
+                removedStructures
         );
     }
 
@@ -407,7 +651,7 @@ public final class CinematicWaterCleanupManager {
             } catch (RuntimeException exception) {
 
                 OneBlockPlus.LOGGER.error(
-                        "Cinematic camera start callback failed after cleanup.",
+                        "Cinematic camera callback failed.",
                         exception
                 );
             }
@@ -418,7 +662,7 @@ public final class CinematicWaterCleanupManager {
 
     /*
      * ==============================================
-     * ЗАЩИТА ОТ ПОВТОРНОГО ПЕРЕХВАТА MIXIN
+     * MIXIN BYPASS
      * ==============================================
      */
 
