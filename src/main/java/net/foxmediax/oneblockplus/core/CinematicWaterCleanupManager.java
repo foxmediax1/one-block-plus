@@ -171,8 +171,8 @@ public final class CinematicWaterCleanupManager {
 
         var position = chunk.getPos();
 
-        int chunkX = position.x;
-        int chunkZ = position.z;
+        int chunkX = position.x();
+        int chunkZ = position.z();
 
         if (!chunkIntersectsRadius(chunkX, chunkZ)) {
             return;
