@@ -83,8 +83,8 @@ public final class CinematicWorldSurfaceCache {
 
         captureChunk(
                 level,
-                position.x,
-                position.z
+                position.x(),
+                position.z()
         );
     }
 
