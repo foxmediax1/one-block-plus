@@ -9,8 +9,12 @@
 		"CreateWorldScreenMixin",
 		"WorldCreationUiStateMixin",
 		"CinematicNarrationHudMixin",
-		"CinematicApocalypseFadeMixin",
-		"CinematicCameraFovMixin"
+		"CinematicCameraFovMixin",
+		"CinematicSceneOrchestrationMixin",
+		"CinematicCameraFocusMixin",
+		"CinematicCameraShakeMixin",
+		"CinematicSkyColorMixin",
+		"CinematicBedrockImpactMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
