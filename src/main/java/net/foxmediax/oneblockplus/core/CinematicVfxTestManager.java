@@ -1,13 +1,12 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import dev.vfxweaver.api.VFXAPI;
 
-import dev.chocoboy.cascade.Vfx;
-import dev.chocoboy.cascade.engine.emitter.ShapeSpec;
-import dev.chocoboy.cascade.engine.tween.Easings;
+import net.foxmediax.oneblockplus.core.vfx.Vfx;
+import net.foxmediax.oneblockplus.core.vfx.ShapeSpec;
+import net.foxmediax.oneblockplus.core.vfx.Easings;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 
@@ -85,17 +84,19 @@ public final class CinematicVfxTestManager {
         ServerPlayer player =
                 source.getPlayerOrException();
 
-        ServerLevel level = player.level();
+        ServerLevel level =
+                player.level();
 
-        Vec3 center = player.position().add(
-                0.0D,
-                1.0D,
-                0.0D
-        );
+        Vec3 center =
+                player.position().add(
+                        0.0D,
+                        1.0D,
+                        0.0D
+                );
 
         /*
          * VFX Weaver:
-         * вспышка, тряска камеры и размытие.
+         * экранная вспышка, тряска камеры и размытие.
          */
         playScreenEffect(
                 player,
@@ -113,7 +114,7 @@ public final class CinematicVfxTestManager {
         );
 
         /*
-         * Cascade:
+         * AAA Particles:
          * голубо-фиолетовый энергетический взрыв.
          */
         Vfx.emitter()
@@ -147,7 +148,7 @@ public final class CinematicVfxTestManager {
                 );
 
         /*
-         * Энергетический купол.
+         * Энергетический купол AAA.
          */
         Vfx.dome(
                 level,
@@ -158,7 +159,7 @@ public final class CinematicVfxTestManager {
         );
 
         /*
-         * Динамическое освещение.
+         * Визуальный световой импульс AAA.
          */
         Vfx.light(
                 level,
@@ -169,7 +170,7 @@ public final class CinematicVfxTestManager {
         );
 
         /*
-         * Вертикальный энергетический луч.
+         * Вертикальный энергетический луч AAA.
          */
         Vfx.beam(
                 level,
@@ -179,13 +180,13 @@ public final class CinematicVfxTestManager {
 
         source.sendSuccess(
                 () -> Component.literal(
-                        "One Block+: cinematic VFX test started."
+                        "One Block+: AAA cinematic VFX test started."
                 ),
                 false
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic VFX test started by {}.",
+                "Cinematic AAA VFX test started by {}.",
                 player.getName().getString()
         );
 
@@ -193,19 +194,20 @@ public final class CinematicVfxTestManager {
     }
 
     /**
-     * Запускает встроенный эффект VFX Weaver.
+     * Запускает встроенный экранный эффект VFX Weaver.
      */
     private static void playScreenEffect(
             ServerPlayer player,
             Identifier effectId
     ) {
 
-        boolean sent = VFXAPI.sendEffect(
-                player,
-                effectId,
-                Map.of(),
-                null
-        );
+        boolean sent =
+                VFXAPI.sendEffect(
+                        player,
+                        effectId,
+                        Map.of(),
+                        null
+                );
 
         if (!sent) {
 
