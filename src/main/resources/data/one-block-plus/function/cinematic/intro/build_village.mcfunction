@@ -1,5 +1,5 @@
 # --------------------------------------------------
-# ФИКСИРОВАННАЯ ДЕРЕВНЯ ИЗ ШТАТНЫХ ШАБЛОНОВ
+# ДЕРЕВНЯ ИЗ ШТАТНЫХ ШАБЛОНОВ MINECRAFT
 # --------------------------------------------------
 
 execute unless dimension one-block-plus:cinematic_world run return 0
@@ -71,7 +71,7 @@ place template minecraft:village/plains/houses/plains_shepherds_house_1 ~-43 ~1 
 place template minecraft:village/plains/houses/plains_library_1 ~4 ~1 ~30 180
 
 # ==================================================
-# НОВЫЙ ДОМ БРОННИКА
+# ДОМ БРОННИКА
 # ==================================================
 
 place template minecraft:village/plains/houses/plains_armorer_house_1 ~-44 ~1 ~-10 180
@@ -83,22 +83,34 @@ place template minecraft:village/plains/houses/plains_armorer_house_1 ~-44 ~1 ~-
 place template minecraft:village/plains/houses/plains_butcher_shop_2 ~-3 ~1 ~-24 180
 
 # ==================================================
+# НОВЫЕ ПОСТРОЙКИ
+# ==================================================
+
+# Рыбацкий дом на западной окраине.
+place template minecraft:village/plains/houses/plains_fisher_cottage_1 ~-44 ~1 ~16 clockwise_90
+
+# Кузница инструментов на северо-востоке.
+place template minecraft:village/plains/houses/plains_tool_smith_1 ~49 ~1 ~-43 180
+
+# Оружейная мастерская на юго-востоке.
+place template minecraft:village/plains/houses/plains_weaponsmith_1 ~50 ~1 ~30 clockwise_90
+
+# Кожевенная мастерская на юго-западе.
+place template minecraft:village/plains/houses/plains_tannery_1 ~-44 ~1 ~35
+
+# Конюшня возле южной дороги.
+place template minecraft:village/plains/houses/plains_stable_1 ~-8 ~1 ~37
+
+# ==================================================
 # УДАЛЕНИЕ СЛУЖЕБНЫХ БЛОКОВ СТРУКТУР
 # ==================================================
-#
-# Служебные блоки удаляются после размещения всех домов.
 #
 # Область очистки:
 # X: -46 ... 65
 # Z: -48 ... 47
 #
-# Каждая команда очищает слой 112 x 3 x 96,
-# то есть 32256 блоков.
-#
-# Это меньше лимита команды fill в 32768 блоков.
-#
-# Маркер завершения строительства находится за пределами
-# этой области: ~88 ~125 ~86.
+# Одна команда очищает 32256 блоков,
+# что не превышает лимит fill в 32768.
 # ==================================================
 
 # Высота 0–2.
@@ -170,10 +182,7 @@ fill ~-46 ~36 ~-48 ~65 ~38 ~47 minecraft:air replace minecraft:structure_void
 # ГЛАВНЫЕ ДОРОГИ
 # ==================================================
 
-# Центральная дорога с севера на юг.
 fill ~0 ~ ~-42 ~0 ~ ~40 minecraft:dirt_path
-
-# Центральная дорога с запада на восток.
 fill ~-40 ~ ~0 ~56 ~ ~0 minecraft:dirt_path
 
 # ==================================================
@@ -191,26 +200,27 @@ fill ~-20 ~ ~0 ~-20 ~ ~27 minecraft:dirt_path
 fill ~-20 ~ ~27 ~30 ~ ~27 minecraft:dirt_path
 
 # ==================================================
-# ДОРОЖКИ К ДОПОЛНИТЕЛЬНЫМ ДОМАМ
+# НОВЫЕ ДОРОЖКИ
 # ==================================================
 
-# К небольшому северо-западному дому.
-fill ~-37 ~ ~-32 ~-37 ~ ~-24 minecraft:dirt_path
+# К рыбацкому дому.
+fill ~-40 ~ ~14 ~-44 ~ ~14 minecraft:dirt_path
+fill ~-44 ~ ~14 ~-44 ~ ~16 minecraft:dirt_path
 
-# К дому пастуха.
-fill ~-37 ~ ~4 ~-37 ~ ~0 minecraft:dirt_path
+# К кузнице инструментов.
+fill ~0 ~ ~-42 ~49 ~ ~-42 minecraft:dirt_path
+fill ~49 ~ ~-43 ~49 ~ ~-42 minecraft:dirt_path
 
-# К библиотеке.
-fill ~4 ~ ~30 ~4 ~ ~35 minecraft:dirt_path
-fill ~0 ~ ~35 ~4 ~ ~35 minecraft:dirt_path
+# К оружейной.
+fill ~30 ~ ~27 ~50 ~ ~27 minecraft:dirt_path
+fill ~50 ~ ~27 ~50 ~ ~30 minecraft:dirt_path
 
-# К дому бронника.
-fill ~-40 ~ ~-1 ~-40 ~ ~-6 minecraft:dirt_path
-fill ~-44 ~ ~-6 ~-40 ~ ~-6 minecraft:dirt_path
+# К кожевенной мастерской.
+fill ~-44 ~ ~20 ~-44 ~ ~35 minecraft:dirt_path
 
-# Ко второй мясной лавке.
-fill ~0 ~ ~-20 ~0 ~ ~-24 minecraft:dirt_path
-fill ~-3 ~ ~-20 ~0 ~ ~-20 minecraft:dirt_path
+# К конюшне.
+fill ~0 ~ ~35 ~-8 ~ ~35 minecraft:dirt_path
+fill ~-8 ~ ~35 ~-8 ~ ~37 minecraft:dirt_path
 
 # ==================================================
 # ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ
@@ -218,12 +228,10 @@ fill ~-3 ~ ~-20 ~0 ~ ~-20 minecraft:dirt_path
 
 fill ~-4 ~ ~-4 ~4 ~ ~4 minecraft:gravel
 
-# Центральный фонарь.
 fill ~-3 ~1 ~-2 ~-3 ~4 ~-2 minecraft:oak_fence
 setblock ~-3 ~5 ~-2 minecraft:lantern
 
-# Дополнительный фонарь на северной дороге.
 fill ~0 ~1 ~-31 ~0 ~4 ~-31 minecraft:oak_fence
 setblock ~0 ~5 ~-31 minecraft:lantern
 
-tellraw @a {"text":"One Block+: деревня расширена, служебные блоки структур очищены.","color":"green"}
+tellraw @a {"text":"One Block+: деревня расширена, новые дома и дороги размещены.","color":"green"}
