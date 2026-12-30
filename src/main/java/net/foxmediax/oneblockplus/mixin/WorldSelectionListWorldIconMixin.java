@@ -8,7 +8,6 @@ import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelSummary;
 
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -39,14 +38,18 @@ public abstract class WorldSelectionListWorldIconMixin {
     private boolean oneblockplus$hideWorldIcon;
 
     /*
-     * Определяем принадлежность сохранения к One Block+
-     * один раз при создании строки списка миров.
+     * Minecraft 26.1.2 передаёт два параметра
+     * WorldSelectionList и затем LevelSummary.
+     *
+     * Первый параметр — ссылка на внешний список,
+     * второй — переданный список миров.
      */
     @Inject(
-            method = "<init>",
+            method = "<init>(Lnet/minecraft/client/gui/screens/worldselection/WorldSelectionList;Lnet/minecraft/client/gui/screens/worldselection/WorldSelectionList;Lnet/minecraft/world/level/storage/LevelSummary;)V",
             at = @At("TAIL")
     )
     private void oneblockplus$detectOneBlockWorld(
+            WorldSelectionList outerList,
             WorldSelectionList list,
             LevelSummary summary,
             CallbackInfo ci
@@ -58,7 +61,7 @@ public abstract class WorldSelectionListWorldIconMixin {
 
     /*
      * Подменяем только текстуру миниатюры.
-     * Само сохранение и файл icon.png не изменяются.
+     * Оригинальный icon.png не удаляется.
      */
     @Redirect(
             method = "extractContent",
@@ -79,14 +82,7 @@ public abstract class WorldSelectionListWorldIconMixin {
     }
 
     /*
-     * Распознаём миры One Block+.
-     *
-     * Поддерживаем и старые сохранения:
-     * - с маркером приветственного экрана;
-     * - с уже созданным отдельным измерением.
-     *
-     * Для найденного мира создаём постоянный маркер,
-     * чтобы не проверять структуру сохранения при каждом запуске.
+     * Определяем, принадлежит ли сохранение One Block+.
      */
     @Unique
     private static boolean oneblockplus$isOneBlockPlusWorld(
@@ -97,11 +93,9 @@ public abstract class WorldSelectionListWorldIconMixin {
             return false;
         }
 
-        Path iconPath =
-                summary.getIcon();
+        Path iconPath = summary.getIcon();
 
-        Path worldDirectory =
-                iconPath.getParent();
+        Path worldDirectory = iconPath.getParent();
 
         if (worldDirectory == null) {
             return false;
