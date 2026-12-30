@@ -3,7 +3,6 @@
 # --------------------------------------------------
 
 fill ~13 ~ ~-18 ~23 ~ ~-7 minecraft:farmland[moisture=7]
-fill ~18 ~ ~-18 ~18 ~ ~-7 minecraft:water
 
 # --------------------------------------------------
 # ПОСЕВЫ
@@ -55,20 +54,17 @@ setblock ~29 ~1 ~22 minecraft:cornflower
 # ДОПОЛНИТЕЛЬНЫЕ ЗЕЛЁНЫЕ УЧАСТКИ
 # --------------------------------------------------
 
-# Западная часть деревни.
 setblock ~-45 ~1 ~20 minecraft:fern
 setblock ~-42 ~1 ~22 minecraft:tall_grass
 setblock ~-39 ~1 ~19 minecraft:short_grass
 setblock ~-37 ~1 ~22 minecraft:poppy
 setblock ~-40 ~1 ~24 minecraft:azure_bluet
 
-# Пространство между северными домами.
 setblock ~-12 ~1 ~-17 minecraft:fern
 setblock ~-9 ~1 ~-16 minecraft:tall_grass
 setblock ~-6 ~1 ~-18 minecraft:dandelion
 setblock ~-10 ~1 ~-20 minecraft:short_grass
 
-# Восточная часть фермерской зоны.
 setblock ~25 ~1 ~-17 minecraft:fern
 setblock ~27 ~1 ~-15 minecraft:tall_grass
 setblock ~29 ~1 ~-13 minecraft:short_grass
@@ -93,7 +89,7 @@ setblock ~25 ~1 ~-5 minecraft:poppy
 setblock ~27 ~1 ~-5 minecraft:cornflower
 
 # --------------------------------------------------
-# ЗЕЛЁНАЯ ЗОНА У НОВОГО ДОМА ПАСТУХА
+# ЗЕЛЁНАЯ ЗОНА У ДОМА ПАСТУХА
 # --------------------------------------------------
 
 setblock ~-46 ~1 ~8 minecraft:fern
