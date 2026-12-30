@@ -20,7 +20,6 @@ import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -338,7 +337,7 @@ public final class CinematicEndermanOrbitManager {
                         );
 
                 Vfx.emitter()
-                        .shape(ShapeSpec.ring(ORBIT_RADIUS))
+                        .shape(ShapeSpec.ring((float) ORBIT_RADIUS))
                         .count(64)
                         .lifetime(28)
                         .speed(0.04F)
