@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+
 import net.minecraft.world.level.Level;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -22,7 +23,11 @@ public final class CinematicApocalypseWorldManager {
 
     private static boolean registered;
 
-    private static boolean voidReady;
+    /*
+     * Эти флаги читаются также клиентским рендерером.
+     */
+    private static volatile boolean shattering;
+    private static volatile boolean voidReady;
 
     private CinematicApocalypseWorldManager() {
     }
@@ -107,7 +112,14 @@ public final class CinematicApocalypseWorldManager {
                 session
         );
 
+        shattering = false;
         voidReady = false;
+
+        /*
+         * Дополнительные энергетические эффекты
+         * начинаются вместе с фазой апокалипсиса.
+         */
+        CinematicApocalypsePulseManager.start(level);
 
         OneBlockPlus.LOGGER.info(
                 "Apocalypse sequence prepared. Waiting for bedrock impact."
@@ -236,10 +248,6 @@ public final class CinematicApocalypseWorldManager {
 
         CinematicBedrockBeaconManager.transform(level);
 
-        /*
-         * Небольшие падающие группы и орбитальные эндермены
-         * больше не нужны после завершения заражения.
-         */
         CinematicBedrockSkyfallManager.stop(level);
         CinematicEndermanOrbitManager.stop(level);
 
@@ -247,10 +255,13 @@ public final class CinematicApocalypseWorldManager {
                 Stage.SHATTERING;
 
         /*
-         * Одна быстрая система очищает все 64x64 чанка.
-         * Нижняя граница включена в очистку.
+         * Запускаем очистку мира.
+         * Клиентский рендерер начнёт затемнение,
+         * когда этот флаг станет true.
          */
         CinematicFastWorldShatterManager.start(level);
+
+        shattering = true;
 
         OneBlockPlus.LOGGER.info(
                 "Beacon transformation completed. Fast world shattering started."
@@ -271,8 +282,11 @@ public final class CinematicApocalypseWorldManager {
             return false;
         }
 
+        CinematicApocalypsePulseManager.stop(level);
+
         CinematicWorldSurfaceCache.clear(level);
 
+        shattering = false;
         voidReady = true;
 
         OneBlockPlus.LOGGER.info(
@@ -294,10 +308,6 @@ public final class CinematicApocalypseWorldManager {
 
         CinematicFastWorldShatterManager.stop(level);
 
-        /*
-         * Останавливаем старые менеджеры на случай,
-         * если в измерении осталась предыдущая сессия.
-         */
         CinematicWideWorldShatterManager.stop(level);
         CinematicWorldShatterManager.stop(level);
         CinematicVoidFloorManager.stop(level);
@@ -307,6 +317,7 @@ public final class CinematicApocalypseWorldManager {
 
         CinematicBedrockSkyfallManager.stop(level);
         CinematicEndermanOrbitManager.stop(level);
+        CinematicApocalypsePulseManager.stop(level);
 
         CinematicBedrockClusterManager.stop(level);
 
@@ -314,6 +325,7 @@ public final class CinematicApocalypseWorldManager {
 
         CinematicWorldSurfaceCache.clear(level);
 
+        shattering = false;
         voidReady = false;
 
         OneBlockPlus.LOGGER.info(
@@ -343,9 +355,11 @@ public final class CinematicApocalypseWorldManager {
 
             CinematicBedrockSkyfallManager.stop(level);
             CinematicEndermanOrbitManager.stop(level);
+            CinematicApocalypsePulseManager.stop(level);
 
             CinematicWorldSurfaceCache.clear(level);
 
+            shattering = false;
             voidReady = false;
         }
     }
@@ -358,6 +372,10 @@ public final class CinematicApocalypseWorldManager {
     public static void stopSculk(ServerLevel level) {
 
         CinematicWideWorldCorruptionManager.stopSculk(level);
+    }
+
+    public static boolean isShattering() {
+        return shattering;
     }
 
     public static boolean isVoidReady() {
