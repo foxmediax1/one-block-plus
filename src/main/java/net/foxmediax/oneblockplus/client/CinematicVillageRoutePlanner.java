@@ -23,16 +23,9 @@ public final class CinematicVillageRoutePlanner {
     private static final int CAMERA_CLEARANCE = 12;
     private static final int WIDE_CAMERA_CLEARANCE = 48;
 
-    /*
-     * Координата одиночного блока в бездне.
-     */
     private static final Vec3 LAST_BLOCK =
             new Vec3(64.5D, -47.5D, 0.5D);
 
-    /*
-     * Камера располагается рядом с блоком,
-     * также глубоко под уровнем мира.
-     */
     private static final Vec3 LAST_BLOCK_CAMERA =
             new Vec3(60.5D, -44.0D, -6.0D);
 
@@ -122,10 +115,6 @@ public final class CinematicVillageRoutePlanner {
                         groundY + 8
                 );
 
-        /*
-         * Определяем поверхность непосредственно
-         * под местом появления бедрокового массива.
-         */
         int bedrockGroundY =
                 getSurfaceY(
                         level,
@@ -154,9 +143,6 @@ public final class CinematicVillageRoutePlanner {
                         -12.0D
                 );
 
-        /*
-         * Камера направлена на обновлённую пасеку.
-         */
         Vec3 beeTarget =
                 new Vec3(
                         0.0D,
@@ -534,9 +520,6 @@ public final class CinematicVillageRoutePlanner {
         /*
          * 04:50–05:17
          * Высокая панорама после появления маяка.
-         *
-         * Камера ждёт, пока область обзора
-         * полностью исчезнет.
          */
         addShot(
                 frames,
@@ -557,9 +540,6 @@ public final class CinematicVillageRoutePlanner {
         /*
          * 05:17–05:29
          * Камера падает глубоко в пустоту.
-         *
-         * Первые 8 секунд — плавное движение вниз.
-         * Затем 4 секунды — удержание позиции.
          */
         addShot(
                 frames,
@@ -665,8 +645,17 @@ public final class CinematicVillageRoutePlanner {
                 120
         );
 
+        /*
+         * Добавляем небольшие орбитальные движения
+         * в длинные неподвижные кадры деревни.
+         *
+         * Длительность маршрута при этом не меняется.
+         */
+        List<CinematicCameraController.Keyframe> polishedFrames =
+                CinematicCameraRoutePolisher.polish(frames);
+
         int totalDuration =
-                frames.stream()
+                polishedFrames.stream()
                         .mapToInt(
                                 CinematicCameraController.Keyframe::durationTicks
                         )
@@ -686,7 +675,7 @@ public final class CinematicVillageRoutePlanner {
             );
         }
 
-        return List.copyOf(frames);
+        return List.copyOf(polishedFrames);
     }
 
     /**
