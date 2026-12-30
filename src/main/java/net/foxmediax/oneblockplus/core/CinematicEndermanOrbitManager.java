@@ -1,9 +1,8 @@
-
 package net.foxmediax.oneblockplus.core;
 
-import dev.chocoboy.cascade.Vfx;
-import dev.chocoboy.cascade.engine.emitter.ShapeSpec;
-import dev.chocoboy.cascade.engine.tween.Easings;
+import net.foxmediax.oneblockplus.core.vfx.Vfx;
+import net.foxmediax.oneblockplus.core.vfx.ShapeSpec;
+import net.foxmediax.oneblockplus.core.vfx.Easings;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
