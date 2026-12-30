@@ -2,18 +2,11 @@ package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
-
 import net.minecraft.resources.ResourceKey;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.permissions.PermissionSet;
-
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -37,37 +30,31 @@ public final class CinematicFastWorldShatterManager {
     private static final int MAX_CHUNK_Z = 32;
 
     /*
-     * Один участок очистки:
-     * 16 x 16 x 64 = 16384 блока.
-     *
-     * Лимит команды fill не превышается.
+     * 16 * 16 * 127 = 32512 блоков.
+     * Это безопасно укладывается в лимит fill.
      */
-    private static final int SLICE_HEIGHT = 64;
+    private static final int SLICE_HEIGHT = 127;
 
     /*
-     * Сколько команд очистки выполняется за один тик.
-     *
-     * Это значительно быстрее прежней схемы,
-     * где на внешний чанк уходила одна команда за тик.
+     * Сколько команд очистки выполняется за один серверный тик.
      */
-    private static final int FILL_COMMANDS_PER_TICK = 24;
+    private static final int COMMANDS_PER_TICK = 6;
 
     /*
-     * Ограничиваем проверку координат чанков,
-     * чтобы не обходить все 4096 координат за один тик.
+     * Сколько чанков максимум проверяется за один тик.
      */
-    private static final int CHUNK_SCAN_BUDGET_PER_TICK = 512;
+    private static final int CHUNKS_PER_TICK = 1024;
 
-    private static final String SHATTER_TAG =
-            "oneblockplus_cinematic_shatter";
+    private static final int MIN_X = MIN_CHUNK_X * 16;
+    private static final int MAX_X = MAX_CHUNK_X * 16 + 15;
+
+    private static final int MIN_Z = MIN_CHUNK_Z * 16;
+    private static final int MAX_Z = MAX_CHUNK_Z * 16 + 15;
 
     private static final Map<
             ResourceKey<Level>,
             ShatterSession
             > SESSIONS = new HashMap<>();
-
-    private static final List<ChunkCoordinate> ORDERED_CHUNKS =
-            createChunkOrder();
 
     private static boolean registered;
 
@@ -80,7 +67,7 @@ public final class CinematicFastWorldShatterManager {
     ) {
     }
 
-    private static final class ChunkClearTask {
+    private static final class ChunkTask {
 
         private final int minX;
         private final int minZ;
@@ -89,7 +76,7 @@ public final class CinematicFastWorldShatterManager {
 
         private int nextY;
 
-        private ChunkClearTask(
+        private ChunkTask(
                 int minX,
                 int minZ,
                 int minY,
@@ -112,40 +99,108 @@ public final class CinematicFastWorldShatterManager {
 
         private final ServerLevel level;
 
+        private final List<ChunkCoordinate> chunks;
+
         private int chunkIndex;
 
-        private ChunkClearTask activeTask;
+        private ChunkTask activeTask;
 
         private int scannedChunks;
         private int clearedChunks;
         private int skippedChunks;
         private int fillCommands;
 
-        private ShatterSession(ServerLevel level) {
+        private ShatterSession(
+                ServerLevel level,
+                List<ChunkCoordinate> chunks
+        ) {
+
             this.level = level;
+            this.chunks = chunks;
         }
 
         private boolean isComplete() {
-            return chunkIndex >= ORDERED_CHUNKS.size()
+            return chunkIndex >= chunks.size()
                     && activeTask == null;
         }
     }
 
+    private static void register() {
+
+        if (registered) {
+            return;
+        }
+
+        ServerTickEvents.END_SERVER_TICK.register(
+                CinematicFastWorldShatterManager::tick
+        );
+
+        registered = true;
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic fast world shatter manager registered."
+        );
+    }
+
+    /**
+     * Запускает ускоренную очистку области 64x64 чанка.
+     */
+    public static void start(ServerLevel level) {
+
+        if (!level.dimension().equals(
+                CinematicDimensionManager.DIMENSION_KEY
+        )) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Fast world shatter cancelled: wrong dimension."
+            );
+
+            return;
+        }
+
+        register();
+
+        if (SESSIONS.containsKey(level.dimension())) {
+            return;
+        }
+
+        List<ChunkCoordinate> chunks =
+                createChunkOrder();
+
+        SESSIONS.put(
+                level.dimension(),
+                new ShatterSession(
+                        level,
+                        chunks
+                )
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "Fast cinematic world destruction started. Area: 64x64 chunks."
+        );
+    }
+
+    /**
+     * Сортирует чанки от центра к краям.
+     */
     private static List<ChunkCoordinate> createChunkOrder() {
 
         List<ChunkCoordinate> chunks =
                 new ArrayList<>(64 * 64);
 
-        for (int x = MIN_CHUNK_X;
-             x <= MAX_CHUNK_X;
-             x++) {
+        for (int chunkX = MIN_CHUNK_X;
+             chunkX <= MAX_CHUNK_X;
+             chunkX++) {
 
-            for (int z = MIN_CHUNK_Z;
-                 z <= MAX_CHUNK_Z;
-                 z++) {
+            for (int chunkZ = MIN_CHUNK_Z;
+                 chunkZ <= MAX_CHUNK_Z;
+                 chunkZ++) {
 
                 chunks.add(
-                        new ChunkCoordinate(x, z)
+                        new ChunkCoordinate(
+                                chunkX,
+                                chunkZ
+                        )
                 );
             }
         }
@@ -172,109 +227,7 @@ public final class CinematicFastWorldShatterManager {
         return List.copyOf(chunks);
     }
 
-    private static void register() {
-
-        if (registered) {
-            return;
-        }
-
-        ServerTickEvents.END_SERVER_TICK.register(
-                CinematicFastWorldShatterManager::tick
-        );
-
-        registered = true;
-
-        OneBlockPlus.LOGGER.info(
-                "Cinematic fast world shatter manager registered."
-        );
-    }
-
-    /**
-     * Запускает быструю очистку всей области обзора 64 x 64 чанка.
-     *
-     * Очищаются только уже загруженные чанки.
-     * Новые чанки не генерируются.
-     */
-    public static void start(ServerLevel level) {
-
-        if (!level.dimension().equals(
-                CinematicDimensionManager.DIMENSION_KEY
-        )) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Fast world shatter cancelled: wrong dimension."
-            );
-
-            return;
-        }
-
-        register();
-
-        if (SESSIONS.containsKey(level.dimension())) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Fast world shatter is already active."
-            );
-
-            return;
-        }
-
-        ShatterSession session =
-                new ShatterSession(level);
-
-        SESSIONS.put(
-                level.dimension(),
-                session
-        );
-
-        Vec3 center =
-                new Vec3(
-                        CENTER_X + 0.5D,
-                        level.getSeaLevel() + 2.0D,
-                        CENTER_Z + 0.5D
-                );
-
-        sendParticles(
-                level,
-                ParticleTypes.PORTAL,
-                center,
-                90,
-                5.0D,
-                3.0D,
-                5.0D,
-                0.22D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.ELECTRIC_SPARK,
-                center,
-                65,
-                4.0D,
-                3.0D,
-                4.0D,
-                0.18D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.CLOUD,
-                center,
-                45,
-                5.0D,
-                2.0D,
-                5.0D,
-                0.12D
-        );
-
-        OneBlockPlus.LOGGER.info(
-                "Fast world shattering started. Area: 64 x 64 chunks."
-        );
-    }
-
-    private static void tick(
-            MinecraftServer server
-    ) {
+    private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -301,8 +254,7 @@ public final class CinematicFastWorldShatterManager {
                 finish(session.level);
 
                 OneBlockPlus.LOGGER.info(
-                        "Fast world shattering completed. "
-                                + "Scanned: {}, cleared: {}, skipped: {}, fill commands: {}.",
+                        "Fast cinematic world destruction completed. Scanned: {}, cleared: {}, skipped: {}, fill commands: {}.",
                         session.scannedChunks,
                         session.clearedChunks,
                         session.skippedChunks,
@@ -314,15 +266,19 @@ public final class CinematicFastWorldShatterManager {
         }
     }
 
+    /**
+     * Обрабатывает чанки и выполняет ограниченное
+     * количество fill-команд за один тик.
+     */
     private static void processSession(
             ShatterSession session
     ) {
 
         int commandBudget =
-                FILL_COMMANDS_PER_TICK;
+                COMMANDS_PER_TICK;
 
         int scanBudget =
-                CHUNK_SCAN_BUDGET_PER_TICK;
+                CHUNKS_PER_TICK;
 
         while (commandBudget > 0
                 && scanBudget > 0) {
@@ -336,25 +292,20 @@ public final class CinematicFastWorldShatterManager {
 
                 if (session.activeTask.isComplete()) {
 
-                    session.clearedChunks++;
-
-                    emitCollapsePulse(
-                            session,
-                            session.activeTask
-                    );
-
                     session.activeTask = null;
+
+                    session.clearedChunks++;
                 }
 
                 continue;
             }
 
-            if (session.chunkIndex >= ORDERED_CHUNKS.size()) {
+            if (session.chunkIndex >= session.chunks.size()) {
                 break;
             }
 
             ChunkCoordinate chunk =
-                    ORDERED_CHUNKS.get(
+                    session.chunks.get(
                             session.chunkIndex++
                     );
 
@@ -363,8 +314,7 @@ public final class CinematicFastWorldShatterManager {
 
             /*
              * Не вызываем getChunkAt().
-             * Незагруженные чанки пропускаются,
-             * а не создаются заново.
+             * Незагруженные чанки не генерируются.
              */
             if (!session.level.hasChunk(
                     chunk.x(),
@@ -389,22 +339,15 @@ public final class CinematicFastWorldShatterManager {
     }
 
     /**
-     * Создаёт задачу очистки уже загруженного чанка.
+     * Создаёт задачу очистки для одного загруженного чанка.
      */
-    private static ChunkClearTask createChunkTask(
+    private static ChunkTask createChunkTask(
             ServerLevel level,
             ChunkCoordinate chunk
     ) {
 
-        int minX =
-                chunk.x() * 16;
-
-        int minZ =
-                chunk.z() * 16;
-
         /*
-         * Сохраняем исходную высоту поверхности
-         * до удаления блоков.
+         * Сохраняем исходную высоту до удаления блоков.
          */
         CinematicWorldSurfaceCache.captureChunk(
                 level,
@@ -412,23 +355,26 @@ public final class CinematicFastWorldShatterManager {
                 chunk.z()
         );
 
-        int highestY =
+        int minX =
+                chunk.x() * 16;
+
+        int minZ =
+                chunk.z() * 16;
+
+        int highestSurfaceY =
                 level.getMinY();
 
         for (int x = minX; x < minX + 16; x++) {
 
             for (int z = minZ; z < minZ + 16; z++) {
 
-                int surfaceY =
-                        level.getHeight(
-                                Heightmap.Types.WORLD_SURFACE,
+                highestSurfaceY = Math.max(
+                        highestSurfaceY,
+                        CinematicWorldSurfaceCache.getHighestBlockY(
+                                level,
                                 x,
                                 z
-                        ) - 1;
-
-                highestY = Math.max(
-                        highestY,
-                        surfaceY
+                        )
                 );
             }
         }
@@ -436,17 +382,21 @@ public final class CinematicFastWorldShatterManager {
         int minY =
                 level.getMinY();
 
+        /*
+         * Очищаем до исходной верхней границы,
+         * не затрагивая маяк над поверхностью.
+         */
         int maxY =
                 Math.min(
                         level.getMaxY() - 1,
-                        highestY
+                        highestSurfaceY - 1
                 );
 
         if (maxY < minY) {
             return null;
         }
 
-        return new ChunkClearTask(
+        return new ChunkTask(
                 minX,
                 minZ,
                 minY,
@@ -455,13 +405,13 @@ public final class CinematicFastWorldShatterManager {
     }
 
     /**
-     * Удаляет один вертикальный слой чанка.
+     * Очищает один вертикальный участок размером 16x16x127.
      */
     private static void processActiveTask(
             ShatterSession session
     ) {
 
-        ChunkClearTask task =
+        ChunkTask task =
                 session.activeTask;
 
         int sliceMaxY =
@@ -491,108 +441,25 @@ public final class CinematicFastWorldShatterManager {
                 sliceMaxY + 1;
     }
 
-    private static void emitCollapsePulse(
-            ShatterSession session,
-            ChunkClearTask task
-    ) {
-
-        if (session.clearedChunks % 8 != 0) {
-            return;
-        }
-
-        Vec3 position =
-                new Vec3(
-                        task.minX + 8.0D,
-                        task.maxY + 1.5D,
-                        task.minZ + 8.0D
-                );
-
-        sendParticles(
-                session.level,
-                ParticleTypes.CLOUD,
-                position,
-                7,
-                2.0D,
-                1.0D,
-                2.0D,
-                0.08D
-        );
-
-        sendParticles(
-                session.level,
-                ParticleTypes.PORTAL,
-                position,
-                5,
-                1.5D,
-                1.0D,
-                1.5D,
-                0.12D
-        );
-    }
-
     /**
-     * Удаляет все оставшиеся сущности внутри области.
-     *
-     * Игроки и BlockDisplay сохраняются, поскольку
-     * BlockDisplay используется кинематографической камерой.
+     * Удаляет оставшиеся сущности в разрушенной области.
+     * Игроки и BlockDisplay сохраняются.
      */
-    private static void finish(
-            ServerLevel level
-    ) {
+    private static void finish(ServerLevel level) {
 
         String command =
                 String.format(
                         Locale.ROOT,
                         "kill @e[x=%d,z=%d,dx=%d,dz=%d,type=!minecraft:player,type=!minecraft:block_display]",
-                        MIN_CHUNK_X * 16,
-                        MIN_CHUNK_Z * 16,
-                        (MAX_CHUNK_X - MIN_CHUNK_X + 1) * 16 - 1,
-                        (MAX_CHUNK_Z - MIN_CHUNK_Z + 1) * 16 - 1
+                        MIN_X,
+                        MIN_Z,
+                        MAX_X - MIN_X,
+                        MAX_Z - MIN_Z
                 );
 
         executeCommand(
                 level,
                 command
-        );
-
-        Vec3 center =
-                new Vec3(
-                        CENTER_X + 0.5D,
-                        level.getMinY() + 3.0D,
-                        CENTER_Z + 0.5D
-                );
-
-        sendParticles(
-                level,
-                ParticleTypes.FLASH,
-                center,
-                1,
-                0.0D,
-                0.0D,
-                0.0D,
-                0.0D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.END_ROD,
-                center,
-                70,
-                4.0D,
-                3.0D,
-                4.0D,
-                0.16D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.PORTAL,
-                center,
-                100,
-                5.0D,
-                4.0D,
-                5.0D,
-                0.25D
         );
     }
 
@@ -617,55 +484,21 @@ public final class CinematicFastWorldShatterManager {
                 );
     }
 
-    private static <T extends ParticleOptions> void sendParticles(
-            ServerLevel level,
-            T particle,
-            Vec3 position,
-            int count,
-            double spreadX,
-            double spreadY,
-            double spreadZ,
-            double speed
-    ) {
-
-        level.sendParticles(
-                particle,
-                true,
-                true,
-                position.x,
-                position.y,
-                position.z,
-                count,
-                spreadX,
-                spreadY,
-                spreadZ,
-                speed
-        );
+    public static boolean isRunning(ServerLevel level) {
+        return SESSIONS.containsKey(level.dimension());
     }
 
-    public static boolean isRunning(
-            ServerLevel level
-    ) {
+    public static void stop(ServerLevel level) {
 
-        return SESSIONS.containsKey(
-                level.dimension()
-        );
-    }
+        ShatterSession removed =
+                SESSIONS.remove(level.dimension());
 
-    public static void stop(
-            ServerLevel level
-    ) {
-
-        ShatterSession session =
-                SESSIONS.remove(
-                        level.dimension()
-                );
-
-        if (session != null) {
+        if (removed != null) {
 
             OneBlockPlus.LOGGER.info(
-                    "Fast world shattering stopped. Cleared chunks: {}.",
-                    session.clearedChunks
+                    "Fast cinematic world destruction stopped. Scanned: {}, cleared: {}.",
+                    removed.scannedChunks,
+                    removed.clearedChunks
             );
         }
     }
