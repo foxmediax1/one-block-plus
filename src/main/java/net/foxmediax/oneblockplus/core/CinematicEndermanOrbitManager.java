@@ -1,43 +1,49 @@
 package net.foxmediax.oneblockplus.core;
 
+import dev.chocoboy.cascade.Vfx;
+import dev.chocoboy.cascade.engine.emitter.ShapeSpec;
+import dev.chocoboy.cascade.engine.tween.Easings;
+
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 
 import net.minecraft.resources.ResourceKey;
-
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.EnderMan;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
+
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public final class CinematicEndermanOrbitManager {
 
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    private static final String ENDERMAN_TAG =
-            "oneblockplus_intro_enderman";
+    private static final int ORBITER_COUNT = 8;
 
-    private static final int TELEPORT_INTERVAL = 12;
+    private static final int UPDATE_INTERVAL_TICKS = 12;
 
-    private static final double ANGLE_STEP =
-            Math.PI * 2.0D / 8.0D;
+    private static final double ORBIT_RADIUS = 29.0D;
+
+    private static final String ORBIT_TAG =
+            "oneblockplus_intro_orbiting_enderman";
 
     private static final Map<
             ResourceKey<Level>,
@@ -49,67 +55,25 @@ public final class CinematicEndermanOrbitManager {
     private CinematicEndermanOrbitManager() {
     }
 
-    private static final class OrbitActor {
-
-        private final EnderMan entity;
-
-        private final int index;
-
-        private double angle;
-
-        private int nextTeleportTick;
-
-        private OrbitActor(
-                EnderMan entity,
-                int index,
-                int startTick
-        ) {
-
-            this.entity = entity;
-            this.index = index;
-
-            this.angle =
-                    Math.PI * 2.0D * index / 8.0D;
-
-            this.nextTeleportTick =
-                    startTick + 4 + index * 2;
-        }
-    }
-
     private static final class OrbitSession {
 
         private final ServerLevel level;
 
-        private final Map<Integer, OrbitActor> actors =
-                new HashMap<>();
+        private final List<EnderMan> endermen =
+                new ArrayList<>();
+
+        private final double baseY;
 
         private int age;
 
-        private OrbitSession(ServerLevel level) {
+        private OrbitSession(
+                ServerLevel level,
+                double baseY
+        ) {
+
             this.level = level;
+            this.baseY = baseY;
         }
-    }
-
-    public static void start(ServerLevel level) {
-
-        if (!level.dimension().equals(
-                CinematicDimensionManager.DIMENSION_KEY
-        )) {
-            return;
-        }
-
-        register();
-
-        stop(level);
-
-        SESSIONS.put(
-                level.dimension(),
-                new OrbitSession(level)
-        );
-
-        OneBlockPlus.LOGGER.info(
-                "Cinematic Enderman sky orbit started."
-        );
     }
 
     private static void register() {
@@ -129,9 +93,130 @@ public final class CinematicEndermanOrbitManager {
         );
     }
 
-    private static void tick(
-            MinecraftServer server
-    ) {
+    /**
+     * Переключает эндерменов с разрушения домов
+     * на непрерывную орбиту над деревней.
+     */
+    public static void start(ServerLevel level) {
+
+        if (!level.dimension().equals(
+                CinematicDimensionManager.DIMENSION_KEY
+        )) {
+            return;
+        }
+
+        register();
+
+        stop(level);
+
+        /*
+         * Завершаем старую фазу разрушения.
+         * Старый менеджер удаляет своих актёров.
+         */
+        CinematicEndermanRampageManager.stop(level);
+
+        int surfaceY =
+                level.getHeight(
+                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        CENTER_X,
+                        CENTER_Z
+                );
+
+        OrbitSession session =
+                new OrbitSession(
+                        level,
+                        surfaceY + 19.0D
+                );
+
+        for (int i = 0; i < ORBITER_COUNT; i++) {
+
+            EnderMan enderman =
+                    EntityType.ENDERMAN.create(
+                            level,
+                            EntitySpawnReason.EVENT
+                    );
+
+            if (enderman == null) {
+                continue;
+            }
+
+            enderman.setNoAi(true);
+            enderman.setNoGravity(true);
+            enderman.setGlowingTag(true);
+
+            enderman.addTag(ORBIT_TAG);
+
+            Vec3 initialPosition =
+                    getOrbitPosition(
+                            session,
+                            i,
+                            0
+                    );
+
+            enderman.setPos(
+                    initialPosition.x,
+                    initialPosition.y,
+                    initialPosition.z
+            );
+
+            if (level.addFreshEntity(enderman)) {
+
+                session.endermen.add(enderman);
+
+            } else {
+
+                enderman.discard();
+            }
+        }
+
+        if (session.endermen.isEmpty()) {
+            return;
+        }
+
+        SESSIONS.put(
+                level.dimension(),
+                session
+        );
+
+        Vec3 center =
+                new Vec3(
+                        CENTER_X + 0.5D,
+                        session.baseY,
+                        CENTER_Z + 0.5D
+                );
+
+        Vfx.dome(
+                level,
+                center,
+                26.0F,
+                0xF1FBFF,
+                36
+        );
+
+        Vfx.emitter()
+                .shape(ShapeSpec.ring(26.0F))
+                .count(80)
+                .lifetime(36)
+                .speed(0.035F)
+                .size(0.12F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0xFFFFFF,
+                        0xC8F6FF
+                )
+                .orbit()
+                .play(
+                        level,
+                        center
+                );
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic Enderman orbit started. Endermen: {}.",
+                session.endermen.size()
+        );
+    }
+
+    private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -146,6 +231,8 @@ public final class CinematicEndermanOrbitManager {
 
             if (session.level.players().isEmpty()) {
 
+                removeEndermen(session);
+
                 iterator.remove();
 
                 continue;
@@ -153,279 +240,157 @@ public final class CinematicEndermanOrbitManager {
 
             session.age++;
 
-            updateEndermen(session);
-        }
-    }
+            if (session.age % UPDATE_INTERVAL_TICKS != 0) {
+                continue;
+            }
 
-    private static void updateEndermen(
-            OrbitSession session
-    ) {
+            for (int i = 0; i < session.endermen.size(); i++) {
 
-        ServerLevel level =
-                session.level;
+                EnderMan enderman =
+                        session.endermen.get(i);
 
-        AABB searchArea =
-                new AABB(
-                        CENTER_X - 76.0D,
-                        level.getMinY(),
-                        CENTER_Z - 76.0D,
-                        CENTER_X + 76.0D,
-                        level.getMaxY(),
-                        CENTER_Z + 76.0D
+                if (enderman.isRemoved()) {
+                    continue;
+                }
+
+                Vec3 previous =
+                        enderman.position();
+
+                Vec3 next =
+                        getOrbitPosition(
+                                session,
+                                i,
+                                session.age
+                        );
+
+                /*
+                 * Мгновенное перемещение по круговой траектории.
+                 */
+                enderman.setPos(
+                        next.x,
+                        next.y,
+                        next.z
                 );
 
-        List<EnderMan> endermen =
-                level.getEntitiesOfClass(
-                        EnderMan.class,
-                        searchArea,
-                        entity -> entity.getTags().contains(
-                                ENDERMAN_TAG
+                enderman.setDeltaMovement(Vec3.ZERO);
+
+                Vfx.beam()
+                        .color(0xFFFFFF)
+                        .width(0.12F)
+                        .arc(0.28F)
+                        .segments(10)
+                        .play(
+                                session.level,
+                                previous,
+                                next
+                        );
+
+                /*
+                 * Белая волна вокруг точки телепортации.
+                 */
+                Vfx.emitter()
+                        .shape(ShapeSpec.ring(0.85F))
+                        .count(18)
+                        .lifetime(20)
+                        .speed(0.035F)
+                        .size(0.11F, 0.0F, Easings.EASE_OUT_QUAD)
+                        .gradient(
+                                Easings.LINEAR,
+                                0xFFFFFF,
+                                0xD7F8FF
                         )
+                        .orbit()
+                        .play(
+                                session.level,
+                                next
+                        );
+
+                sendParticles(
+                        session.level,
+                        ParticleTypes.END_ROD,
+                        next,
+                        4,
+                        0.25D,
+                        0.35D,
+                        0.25D,
+                        0.04D
                 );
 
-        endermen.sort(
-                Comparator.comparingInt(
-                        EnderMan::getId
-                )
-        );
-
-        Set<Integer> activeIds =
-                new HashSet<>();
-
-        for (int i = 0; i < endermen.size(); i++) {
-
-            EnderMan enderman =
-                    endermen.get(i);
-
-            if (enderman.isRemoved()
-                    || !enderman.isAlive()) {
-                continue;
+                sendParticles(
+                        session.level,
+                        ParticleTypes.PORTAL,
+                        previous,
+                        5,
+                        0.3D,
+                        0.4D,
+                        0.3D,
+                        0.04D
+                );
             }
 
-            activeIds.add(
-                    enderman.getId()
-            );
+            if (session.age % 48 == 0) {
 
-            /*
-             * Индекс фиксируем в отдельной переменной:
-             * Java разрешает захватывать её в lambda.
-             */
-            int actorIndex = i;
+                Vec3 center =
+                        new Vec3(
+                                CENTER_X + 0.5D,
+                                session.baseY,
+                                CENTER_Z + 0.5D
+                        );
 
-            OrbitActor actor =
-                    session.actors.computeIfAbsent(
-                            enderman.getId(),
-                            ignored -> new OrbitActor(
-                                    enderman,
-                                    actorIndex,
-                                    session.age
-                            )
-                    );
-
-            if (session.age < actor.nextTeleportTick) {
-                continue;
+                Vfx.emitter()
+                        .shape(ShapeSpec.ring(ORBIT_RADIUS))
+                        .count(64)
+                        .lifetime(28)
+                        .speed(0.04F)
+                        .size(0.10F, 0.0F, Easings.EASE_OUT_QUAD)
+                        .gradient(
+                                Easings.LINEAR,
+                                0xFFFFFF,
+                                0xBFEFFF
+                        )
+                        .orbit()
+                        .play(
+                                session.level,
+                                center
+                        );
             }
-
-            teleportAroundVillage(
-                    session,
-                    actor
-            );
         }
-
-        session.actors.entrySet().removeIf(
-                entry -> !activeIds.contains(entry.getKey())
-        );
     }
 
-    private static void teleportAroundVillage(
+    /**
+     * Вычисляет положение эндермена на круговой орбите.
+     */
+    private static Vec3 getOrbitPosition(
             OrbitSession session,
-            OrbitActor actor
-    ) {
-
-        ServerLevel level =
-                session.level;
-
-        Vec3 previousPosition =
-                actor.entity.position();
-
-        actor.angle += ANGLE_STEP;
-
-        double radius =
-                28.0D + (actor.index % 3) * 4.0D;
-
-        double x =
-                CENTER_X + 0.5D
-                        + Math.cos(actor.angle) * radius;
-
-        double z =
-                CENTER_Z + 0.5D
-                        + Math.sin(actor.angle) * radius;
-
-        int blockX =
-                (int) Math.floor(x);
-
-        int blockZ =
-                (int) Math.floor(z);
-
-        if (!level.hasChunk(
-                Math.floorDiv(blockX, 16),
-                Math.floorDiv(blockZ, 16)
-        )) {
-
-            actor.nextTeleportTick =
-                    session.age + 4;
-
-            return;
-        }
-
-        int groundY =
-                level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        blockX,
-                        blockZ
-                );
-
-        double y =
-                groundY
-                        + 15.0D
-                        + Math.sin(
-                        actor.angle * 2.0D + actor.index
-                ) * 1.8D;
-
-        Vec3 nextPosition =
-                new Vec3(
-                        x,
-                        y,
-                        z
-                );
-
-        emitWhiteWave(
-                level,
-                previousPosition,
-                nextPosition,
-                session.age
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.PORTAL,
-                previousPosition,
-                20,
-                0.45D,
-                0.7D,
-                0.45D,
-                0.18D
-        );
-
-        actor.entity.setPos(
-                nextPosition
-        );
-
-        actor.entity.setDeltaMovement(
-                Vec3.ZERO
-        );
-
-        actor.entity.setYRot(
-                (float) (
-                        -Math.toDegrees(actor.angle) + 90.0D
-                )
-        );
-
-        actor.entity.setXRot(
-                (float) (
-                        Math.sin(session.age * 0.12D + actor.index) * 5.0D
-                )
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.PORTAL,
-                nextPosition,
-                28,
-                0.55D,
-                0.9D,
-                0.55D,
-                0.22D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.ELECTRIC_SPARK,
-                nextPosition,
-                8,
-                0.4D,
-                0.5D,
-                0.4D,
-                0.12D
-        );
-
-        actor.nextTeleportTick =
-                session.age
-                        + TELEPORT_INTERVAL
-                        + (actor.index % 3) * 2;
-    }
-
-    private static void emitWhiteWave(
-            ServerLevel level,
-            Vec3 from,
-            Vec3 to,
+            int index,
             int age
     ) {
 
-        int points = 12;
+        double phase =
+                Math.PI * 2.0D
+                        * index
+                        / Math.max(1, ORBITER_COUNT);
 
-        for (int i = 0; i <= points; i++) {
+        double angle =
+                phase + age * 0.08D;
 
-            double progress =
-                    i / (double) points;
+        double radius =
+                ORBIT_RADIUS
+                        + Math.sin(age * 0.035D + phase) * 2.2D;
 
-            Vec3 position =
-                    from.lerp(
-                            to,
-                            progress
-                    );
+        double x =
+                CENTER_X + 0.5D
+                        + Math.cos(angle) * radius;
 
-            double arc =
-                    Math.sin(progress * Math.PI) * 2.8D;
+        double z =
+                CENTER_Z + 0.5D
+                        + Math.sin(angle) * radius;
 
-            double ripple =
-                    Math.sin(
-                            progress * Math.PI * 3.0D
-                                    + age * 0.18D
-                    ) * 0.28D;
+        double y =
+                session.baseY
+                        + Math.sin(age * 0.055D + phase) * 2.0D;
 
-            position =
-                    position.add(
-                            0.0D,
-                            arc + ripple,
-                            0.0D
-                    );
-
-            sendParticles(
-                    level,
-                    ParticleTypes.CLOUD,
-                    position,
-                    2,
-                    0.035D,
-                    0.035D,
-                    0.035D,
-                    0.005D
-            );
-
-            if (i % 2 == 0) {
-
-                sendParticles(
-                        level,
-                        ParticleTypes.END_ROD,
-                        position,
-                        1,
-                        0.025D,
-                        0.025D,
-                        0.025D,
-                        0.005D
-                );
-            }
-        }
+        return new Vec3(x, y, z);
     }
 
     private static <T extends ParticleOptions> void sendParticles(
@@ -454,20 +419,33 @@ public final class CinematicEndermanOrbitManager {
         );
     }
 
-    public static void stop(
-            ServerLevel level
+    private static void removeEndermen(
+            OrbitSession session
     ) {
 
-        OrbitSession session =
-                SESSIONS.remove(
-                        level.dimension()
-                );
+        for (EnderMan enderman : session.endermen) {
 
-        if (session != null) {
-
-            OneBlockPlus.LOGGER.info(
-                    "Cinematic Enderman sky orbit stopped."
-            );
+            if (!enderman.isRemoved()) {
+                enderman.discard();
+            }
         }
+
+        session.endermen.clear();
+    }
+
+    public static void stop(ServerLevel level) {
+
+        OrbitSession session =
+                SESSIONS.remove(level.dimension());
+
+        if (session == null) {
+            return;
+        }
+
+        removeEndermen(session);
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic Enderman orbit stopped."
+        );
     }
 }
