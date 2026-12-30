@@ -14,6 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(CinematicApocalypseWorldManager.class)
 public abstract class CinematicSurfaceCacheCaptureMixin {
 
+    private static final int CENTER_X = -18;
+    private static final int CENTER_Z = 0;
+
+    private static final int RADIUS = 3000;
+
     @Inject(
             method = "start",
             at = @At("TAIL")
@@ -29,15 +34,12 @@ public abstract class CinematicSurfaceCacheCaptureMixin {
             return;
         }
 
-        /*
-         * Область подготовленных чанков деревни.
-         */
         CinematicWorldSurfaceCache.captureRange(
                 level,
-                -112,
-                79,
-                -96,
-                95
+                CENTER_X - RADIUS,
+                CENTER_X + RADIUS,
+                CENTER_Z - RADIUS,
+                CENTER_Z + RADIUS
         );
     }
 }
