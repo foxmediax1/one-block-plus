@@ -15,8 +15,6 @@ import java.util.Map;
 
 public final class CinematicApocalypseWorldManager {
 
-    private static final int BEACON_REVEAL_TICKS = 60;
-
     private static final Map<
             ResourceKey<Level>,
             ApocalypseSession
@@ -35,8 +33,6 @@ public final class CinematicApocalypseWorldManager {
 
         BEDROCK_SPREAD,
 
-        BEACON_REVEAL,
-
         SHATTERING
     }
 
@@ -46,8 +42,6 @@ public final class CinematicApocalypseWorldManager {
 
         private Stage stage =
                 Stage.WAIT_DESTRUCTION;
-
-        private int stageTicks;
 
         private ApocalypseSession(ServerLevel level) {
             this.level = level;
@@ -71,6 +65,9 @@ public final class CinematicApocalypseWorldManager {
         );
     }
 
+    /**
+     * Подготавливает последовательность катастрофы.
+     */
     public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
@@ -112,19 +109,13 @@ public final class CinematicApocalypseWorldManager {
 
         voidReady = false;
 
-        /*
-         * Ждём появления основного скопления,
-         * формируем его сферу и запускаем небесные эффекты.
-         */
-        CinematicBedrockSkyEffectsManager.start(level);
-
         OneBlockPlus.LOGGER.info(
                 "Apocalypse sequence prepared. Waiting for bedrock impact."
         );
     }
 
     /**
-     * Начинается после второго удара основного скопления.
+     * Вызывается после завершения повторного удара бедрока.
      */
     public static void beginDestruction(ServerLevel level) {
 
@@ -147,12 +138,6 @@ public final class CinematicApocalypseWorldManager {
         session.stage =
                 Stage.BEDROCK_SPREAD;
 
-        /*
-         * Эндермены переходят к постоянным
-         * телепортациям над деревней.
-         */
-        CinematicEndermanOrbitManager.start(level);
-
         CinematicWideWorldCorruptionManager.startBedrock(
                 level
         );
@@ -163,11 +148,14 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Оставлено для совместимости с HUD.
+     * Совместимость со старым вызовом HUD.
      */
     public static void requestBedrock(ServerLevel level) {
 
-        if (!SESSIONS.containsKey(level.dimension())) {
+        ApocalypseSession session =
+                SESSIONS.get(level.dimension());
+
+        if (session == null) {
             return;
         }
 
@@ -176,6 +164,9 @@ public final class CinematicApocalypseWorldManager {
         );
     }
 
+    /**
+     * Скалк в этой последовательности не используется.
+     */
     public static void requestSculk(ServerLevel level) {
 
         OneBlockPlus.LOGGER.info(
@@ -183,9 +174,7 @@ public final class CinematicApocalypseWorldManager {
         );
     }
 
-    private static void tick(
-            MinecraftServer server
-    ) {
+    private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -210,14 +199,11 @@ public final class CinematicApocalypseWorldManager {
             switch (session.stage) {
 
                 case WAIT_DESTRUCTION -> {
-                    // Ожидаем второй удар.
+                    // Ожидаем повторного удара бедрокового массива.
                 }
 
                 case BEDROCK_SPREAD ->
                         tickBedrockSpread(session);
-
-                case BEACON_REVEAL ->
-                        tickBeaconReveal(session);
 
                 case SHATTERING -> {
 
@@ -229,66 +215,51 @@ public final class CinematicApocalypseWorldManager {
         }
     }
 
+    /**
+     * Дожидается окончания заражения и превращает
+     * основное бедроковое скопление в маяк.
+     */
     private static void tickBedrockSpread(
             ApocalypseSession session
     ) {
 
-        if (CinematicWideWorldCorruptionManager.isBedrockRunning(
-                session.level
-        )) {
-            return;
-        }
-
         ServerLevel level =
                 session.level;
 
-        /*
-         * Завершаем падения малых скоплений
-         * и небесные молнии.
-         */
-        CinematicBedrockSkyEffectsManager.stop(level);
-
-        /*
-         * Удаляем визуальное скопление и создаём
-         * настоящую структуру с маяком.
-         */
-        CinematicBedrockBeaconManager.transform(level);
-
-        session.stage =
-                Stage.BEACON_REVEAL;
-
-        session.stageTicks = 0;
-
-        OneBlockPlus.LOGGER.info(
-                "Bedrock infection completed. Beacon structure created."
-        );
-    }
-
-    /**
-     * Даём зрителю время увидеть маяк до очистки чанков.
-     */
-    private static void tickBeaconReveal(
-            ApocalypseSession session
-    ) {
-
-        session.stageTicks++;
-
-        if (session.stageTicks < BEACON_REVEAL_TICKS) {
+        if (CinematicWideWorldCorruptionManager.isBedrockRunning(level)) {
             return;
         }
+
+        OneBlockPlus.LOGGER.info(
+                "Bedrock infection completed. Transforming the cluster into a beacon structure."
+        );
+
+        CinematicBedrockBeaconManager.transform(level);
+
+        /*
+         * Небольшие падающие группы и орбитальные эндермены
+         * больше не нужны после завершения заражения.
+         */
+        CinematicBedrockSkyfallManager.stop(level);
+        CinematicEndermanOrbitManager.stop(level);
 
         session.stage =
                 Stage.SHATTERING;
 
-        CinematicFastWorldShatterManager.start(
-                session.level
-        );
+        /*
+         * Одна быстрая система очищает все 64x64 чанка.
+         * Нижняя граница включена в очистку.
+         */
+        CinematicFastWorldShatterManager.start(level);
 
         OneBlockPlus.LOGGER.info(
-                "Beacon reveal completed. Fast world shattering started."
+                "Beacon transformation completed. Fast world shattering started."
         );
     }
 
+    /**
+     * Ждёт завершения очистки всего видимого мира.
+     */
     private static boolean tickShattering(
             ApocalypseSession session
     ) {
@@ -299,8 +270,6 @@ public final class CinematicApocalypseWorldManager {
         if (CinematicFastWorldShatterManager.isRunning(level)) {
             return false;
         }
-
-        CinematicEndermanOrbitManager.stop(level);
 
         CinematicWorldSurfaceCache.clear(level);
 
@@ -313,6 +282,9 @@ public final class CinematicApocalypseWorldManager {
         return true;
     }
 
+    /**
+     * Очистка при досрочном прерывании кат-сцены.
+     */
     private static void stopSession(
             ApocalypseSession session
     ) {
@@ -322,18 +294,18 @@ public final class CinematicApocalypseWorldManager {
 
         CinematicFastWorldShatterManager.stop(level);
 
+        /*
+         * Останавливаем старые менеджеры на случай,
+         * если в измерении осталась предыдущая сессия.
+         */
         CinematicWideWorldShatterManager.stop(level);
-
         CinematicWorldShatterManager.stop(level);
-
         CinematicVoidFloorManager.stop(level);
 
         CinematicWideWorldCorruptionManager.stopBedrock(level);
-
         CinematicWideWorldCorruptionManager.stopSculk(level);
 
-        CinematicBedrockSkyEffectsManager.stop(level);
-
+        CinematicBedrockSkyfallManager.stop(level);
         CinematicEndermanOrbitManager.stop(level);
 
         CinematicBedrockClusterManager.stop(level);
@@ -363,35 +335,29 @@ public final class CinematicApocalypseWorldManager {
             CinematicFastWorldShatterManager.stop(level);
 
             CinematicWideWorldShatterManager.stop(level);
-
             CinematicWorldShatterManager.stop(level);
-
             CinematicVoidFloorManager.stop(level);
 
             CinematicWideWorldCorruptionManager.stopBedrock(level);
-
             CinematicWideWorldCorruptionManager.stopSculk(level);
 
-            CinematicBedrockSkyEffectsManager.stop(level);
-
+            CinematicBedrockSkyfallManager.stop(level);
             CinematicEndermanOrbitManager.stop(level);
 
             CinematicWorldSurfaceCache.clear(level);
+
+            voidReady = false;
         }
     }
 
     public static void stopBedrock(ServerLevel level) {
 
-        CinematicWideWorldCorruptionManager.stopBedrock(
-                level
-        );
+        CinematicWideWorldCorruptionManager.stopBedrock(level);
     }
 
     public static void stopSculk(ServerLevel level) {
 
-        CinematicWideWorldCorruptionManager.stopSculk(
-                level
-        );
+        CinematicWideWorldCorruptionManager.stopSculk(level);
     }
 
     public static boolean isVoidReady() {
