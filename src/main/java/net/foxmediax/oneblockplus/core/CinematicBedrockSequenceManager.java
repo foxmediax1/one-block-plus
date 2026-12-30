@@ -1,4 +1,3 @@
-
 package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -17,18 +16,8 @@ import java.util.Map;
 
 public final class CinematicBedrockSequenceManager {
 
-    /*
-     * Падение бедрокового массива длится 100 тиков.
-     *
-     * Дополнительные 2 тика — страховка,
-     * чтобы заражение началось после фактического удара.
-     */
-    private static final int FALL_TICKS = 100;
-
-    private static final int IMPACT_SAFETY_TICKS = 2;
-
-    private static final int INFECTION_DELAY_TICKS =
-            FALL_TICKS + IMPACT_SAFETY_TICKS;
+    private static final int FIRST_IMPACT_TICK = 100;
+    private static final int SESSION_FINISH_TICK = 104;
 
     private static final Map<
             ResourceKey<Level>,
@@ -40,87 +29,37 @@ public final class CinematicBedrockSequenceManager {
     private CinematicBedrockSequenceManager() {
     }
 
-    private enum Stage {
-
-        /*
-         * Эндермены вращаются и сходятся к центру.
-         */
-        ENDERMAN_CONVERGENCE,
-
-        /*
-         * Бедроковая сфера падает к поверхности.
-         */
-        BEDROCK_FALL
-    }
-
     private static final class SequenceSession {
 
         private final ServerLevel level;
 
-        private Stage stage =
-                Stage.ENDERMAN_CONVERGENCE;
+        private boolean clusterSpawned;
 
-        private int elapsedTicks;
+        private int clusterAge;
 
-        private boolean infectionStarted;
-
-        private SequenceSession(
-                ServerLevel level
-        ) {
-
+        private SequenceSession(ServerLevel level) {
             this.level = level;
         }
     }
 
-    /**
-     * Запускает последовательность схождения эндерменов
-     * и появления бедрокового массива.
-     */
-    public static void start(
-            ServerLevel level
-    ) {
+    public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Bedrock sequence cancelled: wrong dimension."
-            );
-
             return;
         }
 
         register();
 
-        /*
-         * Удаляем предыдущую последовательность,
-         * если она осталась от старого запуска.
-         *
-         * Метеоритный дождь пока продолжается.
-         */
-        SESSIONS.remove(
-                level.dimension()
-        );
-
-        CinematicBedrockClusterManager.stop(level);
+        stop(level);
 
         CinematicBedrockInfectionManager.stop(level);
 
-        CinematicEndermanOrbitManager.stop(level);
-
-        CinematicAAAParticlesManager.stop(level);
-
-        /*
-         * Система AAA Particles начинает отслеживать
-         * появление будущего бедрокового скопления.
-         */
         CinematicAAAParticlesManager.start(level);
 
         /*
-         * Сначала запускаем эндерменов.
-         *
-         * Бедроковая сфера пока не создаётся.
+         * Сначала появляются только эндермены.
          */
         CinematicEndermanOrbitManager.start(level);
 
@@ -151,9 +90,7 @@ public final class CinematicBedrockSequenceManager {
         );
     }
 
-    private static void tick(
-            MinecraftServer server
-    ) {
+    private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -166,7 +103,10 @@ public final class CinematicBedrockSequenceManager {
             SequenceSession session =
                     iterator.next().getValue();
 
-            if (session.level.players().isEmpty()) {
+            ServerLevel level =
+                    session.level;
+
+            if (level.players().isEmpty()) {
 
                 stopSession(session);
 
@@ -175,104 +115,62 @@ public final class CinematicBedrockSequenceManager {
                 continue;
             }
 
-            switch (session.stage) {
+            /*
+             * Ждём полного схождения эндерменов.
+             */
+            if (!session.clusterSpawned) {
 
-                case ENDERMAN_CONVERGENCE ->
-                        tickEndermanConvergence(session);
+                if (!CinematicEndermanOrbitManager
+                        .consumeConvergenceComplete(level)) {
 
-                case BEDROCK_FALL ->
-                        tickBedrockFall(session);
+                    continue;
+                }
+
+                /*
+                 * Предотвращаем повторный запуск орбиты
+                 * из BedrockClusterManager.start().
+                 */
+                CinematicEndermanOrbitManager.skipNextStart(level);
+
+                CinematicBedrockClusterManager.start(level);
+
+                session.clusterSpawned = true;
+                session.clusterAge = 0;
+
+                OneBlockPlus.LOGGER.info(
+                        "All Endermen converged. Bedrock cluster created."
+                );
+
+                continue;
+            }
+
+            /*
+             * Считаем время после создания скопления.
+             */
+            session.clusterAge++;
+
+            /*
+             * На 100-м тике сфера касается земли.
+             * В тот же игровой тик запускается тряска камеры.
+             */
+            if (session.clusterAge == FIRST_IMPACT_TICK) {
+
+                CinematicCameraShakeState.trigger(
+                        28,
+                        0.68F
+                );
+
+                OneBlockPlus.LOGGER.info(
+                        "First bedrock ground impact camera shake triggered."
+                );
+            }
+
+            if (session.clusterAge >= SESSION_FINISH_TICK) {
+                iterator.remove();
             }
         }
     }
 
-    /**
-     * Дожидается завершения орбиты и схождения эндерменов.
-     *
-     * Только после получения сигнала создаётся бедрок.
-     */
-    private static void tickEndermanConvergence(
-            SequenceSession session
-    ) {
-
-        ServerLevel level =
-                session.level;
-
-        if (!CinematicEndermanOrbitManager
-                .consumeConvergenceComplete(level)) {
-
-            return;
-        }
-
-        /*
-         * CinematicBedrockClusterManager.start()
-         * вызывает EndermanOrbitManager.start().
-         *
-         * Пропускаем этот повторный запуск,
-         * поскольку схождение уже завершено.
-         */
-        CinematicEndermanOrbitManager.skipNextStart(level);
-
-        /*
-         * Теперь создаём основную бедроковую сферу.
-         *
-         * Внутри этого метода также запускается
-         * система небольших падающих бедроковых групп.
-         */
-        CinematicBedrockClusterManager.start(level);
-
-        session.stage =
-                Stage.BEDROCK_FALL;
-
-        session.elapsedTicks = 0;
-
-        OneBlockPlus.LOGGER.info(
-                "Enderman convergence completed. Bedrock cluster spawned."
-        );
-    }
-
-    /**
-     * Ожидает фактического завершения падения бедрока.
-     */
-    private static void tickBedrockFall(
-            SequenceSession session
-    ) {
-
-        if (session.infectionStarted) {
-            return;
-        }
-
-        session.elapsedTicks++;
-
-        if (session.elapsedTicks < INFECTION_DELAY_TICKS) {
-            return;
-        }
-
-        session.infectionStarted = true;
-
-        /*
-         * Метеориты прекращаются только после того,
-         * как бедроковый массив достиг поверхности.
-         */
-        CinematicMeteorWaveManager.stop(
-                session.level
-        );
-
-        /*
-         * После удара запускаем заражение мира.
-         */
-        CinematicBedrockInfectionManager.start(
-                session.level
-        );
-
-        OneBlockPlus.LOGGER.info(
-                "Bedrock impact completed. Infection started."
-        );
-    }
-
-    /**
-     * Очистка всех систем последовательности.
-     */
     private static void stopSession(
             SequenceSession session
     ) {
@@ -280,44 +178,27 @@ public final class CinematicBedrockSequenceManager {
         ServerLevel level =
                 session.level;
 
-        CinematicMeteorWaveManager.stop(level);
-
-        CinematicBedrockInfectionManager.stop(level);
-
         CinematicBedrockClusterManager.stop(level);
 
         CinematicBedrockSkyfallManager.stop(level);
 
         CinematicEndermanOrbitManager.stop(level);
 
-        CinematicAAAParticlesManager.stop(level);
+        CinematicBedrockInfectionManager.stop(level);
 
-        OneBlockPlus.LOGGER.info(
-                "Cinematic bedrock sequence stopped."
-        );
+        CinematicAAAParticlesManager.stop(level);
     }
 
-    /**
-     * Останавливает последовательность вручную.
-     */
-    public static void stop(
-            ServerLevel level
-    ) {
+    public static void stop(ServerLevel level) {
 
         SequenceSession session =
-                SESSIONS.remove(
-                        level.dimension()
-                );
+                SESSIONS.remove(level.dimension());
 
         if (session != null) {
 
             stopSession(session);
 
         } else {
-
-            CinematicMeteorWaveManager.stop(level);
-
-            CinematicBedrockInfectionManager.stop(level);
 
             CinematicBedrockClusterManager.stop(level);
 
