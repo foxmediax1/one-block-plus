@@ -309,7 +309,7 @@ public final class CinematicBedrockSkyEffectsManager {
                 level.getEntitiesOfClass(
                         Display.BlockDisplay.class,
                         searchArea,
-                        display -> display.tags().contains(
+                        display -> display.entityTags().contains(
                                 MAIN_CLUSTER_TAG
                         )
                 );
