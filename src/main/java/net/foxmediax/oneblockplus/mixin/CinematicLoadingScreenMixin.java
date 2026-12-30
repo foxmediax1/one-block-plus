@@ -16,7 +16,7 @@ public abstract class CinematicLoadingScreenMixin {
 
     /*
      * ==============================================
-     * ПОКАЗ ЗАГРУЗКИ ПОСЛЕ ТЕЛЕПОРТАЦИИ
+     * ПРОДОЛЖЕНИЕ ЗАГРУЗКИ ПОСЛЕ ТЕЛЕПОРТАЦИИ
      * ==============================================
      */
 
@@ -34,29 +34,12 @@ public abstract class CinematicLoadingScreenMixin {
             return;
         }
 
-        /*
-         * Не открываем экран в основном измерении.
-         */
         if (!client.level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
             return;
         }
 
-        /*
-         * Если предыдущий экран закрылся при смене
-         * измерения, открываем его повторно.
-         */
-        if (!(client.screen instanceof CinematicLoadingScreen)) {
-
-            client.setScreen(
-                    new CinematicLoadingScreen()
-            );
-        }
-
-        /*
-         * Переключаем надписи, сохраняя прежний дизайн.
-         */
         CinematicLoadingScreen.showCinematicPreparation(
                 client
         );
