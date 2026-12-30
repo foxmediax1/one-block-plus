@@ -1,16 +1,20 @@
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
     <meta charset="UTF-8">
+
     <meta name="aui-font-mode" content="web">
     <meta name="aui-viewport" content="mode=browser">
     <meta name="aui-mouse-events" content="intercept">
 
     <style>
+
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
+
             scrollbar-width: none !important;
             overscroll-behavior: none !important;
         }
@@ -25,194 +29,388 @@
         body {
             width: 100%;
             height: 100%;
+
+            min-width: 0;
+            min-height: 0;
+
             overflow: hidden !important;
-            background: #080f0b;
+
+            background: #000000;
+
             color: #e7edda;
+
             font-family: sans-serif;
         }
 
-        .screen {
-            width: 100%;
-            height: 100%;
+        .loading-screen {
+            position: relative;
+
             display: flex;
+
             align-items: center;
             justify-content: center;
-            position: relative;
-            overflow: hidden;
-            background:
-                    radial-gradient(
-                            ellipse at center,
-                            #1b2b1d 0%,
-                            #101b14 45%,
-                            #080f0b 100%
-                    );
-        }
 
-        .content {
-            width: min(440px, 86vw);
-            display: flex;
             flex-direction: column;
-            align-items: center;
-            text-align: center;
-            gap: 20px;
-            animation: appear 650ms ease-out both;
+
+            width: 100%;
+            height: 100%;
+
+            overflow: hidden;
+
+            background: #000000;
         }
 
-        .title {
-            color: #e6d09a;
+        .loading-content {
+            display: flex;
+
+            align-items: center;
+            justify-content: center;
+
+            flex-direction: column;
+
+            gap: 25px;
+
+            animation: content-appear 700ms ease-out both;
+        }
+
+        .loading-title {
+            color: #e1e9d1;
+
             font-size: 19px;
             font-weight: 900;
+
             letter-spacing: 3px;
-            text-shadow: 0 0 18px rgba(170, 190, 110, 0.18);
+
+            text-align: center;
+
+            text-shadow:
+                    0 0 12px rgba(151, 190, 104, 0.2);
+
+            transition: opacity 250ms ease;
         }
 
-        .subtitle {
-            color: #a4b397;
-            font-size: 12px;
-            line-height: 1.7;
-            letter-spacing: 1px;
-        }
-
-        .spinner {
+        .loading-spinner {
             position: relative;
-            width: 58px;
-            height: 58px;
-            border: 3px solid rgba(151, 190, 104, 0.13);
-            border-top-color: #b6ce83;
-            border-right-color: #718e50;
+
+            width: 54px;
+            height: 54px;
+
+            border: 4px solid rgba(151, 190, 104, 0.13);
+
+            border-top-color: #9ebd72;
+            border-right-color: #6f8e4d;
+
             border-radius: 50%;
-            animation: rotate 1.1s linear infinite;
+
+            animation: spinner-rotate 1.1s linear infinite;
         }
 
-        .spinner::before {
+        .loading-spinner::before {
             content: "";
+
             position: absolute;
-            inset: 9px;
+
+            inset: 8px;
+
             border: 2px solid rgba(151, 190, 104, 0.12);
-            border-bottom-color: #a6c078;
+
+            border-bottom-color: #819e5e;
+
             border-radius: 50%;
-            animation: reverse-rotate 1.6s linear infinite;
+
+            animation: spinner-rotate-reverse 1.6s linear infinite;
         }
 
-        .progress {
-            width: 100%;
-            height: 4px;
-            overflow: hidden;
-            border-radius: 4px;
-            background: rgba(151, 190, 104, 0.14);
-        }
+        .loading-subtitle {
+            color: #77876c;
 
-        .progress-fill {
-            height: 100%;
-            width: 36%;
-            background: linear-gradient(
-                    90deg,
-                    #6c854d,
-                    #d6bd78,
-                    #8da969
-            );
-            box-shadow: 0 0 12px rgba(177, 202, 124, 0.4);
-            animation: progress 2s ease-in-out infinite;
-        }
-
-        .stage {
-            min-height: 18px;
-            color: #c4cfad;
             font-size: 10px;
             font-weight: 800;
-            letter-spacing: 1.5px;
+
+            letter-spacing: 2px;
+
+            text-align: center;
+
+            transition: opacity 250ms ease;
+
+            min-height: 14px;
         }
 
-        .footer {
+        .loading-decoration {
             position: absolute;
-            bottom: 28px;
-            color: rgba(180, 196, 155, 0.4);
+
+            bottom: 30px;
+
+            color: rgba(145, 164, 119, 0.35);
+
             font-size: 9px;
             font-weight: 800;
-            letter-spacing: 4px;
+
+            letter-spacing: 3px;
+
+            text-align: center;
         }
 
-        @keyframes rotate {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
+        @keyframes spinner-rotate {
 
-        @keyframes reverse-rotate {
-            from { transform: rotate(360deg); }
-            to { transform: rotate(0deg); }
-        }
-
-        @keyframes progress {
-            0% {
-                transform: translateX(-120%);
+            from {
+                transform: rotate(0deg);
             }
-            100% {
-                transform: translateX(310%);
+
+            to {
+                transform: rotate(360deg);
             }
         }
 
-        @keyframes appear {
+        @keyframes spinner-rotate-reverse {
+
+            from {
+                transform: rotate(360deg);
+            }
+
+            to {
+                transform: rotate(0deg);
+            }
+        }
+
+        @keyframes content-appear {
+
             from {
                 opacity: 0;
                 transform: translateY(10px);
             }
+
             to {
                 opacity: 1;
                 transform: translateY(0);
             }
         }
+
+        @keyframes text-appear {
+
+            from {
+                opacity: 0;
+                transform: translateY(3px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .text-update {
+            animation: text-appear 300ms ease-out both;
+        }
+
     </style>
 </head>
 
-<body>
-<div class="screen">
+<body data-mode="initial">
 
-    <div class="content">
+<div class="loading-screen">
 
-        <div class="title">
-            ГЕНЕРАЦИЯ МИРА
+    <div class="loading-content">
+
+        <div
+                class="loading-title"
+                id="loading-title"
+        >
+            Загрузка игры
         </div>
 
-        <div class="subtitle">
-            Создаём отдельное измерение<br>
-            и подготавливаем вступительную сцену.
-        </div>
+        <div class="loading-spinner"></div>
 
-        <div class="spinner"></div>
-
-        <div class="progress">
-            <div class="progress-fill"></div>
-        </div>
-
-        <div class="stage" id="stage">
-            ЗАГРУЗКА ЧАНКОВ
+        <div
+                class="loading-subtitle"
+                id="loading-subtitle"
+        >
+            ПОДГОТОВКА ИГРОВОГО МИРА
         </div>
 
     </div>
 
-    <div class="footer">
+    <div class="loading-decoration">
         ONE BLOCK+
     </div>
+
 </div>
 
 <script>
-    const stages = [
-        "ЗАГРУЗКА ЧАНКОВ",
-        "АНАЛИЗ БИОМА И РЕЛЬЕФА",
-        "ПОДГОТОВКА ПОВЕРХНОСТИ",
-        "СТРОИТЕЛЬСТВО ДЕРЕВНИ",
-        "УСТАНОВКА ПОСТРОЕК И ДЕКОРАЦИЙ",
-        "УДАЛЕНИЕ ВОДЫ И СЛУЖЕБНЫХ БЛОКОВ",
-        "ПОДГОТОВКА МАРШРУТА КАМЕРЫ"
+
+    /*
+     * Этапы первоначальной подготовки отдельного мира.
+     *
+     * Начинают отображаться только после того,
+     * как Java переключит экран в режим cinematic.
+     */
+
+    const cinematicStages = [
+
+        {
+            title: "Подготовка отдельного мира",
+            subtitle: "ЗАГРУЗКА КИНЕМАТОГРАФИЧЕСКОГО ИЗМЕРЕНИЯ"
+        },
+
+        {
+            title: "Генерация мира",
+            subtitle: "ЗАГРУЗКА И ПОДГОТОВКА ЧАНКОВ"
+        },
+
+        {
+            title: "Анализ ландшафта",
+            subtitle: "ОПРЕДЕЛЕНИЕ БИОМА И ЕСТЕСТВЕННОГО РЕЛЬЕФА"
+        },
+
+        {
+            title: "Подготовка поверхности",
+            subtitle: "ФОРМИРОВАНИЕ И ОЧИСТКА ТЕРРИТОРИИ"
+        },
+
+        {
+            title: "Создание деревни",
+            subtitle: "РАЗМЕЩЕНИЕ ДОМОВ И ДОРОГ"
+        },
+
+        {
+            title: "Подготовка окружения",
+            subtitle: "УСТАНОВКА РАСТИТЕЛЬНОСТИ И ЖИТЕЛЕЙ"
+        },
+
+        {
+            title: "Подготовка мира",
+            subtitle: "УДАЛЕНИЕ ВОДЫ И СЛУЖЕБНЫХ БЛОКОВ"
+        },
+
+        {
+            title: "Завершение загрузки",
+            subtitle: "ПОДГОТОВКА КИНЕМАТОГРАФИЧЕСКОЙ КАМЕРЫ"
+        }
+
     ];
 
     let currentStage = 0;
-    const stageElement = document.getElementById("stage");
 
-    setInterval(() => {
-        currentStage = (currentStage + 1) % stages.length;
-        stageElement.textContent = stages[currentStage];
-    }, 2400);
+    let cinematicAnimationStarted = false;
+
+    let cinematicTimer = null;
+
+    const loadingTitle =
+        document.getElementById("loading-title");
+
+    const loadingSubtitle =
+        document.getElementById("loading-subtitle");
+
+    function updateText(element, value) {
+
+        if (!element) {
+            return;
+        }
+
+        element.classList.remove("text-update");
+
+        /*
+         * Перезапуск CSS-анимации текста.
+         */
+        void element.offsetWidth;
+
+        element.textContent = value;
+
+        element.classList.add("text-update");
+    }
+
+    function showCinematicStage(index) {
+
+        const stage =
+            cinematicStages[index];
+
+        if (!stage) {
+            return;
+        }
+
+        updateText(
+            loadingTitle,
+            stage.title
+        );
+
+        updateText(
+            loadingSubtitle,
+            stage.subtitle
+        );
+    }
+
+    function startCinematicLoading() {
+
+        if (cinematicAnimationStarted) {
+            return;
+        }
+
+        cinematicAnimationStarted = true;
+
+        currentStage = 0;
+
+        showCinematicStage(currentStage);
+
+        cinematicTimer = setInterval(() => {
+
+            currentStage++;
+
+            if (currentStage >= cinematicStages.length) {
+                currentStage = 0;
+            }
+
+            showCinematicStage(currentStage);
+
+        }, 2600);
+    }
+
+    /*
+     * Java меняет data-mode после телепортации.
+     * До этого момента остаётся первоначальная надпись
+     * «Загрузка игры».
+     */
+
+    function checkLoadingMode() {
+
+        const mode =
+            document.body.getAttribute("data-mode");
+
+        if (mode === "cinematic") {
+            startCinematicLoading();
+        }
+    }
+
+    /*
+     * MutationObserver отслеживает изменение режима.
+     */
+
+    if (typeof MutationObserver !== "undefined") {
+
+        const observer =
+            new MutationObserver(checkLoadingMode);
+
+        observer.observe(
+            document.body,
+            {
+                attributes: true,
+                attributeFilter: ["data-mode"]
+            }
+        );
+    }
+
+    /*
+     * Дополнительная проверка нужна на случай,
+     * если HTML загрузился позже изменения режима.
+     */
+
+    setInterval(
+        checkLoadingMode,
+        350
+    );
+
+    checkLoadingMode();
+
 </script>
+
 </body>
 </html>
