@@ -2,6 +2,7 @@ package net.foxmediax.oneblockplus.core;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 
@@ -845,7 +846,10 @@ public final class CinematicBedrockSkyEffectsManager {
 
         sendParticles(
                 level,
-                ParticleTypes.FLASH,
+                ColorParticleOption.create(
+                        ParticleTypes.FLASH,
+                        0xA8D9FF
+                ),
                 position,
                 1,
                 0.0D,
