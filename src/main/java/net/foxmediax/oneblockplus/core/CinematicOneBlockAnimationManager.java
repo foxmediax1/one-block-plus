@@ -1,5 +1,9 @@
 package net.foxmediax.oneblockplus.core;
 
+import dev.chocoboy.cascade.Vfx;
+import dev.chocoboy.cascade.engine.emitter.ShapeSpec;
+import dev.chocoboy.cascade.engine.tween.Easings;
+
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.particles.ParticleOptions;
@@ -52,8 +56,6 @@ public final class CinematicOneBlockAnimationManager {
         private final Display.BlockDisplay display;
 
         private int age;
-
-        private double rotation;
 
         private AnimationSession(
                 ServerLevel level,
@@ -130,12 +132,15 @@ public final class CinematicOneBlockAnimationManager {
             return;
         }
 
-        SESSIONS.put(
-                level.dimension(),
+        AnimationSession session =
                 new AnimationSession(
                         level,
                         display
-                )
+                );
+
+        SESSIONS.put(
+                level.dimension(),
+                session
         );
 
         Vec3 position =
@@ -145,73 +150,88 @@ public final class CinematicOneBlockAnimationManager {
                         BLOCK_Z + 0.5D
                 );
 
-        /*
-         * Первая вспышка появления.
-         */
-        sendParticles(
+        Vfx.emitter()
+                .shape(ShapeSpec.sphere(0.75F))
+                .count(120)
+                .lifetime(48)
+                .speed(0.10F)
+                .size(0.20F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0x69CFFF,
+                        0xE8FFFF,
+                        0xFFFFFF
+                )
+                .trail(4)
+                .play(
+                        level,
+                        position
+                );
+
+        Vfx.emitter()
+                .shape(ShapeSpec.ring(1.35F))
+                .count(72)
+                .lifetime(64)
+                .speed(0.035F)
+                .size(0.12F, 0.0F, Easings.EASE_OUT_QUAD)
+                .gradient(
+                        Easings.LINEAR,
+                        0x73DFFF,
+                        0xFFFFFF
+                )
+                .orbit()
+                .play(
+                        level,
+                        position
+                );
+
+        Vfx.dome(
                 level,
-                ParticleTypes.FLASH,
                 position,
-                1,
-                0.0D,
-                0.0D,
-                0.0D,
-                0.0D
+                1.9F,
+                0x79DFFF,
+                60
+        );
+
+        Vfx.light(
+                level,
+                position,
+                0x83E8FF,
+                3.0F,
+                70
         );
 
         sendParticles(
                 level,
                 ParticleTypes.END_ROD,
                 position,
-                65,
-                1.0D,
-                1.0D,
-                1.0D,
-                0.055D
+                50,
+                0.9D,
+                0.9D,
+                0.9D,
+                0.04D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.PORTAL,
                 position,
-                90,
-                1.2D,
-                1.2D,
-                1.2D,
-                0.12D
+                70,
+                1.0D,
+                1.0D,
+                1.0D,
+                0.1D
         );
 
         sendParticles(
                 level,
                 ParticleTypes.ELECTRIC_SPARK,
                 position,
-                55,
-                1.0D,
-                1.0D,
-                1.0D,
-                0.16D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.SOUL_FIRE_FLAME,
-                position,
-                30,
+                45,
                 0.8D,
                 0.8D,
                 0.8D,
-                0.06D
-        );
-
-        sendParticles(
-                level,
-                ParticleTypes.CLOUD,
-                position,
-                20,
-                0.8D,
-                0.8D,
-                0.8D,
-                0.035D
+                0.12D
         );
 
         OneBlockPlus.LOGGER.info(
@@ -249,272 +269,163 @@ public final class CinematicOneBlockAnimationManager {
 
             session.age++;
 
-            updateBlockMovement(session);
+            /*
+             * Плавное парение без резкой дрожи.
+             */
+            double phase =
+                    session.age * 0.025D;
 
-            updateOrbitingParticles(session);
+            double x =
+                    BLOCK_X
+                            + Math.sin(phase) * 0.025D;
 
-            updateEnergyRings(session);
-        }
-    }
+            double y =
+                    BLOCK_Y
+                            + Math.sin(session.age * 0.035D) * 0.07D;
 
-    /**
-     * Плавное вращение и парение.
-     */
-    private static void updateBlockMovement(
-            AnimationSession session
-    ) {
+            double z =
+                    BLOCK_Z
+                            + Math.cos(phase) * 0.025D;
 
-        int age =
-                session.age;
+            session.display.setPos(
+                    x,
+                    y,
+                    z
+            );
 
-        /*
-         * Сразу после появления блок вращается быстрее,
-         * затем замедляется и переходит в спокойное движение.
-         */
-        double rotationSpeed =
-                age < 180
-                        ? 1.15D
-                        : 0.34D;
+            /*
+             * Медленное непрерывное вращение блока.
+             */
+            session.display.setYRot(
+                    (float) (session.age * 0.55D)
+            );
 
-        session.rotation +=
-                rotationSpeed;
+            session.display.setXRot(
+                    (float) (
+                            Math.sin(session.age * 0.018D) * 3.5D
+                    )
+            );
 
-        double verticalBob =
-                Math.sin(age * 0.075D) * 0.22D
-                        + Math.sin(age * 0.027D) * 0.08D;
-
-        double horizontalBob =
-                0.055D;
-
-        double x =
-                BLOCK_X
-                        + Math.sin(age * 0.035D)
-                        * horizontalBob;
-
-        double y =
-                BLOCK_Y + verticalBob;
-
-        double z =
-                BLOCK_Z
-                        + Math.cos(age * 0.035D)
-                        * horizontalBob;
-
-        session.display.setPos(
-                x,
-                y,
-                z
-        );
-
-        session.display.setYRot(
-                (float) (
-                        session.rotation
-                                + Math.sin(age * 0.045D) * 7.0D
-                )
-        );
-
-        session.display.setXRot(
-                (float) (
-                        Math.sin(age * 0.052D) * 9.0D
-                )
-        );
-
-        session.display.needsSync = true;
-    }
-
-    /**
-     * Частицы движутся вокруг блока по трём осям.
-     */
-    private static void updateOrbitingParticles(
-            AnimationSession session
-    ) {
-
-        int age =
-                session.age;
-
-        if (age % 2 != 0) {
-            return;
-        }
-
-        Vec3 center =
-                getBlockCenter(session);
-
-        double phase =
-                age * 0.09D;
-
-        double pulse =
-                0.5D
-                        + Math.sin(age * 0.045D) * 0.5D;
-
-        double radius =
-                1.05D + pulse * 0.32D;
-
-        for (int i = 0; i < 4; i++) {
-
-            double angle =
-                    phase + Math.PI * 2.0D * i / 4.0D;
+            session.display.needsSync = true;
 
             Vec3 position =
                     new Vec3(
-                            center.x
-                                    + Math.cos(angle) * radius,
-                            center.y
-                                    + Math.sin(
-                                    age * 0.065D + i * 1.4D
-                            ) * 0.72D,
-                            center.z
-                                    + Math.sin(angle) * radius
+                            x + 0.5D,
+                            y + 0.5D,
+                            z + 0.5D
                     );
 
-            sendParticles(
-                    session.level,
-                    ParticleTypes.END_ROD,
-                    position,
-                    1,
-                    0.025D,
-                    0.025D,
-                    0.025D,
-                    0.008D
-            );
+            /*
+             * Энергетическое кольцо под блоком.
+             */
+            if (session.age % 32 == 0) {
 
-            if (i % 2 == 0) {
+                Vfx.emitter()
+                        .shape(ShapeSpec.ring(1.25F))
+                        .count(36)
+                        .lifetime(34)
+                        .speed(0.04F)
+                        .size(0.10F, 0.0F, Easings.EASE_OUT_QUAD)
+                        .gradient(
+                                Easings.LINEAR,
+                                0x73DFFF,
+                                0xFFFFFF
+                        )
+                        .orbit()
+                        .play(
+                                session.level,
+                                position
+                        );
+            }
+
+            /*
+             * Периодическое расширение энергетической оболочки.
+             */
+            if (session.age % 72 == 0) {
+
+                Vfx.dome(
+                        session.level,
+                        position,
+                        1.8F,
+                        0x8BEAFF,
+                        32
+                );
+
+                Vfx.light(
+                        session.level,
+                        position,
+                        0x8BEAFF,
+                        2.5F,
+                        40
+                );
+            }
+
+            /*
+             * Световой вертикальный импульс.
+             */
+            if (session.age % 120 == 0) {
+
+                Vec3 beamStart =
+                        position.add(
+                                0.0D,
+                                2.8D,
+                                0.0D
+                        );
+
+                Vfx.beam()
+                        .color(0xD9FAFF)
+                        .width(0.08F)
+                        .arc(0.18F)
+                        .segments(10)
+                        .play(
+                                session.level,
+                                beamStart,
+                                position
+                        );
+            }
+
+            if (session.age % 5 == 0) {
 
                 sendParticles(
                         session.level,
                         ParticleTypes.ELECTRIC_SPARK,
                         position,
-                        2,
-                        0.045D,
-                        0.045D,
-                        0.045D,
-                        0.025D
+                        4,
+                        0.55D,
+                        0.55D,
+                        0.55D,
+                        0.06D
                 );
             }
-        }
-    }
 
-    /**
-     * Периодические кольца энергии вокруг блока.
-     */
-    private static void updateEnergyRings(
-            AnimationSession session
-    ) {
-
-        int age =
-                session.age;
-
-        Vec3 center =
-                getBlockCenter(session);
-
-        if (age % 8 == 0) {
-
-            double radius =
-                    1.15D
-                            + Math.sin(age * 0.04D) * 0.2D;
-
-            double rotation =
-                    age * 0.035D;
-
-            for (int i = 0; i < 12; i++) {
-
-                double angle =
-                        rotation
-                                + Math.PI * 2.0D * i / 12.0D;
-
-                Vec3 position =
-                        new Vec3(
-                                center.x + Math.cos(angle) * radius,
-                                center.y
-                                        + Math.sin(angle * 2.0D) * 0.12D,
-                                center.z + Math.sin(angle) * radius
-                        );
+            if (session.age % 15 == 0) {
 
                 sendParticles(
                         session.level,
                         ParticleTypes.PORTAL,
                         position,
-                        1,
-                        0.025D,
-                        0.025D,
-                        0.025D,
-                        0.012D
+                        5,
+                        0.65D,
+                        0.65D,
+                        0.65D,
+                        0.05D
                 );
+            }
 
-                if (i % 3 == 0) {
+            if (session.age % 25 == 0) {
 
-                    sendParticles(
-                            session.level,
-                            ParticleTypes.CLOUD,
-                            position,
-                            1,
-                            0.025D,
-                            0.025D,
-                            0.025D,
-                            0.005D
-                    );
-                }
+                sendParticles(
+                        session.level,
+                        ParticleTypes.END_ROD,
+                        position,
+                        4,
+                        0.45D,
+                        0.6D,
+                        0.45D,
+                        0.035D
+                );
             }
         }
-
-        if (age % 20 == 0) {
-
-            sendParticles(
-                    session.level,
-                    ParticleTypes.END_ROD,
-                    center,
-                    10,
-                    0.9D,
-                    0.8D,
-                    0.9D,
-                    0.055D
-            );
-
-            sendParticles(
-                    session.level,
-                    ParticleTypes.ELECTRIC_SPARK,
-                    center,
-                    12,
-                    0.75D,
-                    0.75D,
-                    0.75D,
-                    0.1D
-            );
-        }
-
-        if (age % 60 == 0) {
-
-            sendParticles(
-                    session.level,
-                    ParticleTypes.FLASH,
-                    center,
-                    1,
-                    0.0D,
-                    0.0D,
-                    0.0D,
-                    0.0D
-            );
-
-            sendParticles(
-                    session.level,
-                    ParticleTypes.PORTAL,
-                    center,
-                    30,
-                    1.4D,
-                    1.2D,
-                    1.4D,
-                    0.14D
-            );
-        }
-    }
-
-    private static Vec3 getBlockCenter(
-            AnimationSession session
-    ) {
-
-        return new Vec3(
-                session.display.getX() + 0.5D,
-                session.display.getY() + 0.5D,
-                session.display.getZ() + 0.5D
-        );
     }
 
     private static <T extends ParticleOptions> void sendParticles(
