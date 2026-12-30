@@ -11,7 +11,7 @@ fill ~10 ~ ~18 ~25 ~ ~18 minecraft:coarse_dirt
 fill ~25 ~ ~18 ~25 ~ ~23 minecraft:gravel
 
 # ==========================================
-# НЕБОЛЬШОЙ ПРУД
+# ЗЕЛЁНАЯ КЛУМБА ВМЕСТО ПРУДА
 # ==========================================
 
 fill ~3 ~-1 ~21 ~6 ~-1 ~23 minecraft:stone_bricks
@@ -21,10 +21,11 @@ fill ~2 ~ ~24 ~7 ~ ~24 minecraft:mossy_stone_bricks
 fill ~2 ~ ~21 ~2 ~ ~23 minecraft:mossy_stone_bricks
 fill ~7 ~ ~21 ~7 ~ ~23 minecraft:mossy_stone_bricks
 
-fill ~3 ~ ~21 ~6 ~ ~23 minecraft:water
+fill ~3 ~ ~21 ~6 ~ ~23 minecraft:moss_block
 
-setblock ~4 ~1 ~22 minecraft:lily_pad
-setblock ~6 ~1 ~21 minecraft:lily_pad
+setblock ~4 ~1 ~22 minecraft:fern
+setblock ~5 ~1 ~22 minecraft:blue_orchid
+setblock ~4 ~1 ~23 minecraft:oxeye_daisy
 
 setblock ~1 ~ ~21 minecraft:mossy_cobblestone
 setblock ~1 ~ ~23 minecraft:mossy_cobblestone
@@ -35,33 +36,22 @@ setblock ~8 ~ ~23 minecraft:mossy_cobblestone
 # ДЕРЕВЬЯ ВОКРУГ ПАСЕКИ
 # ==========================================
 
-# Дуб в западной части цветочной рощи.
 place feature minecraft:oak ~11 ~ ~20
-
-# Берёза в центре рощи.
 place feature minecraft:birch ~17 ~ ~24
-
-# Большой дуб за восточной стороной пасеки.
 place feature minecraft:fancy_oak ~31 ~ ~20
 
 # ==========================================
 # ОГОРОЖЕННАЯ ПАСЕКА
 # ==========================================
 
-# Западное ограждение.
 fill ~9 ~1 ~19 ~9 ~1 ~29 minecraft:oak_fence
-
-# Восточное ограждение.
 fill ~27 ~1 ~19 ~27 ~1 ~29 minecraft:oak_fence
 
-# Северная сторона.
 fill ~9 ~1 ~29 ~27 ~1 ~29 minecraft:oak_fence
 
-# Южная сторона с проходом.
 fill ~9 ~1 ~19 ~17 ~1 ~19 minecraft:oak_fence
 fill ~19 ~1 ~19 ~27 ~1 ~19 minecraft:oak_fence
 
-# Вход с парковой дорожки.
 setblock ~18 ~1 ~19 minecraft:oak_fence_gate[facing=south]
 
 fill ~18 ~ ~18 ~18 ~ ~19 minecraft:coarse_dirt
@@ -70,20 +60,15 @@ fill ~18 ~ ~18 ~18 ~ ~19 minecraft:coarse_dirt
 # ДЕРЕВЯННЫЙ НАВЕС ДЛЯ УЛЬЕВ
 # ==========================================
 
-# Четыре опорных столба.
 fill ~19 ~1 ~22 ~19 ~4 ~22 minecraft:stripped_oak_log
 fill ~25 ~1 ~22 ~25 ~4 ~22 minecraft:stripped_oak_log
 
 fill ~19 ~1 ~26 ~19 ~4 ~26 minecraft:stripped_oak_log
 fill ~25 ~1 ~26 ~25 ~4 ~26 minecraft:stripped_oak_log
 
-# Крыша.
 fill ~19 ~5 ~22 ~25 ~5 ~26 minecraft:oak_slab[type=bottom]
 
-# Передняя декоративная балка.
 fill ~20 ~4 ~22 ~24 ~4 ~22 minecraft:oak_fence
-
-# Задняя декоративная балка.
 fill ~20 ~4 ~26 ~24 ~4 ~26 minecraft:oak_fence
 
 # ==========================================
@@ -106,7 +91,6 @@ setblock ~25 ~1 ~24 minecraft:barrel[facing=west]
 setblock ~20 ~1 ~25 minecraft:hay_block
 setblock ~25 ~1 ~25 minecraft:hay_block
 
-# Костёр создаёт дым под навесом.
 setblock ~22 ~1 ~24 minecraft:campfire[lit=true]
 
 # ==========================================
@@ -123,24 +107,20 @@ setblock ~25 ~7 ~26 minecraft:lantern[hanging=true]
 # ЦВЕТОЧНЫЕ УЧАСТКИ ПАСЕКИ
 # ==========================================
 
-# Северная клумба.
 setblock ~11 ~1 ~27 minecraft:poppy
 setblock ~12 ~1 ~28 minecraft:dandelion
 setblock ~13 ~1 ~27 minecraft:cornflower
 setblock ~14 ~1 ~28 minecraft:azure_bluet
 setblock ~15 ~1 ~27 minecraft:oxeye_daisy
 
-# Западная клумба.
 setblock ~10 ~1 ~22 minecraft:allium
 setblock ~10 ~1 ~24 minecraft:pink_tulip
 setblock ~11 ~1 ~25 minecraft:blue_orchid
 
-# Южная клумба.
 setblock ~14 ~1 ~27 minecraft:orange_tulip
 setblock ~16 ~1 ~27 minecraft:poppy
 setblock ~17 ~1 ~26 minecraft:cornflower
 
-# Восточная клумба.
 setblock ~26 ~1 ~22 minecraft:dandelion
 setblock ~26 ~1 ~24 minecraft:azure_bluet
 setblock ~26 ~1 ~27 minecraft:oxeye_daisy
