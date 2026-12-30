@@ -8,7 +8,9 @@
 	"client": [
 		"CreateWorldScreenMixin",
 		"WorldCreationUiStateMixin",
-		"CinematicNarrationHudMixin"
+		"CinematicNarrationHudMixin",
+		"CinematicApocalypseFadeMixin",
+		"CinematicCameraFovMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
