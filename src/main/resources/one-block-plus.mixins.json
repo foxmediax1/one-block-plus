@@ -7,16 +7,14 @@
 		"CinematicParticleReplacementMixin",
 		"CinematicAAALightningSuppressMixin",
 		"CinematicBedrockSkyLightningSuppressMixin",
-		"CinematicDisableWaterIslandMixin",
-		"CinematicLightningCraterMixin",
-		"CinematicBedrockAnimationMixin",
-		"CinematicBedrockTimingMixin",
+		"CinematicInstantWorldShatterMixin",
 		"CinematicSurfaceBeaconMixin",
 		"CinematicSurfaceCacheCaptureMixin"
 	],
 	"client": [
 		"CreateWorldScreenMixin",
 		"WorldCreationUiStateMixin",
+		"WorldSelectionListWorldIconMixin",
 		"CinematicNarrationHudMixin",
 		"CinematicCameraFovMixin",
 		"CinematicSceneOrchestrationMixin",
@@ -24,10 +22,7 @@
 		"CinematicCameraShakeMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
-		"CinematicCameraWaterCleanupMixin",
-		"CinematicLoadingScreenMixin",
-		"CinematicNarratorPanelLayoutMixin",
-		"CinematicNarrationDelayMixin"
+		"CinematicCameraWaterCleanupMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
