@@ -12,10 +12,22 @@ gamerule minecraft:advance_weather false
 gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing true
 
-# Сначала устанавливаем дома.
+# --------------------------------------------------
+# ДОМА И УЛИЦЫ
+# --------------------------------------------------
+
 function one-block-plus:cinematic/intro/build_village
 
-# Затем ферму, пасеку, парк, жителей и декорации.
+# --------------------------------------------------
+# ФЕРМА, ПАСЕКА И ПАРК
+# --------------------------------------------------
+
 function one-block-plus:cinematic/intro/build_gardens
 
-tellraw @a {"text":"One Block+: строительство завершено. Картины удалены.","color":"green"}
+# --------------------------------------------------
+# ДОПОЛНИТЕЛЬНОЕ ОЗЕЛЕНЕНИЕ
+# --------------------------------------------------
+
+function one-block-plus:cinematic/intro/build_village_greenery
+
+tellraw @a {"text":"One Block+: строительство деревни и озеленение завершены.","color":"green"}
