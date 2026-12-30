@@ -38,8 +38,9 @@
 		"cascade": ">=1.0.0"
 	},
 	"suggests": {
-		"aaa_particles": ">=2.2.3",
+		"aaa_particles": ">=2.3.4",
 		"aaa_particles_world": ">=2.0.0",
-		"architectury": ">=20.1.17"
+		"architectury": ">=20.1.17",
+		"sky_aesthetics": ">=2.2.0"
 	}
 }
