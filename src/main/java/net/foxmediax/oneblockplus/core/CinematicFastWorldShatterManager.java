@@ -1,5 +1,6 @@
 package net.foxmediax.oneblockplus.core;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.BlockPos;
@@ -12,8 +13,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
-
 import net.minecraft.world.phys.AABB;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -21,71 +22,62 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
+import java.util.Set;
 
 public final class CinematicFastWorldShatterManager {
 
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    /*
-     * Радиус соответствует области,
-     * которую загружает CinematicWorldBuildManager.
-     */
-    private static final int CHUNK_LOAD_RADIUS = 88;
+    private static final int DESTRUCTION_RADIUS = 3000;
+
+    private static final long DESTRUCTION_RADIUS_SQUARED =
+            (long) DESTRUCTION_RADIUS * DESTRUCTION_RADIUS;
 
     private static final int MIN_CHUNK_X =
             Math.floorDiv(
-                    CENTER_X - CHUNK_LOAD_RADIUS,
+                    CENTER_X - DESTRUCTION_RADIUS,
                     16
             );
 
     private static final int MAX_CHUNK_X =
             Math.floorDiv(
-                    CENTER_X + CHUNK_LOAD_RADIUS,
+                    CENTER_X + DESTRUCTION_RADIUS,
                     16
             );
 
     private static final int MIN_CHUNK_Z =
             Math.floorDiv(
-                    CENTER_Z - CHUNK_LOAD_RADIUS,
+                    CENTER_Z - DESTRUCTION_RADIUS,
                     16
             );
 
     private static final int MAX_CHUNK_Z =
             Math.floorDiv(
-                    CENTER_Z + CHUNK_LOAD_RADIUS,
+                    CENTER_Z + DESTRUCTION_RADIUS,
                     16
             );
 
-    /*
-     * Центральную площадку радиусом 8 блоков
-     * сохраняем для маяка и камеры.
-     */
-    private static final int KEEP_RADIUS = 8;
+    private static final int SCAN_CHUNKS_PER_TICK = 8192;
 
-    /*
-     * Ограничиваем обработку одного тика.
-     * Это не даёт уничтожению остановить сервер.
-     */
-    private static final int MAX_BLOCKS_PER_TICK = 50_000;
+    private static final int MAX_BLOCKS_PER_TICK = 90_000;
 
     private static final long MAX_NANOS_PER_TICK =
             12_000_000L;
 
-    private static final int MIN_X =
-            MIN_CHUNK_X * 16;
+    /*
+     * Сохраняем платформу маяка 17x17 блоков.
+     * Земля ниже платформы не сохраняется.
+     */
+    private static final int BEACON_KEEP_RADIUS = 8;
 
-    private static final int MAX_X =
-            MAX_CHUNK_X * 16 + 15;
-
-    private static final int MIN_Z =
-            MIN_CHUNK_Z * 16;
-
-    private static final int MAX_Z =
-            MAX_CHUNK_Z * 16 + 15;
+    private static final List<ChunkCoordinate> ORDERED_CHUNKS =
+            createChunkOrder();
 
     private static final Map<
             ResourceKey<Level>,
@@ -97,11 +89,11 @@ public final class CinematicFastWorldShatterManager {
     private CinematicFastWorldShatterManager() {
     }
 
-    /*
-     * ==============================================
-     * ЗАДАЧА ОЧИСТКИ ОДНОЙ КОЛОНКИ
-     * ==============================================
-     */
+    private record ChunkCoordinate(
+            int x,
+            int z
+    ) {
+    }
 
     private static final class ColumnTask {
 
@@ -111,6 +103,8 @@ public final class CinematicFastWorldShatterManager {
         private final int maxY;
 
         private int nextY;
+
+        private final long distanceSquared;
 
         private ColumnTask(
                 int x,
@@ -124,6 +118,12 @@ public final class CinematicFastWorldShatterManager {
 
             this.nextY = minY;
             this.maxY = maxY;
+
+            long dx = x - CENTER_X;
+            long dz = z - CENTER_Z;
+
+            this.distanceSquared =
+                    dx * dx + dz * dz;
         }
 
         private boolean isComplete() {
@@ -131,34 +131,85 @@ public final class CinematicFastWorldShatterManager {
         }
     }
 
-    /*
-     * ==============================================
-     * СЕССИЯ УНИЧТОЖЕНИЯ
-     * ==============================================
-     */
-
     private static final class ShatterSession {
 
         private final ServerLevel level;
 
-        private final List<ColumnTask> columns;
+        private final PriorityQueue<ColumnTask> columns =
+                new PriorityQueue<>(
+                        Comparator.comparingLong(
+                                task -> task.distanceSquared
+                        )
+                );
 
-        private int columnIndex;
+        private final Set<Long> scannedChunks =
+                new HashSet<>();
+
+        private int scanIndex;
+
+        private boolean scanComplete;
 
         private long changedBlocks;
 
-        private ShatterSession(
-                ServerLevel level,
-                List<ColumnTask> columns
-        ) {
-
+        private ShatterSession(ServerLevel level) {
             this.level = level;
-            this.columns = columns;
         }
 
         private boolean isComplete() {
-            return columnIndex >= columns.size();
+
+            return scanComplete
+                    && columns.isEmpty();
         }
+    }
+
+    /*
+     * ==============================================
+     * СОЗДАНИЕ РАДИАЛЬНОГО ПОРЯДКА ЧАНКОВ
+     * ==============================================
+     */
+
+    private static List<ChunkCoordinate> createChunkOrder() {
+
+        List<ChunkCoordinate> chunks =
+                new ArrayList<>();
+
+        for (int chunkX = MIN_CHUNK_X;
+             chunkX <= MAX_CHUNK_X;
+             chunkX++) {
+
+            for (int chunkZ = MIN_CHUNK_Z;
+                 chunkZ <= MAX_CHUNK_Z;
+                 chunkZ++) {
+
+                chunks.add(
+                        new ChunkCoordinate(
+                                chunkX,
+                                chunkZ
+                        )
+                );
+            }
+        }
+
+        int centerChunkX =
+                Math.floorDiv(CENTER_X, 16);
+
+        int centerChunkZ =
+                Math.floorDiv(CENTER_Z, 16);
+
+        chunks.sort(
+                Comparator.comparingLong(chunk -> {
+
+                    long dx =
+                            chunk.x() - centerChunkX;
+
+                    long dz =
+                            chunk.z() - centerChunkZ;
+
+                    return dx * dx + dz * dz;
+                })
+        );
+
+        return List.copyOf(chunks);
     }
 
     /*
@@ -177,10 +228,64 @@ public final class CinematicFastWorldShatterManager {
                 CinematicFastWorldShatterManager::tick
         );
 
+        ServerChunkEvents.CHUNK_LOAD.register(
+                CinematicFastWorldShatterManager::onChunkLoad
+        );
+
         registered = true;
 
         OneBlockPlus.LOGGER.info(
-                "Progressive cinematic world shatter manager registered."
+                "Cinematic 3000-block world shatter manager registered."
+        );
+    }
+
+    /*
+     * ==============================================
+     * ОБРАБОТКА НОВЫХ ЧАНКОВ
+     * ==============================================
+     */
+
+    private static void onChunkLoad(
+            ServerLevel level,
+            LevelChunk chunk,
+            boolean generated
+    ) {
+
+        if (!level.dimension().equals(
+                CinematicDimensionManager.DIMENSION_KEY
+        )) {
+            return;
+        }
+
+        ShatterSession session =
+                SESSIONS.get(level.dimension());
+
+        if (session == null) {
+            return;
+        }
+
+        var position = chunk.getPos();
+
+        int chunkX = position.x;
+        int chunkZ = position.z;
+
+        if (!chunkIntersectsRadius(chunkX, chunkZ)) {
+            return;
+        }
+
+        long key =
+                chunkKey(chunkX, chunkZ);
+
+        if (!session.scannedChunks.add(key)) {
+            return;
+        }
+
+        addChunkColumns(
+                session,
+                new ChunkCoordinate(
+                        chunkX,
+                        chunkZ
+                )
         );
     }
 
@@ -209,168 +314,16 @@ public final class CinematicFastWorldShatterManager {
             return;
         }
 
-        long startTime =
-                System.nanoTime();
-
-        List<ColumnTask> tasks =
-                createColumnTasks(level);
-
         SESSIONS.put(
                 level.dimension(),
-                new ShatterSession(
-                        level,
-                        tasks
-                )
+                new ShatterSession(level)
         );
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic world destruction started. Loaded columns: {}, preparation: {} ms.",
-                tasks.size(),
-                (System.nanoTime() - startTime) / 1_000_000L
+                "Cinematic world destruction started. Radius: {} blocks. Chunk coordinates: {}.",
+                DESTRUCTION_RADIUS,
+                ORDERED_CHUNKS.size()
         );
-    }
-
-    /*
-     * ==============================================
-     * СОЗДАНИЕ СПИСКА КОЛОНОК
-     * ==============================================
-     */
-
-    private static List<ColumnTask> createColumnTasks(
-            ServerLevel level
-    ) {
-
-        List<ColumnTask> tasks =
-                new ArrayList<>(144 * 256);
-
-        int minY =
-                level.getMinY();
-
-        int maxWorldY =
-                level.getMaxY() - 1;
-
-        for (int chunkX = MIN_CHUNK_X;
-             chunkX <= MAX_CHUNK_X;
-             chunkX++) {
-
-            for (int chunkZ = MIN_CHUNK_Z;
-                 chunkZ <= MAX_CHUNK_Z;
-                 chunkZ++) {
-
-                /*
-                 * Не загружаем новые чанки ради разрушения.
-                 */
-                if (!level.hasChunk(chunkX, chunkZ)) {
-                    continue;
-                }
-
-                /*
-                 * Используем кеш исходной поверхности,
-                 * если он был создан до заражения бедроком.
-                 */
-                CinematicWorldSurfaceCache.captureChunk(
-                        level,
-                        chunkX,
-                        chunkZ
-                );
-
-                int chunkMinX =
-                        chunkX * 16;
-
-                int chunkMinZ =
-                        chunkZ * 16;
-
-                for (int localX = 0;
-                     localX < 16;
-                     localX++) {
-
-                    for (int localZ = 0;
-                         localZ < 16;
-                         localZ++) {
-
-                        int x =
-                                chunkMinX + localX;
-
-                        int z =
-                                chunkMinZ + localZ;
-
-                        /*
-                         * Центральную площадку не уничтожаем.
-                         */
-                        if (Math.abs(x - CENTER_X) <= KEEP_RADIUS
-                                && Math.abs(z - CENTER_Z) <= KEEP_RADIUS) {
-
-                            continue;
-                        }
-
-                        int currentTopY =
-                                level.getHeight(
-                                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                                        x,
-                                        z
-                                ) - 1;
-
-                        int originalTopY =
-                                CinematicWorldSurfaceCache.getHighestBlockY(
-                                        level,
-                                        x,
-                                        z
-                                ) - 1;
-
-                        /*
-                         * Берём самую высокую из исходной
-                         * и текущей поверхностей.
-                         *
-                         * Это позволяет очистить и старый рельеф,
-                         * и блоки заражения бедроком.
-                         */
-                        int maxY =
-                                Math.max(
-                                        currentTopY,
-                                        originalTopY
-                                );
-
-                        maxY =
-                                Math.min(
-                                        maxWorldY,
-                                        maxY
-                                );
-
-                        if (maxY < minY) {
-                            continue;
-                        }
-
-                        tasks.add(
-                                new ColumnTask(
-                                        x,
-                                        z,
-                                        minY,
-                                        maxY
-                                )
-                        );
-                    }
-                }
-            }
-        }
-
-        /*
-         * Сначала очищаем область около центра,
-         * затем постепенно распространяемся к краям.
-         */
-        tasks.sort(
-                Comparator.comparingLong(task -> {
-
-                    long dx =
-                            task.x - CENTER_X;
-
-                    long dz =
-                            task.z - CENTER_Z;
-
-                    return dx * dx + dz * dz;
-                })
-        );
-
-        return tasks;
     }
 
     /*
@@ -399,30 +352,212 @@ public final class CinematicFastWorldShatterManager {
                 continue;
             }
 
-            processSession(session);
+            scanLoadedChunks(session);
 
-            if (session.isComplete()) {
+            if (session.scanComplete) {
+                processColumns(session);
+            }
 
-                finish(session.level);
+            if (!session.isComplete()) {
+                continue;
+            }
 
-                OneBlockPlus.LOGGER.info(
-                        "Cinematic world destruction completed. Columns: {}, removed blocks: {}.",
-                        session.columns.size(),
-                        session.changedBlocks
+            finish(session.level);
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic world destruction completed. Removed blocks: {}.",
+                    session.changedBlocks
+            );
+
+            iterator.remove();
+        }
+    }
+
+    /*
+     * ==============================================
+     * СКАНИРОВАНИЕ ЧАНКОВ
+     * ==============================================
+     */
+
+    private static void scanLoadedChunks(
+            ShatterSession session
+    ) {
+
+        int scanned = 0;
+
+        while (session.scanIndex < ORDERED_CHUNKS.size()
+                && scanned < SCAN_CHUNKS_PER_TICK) {
+
+            ChunkCoordinate chunk =
+                    ORDERED_CHUNKS.get(
+                            session.scanIndex++
+                    );
+
+            scanned++;
+
+            if (!chunkIntersectsRadius(
+                    chunk.x(),
+                    chunk.z()
+            )) {
+                continue;
+            }
+
+            if (!session.level.hasChunk(
+                    chunk.x(),
+                    chunk.z()
+            )) {
+                continue;
+            }
+
+            long key =
+                    chunkKey(
+                            chunk.x(),
+                            chunk.z()
+                    );
+
+            if (!session.scannedChunks.add(key)) {
+                continue;
+            }
+
+            addChunkColumns(
+                    session,
+                    chunk
+            );
+        }
+
+        if (session.scanIndex >= ORDERED_CHUNKS.size()) {
+
+            session.scanComplete = true;
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic destruction scan completed. Columns queued: {}.",
+                    session.columns.size()
+            );
+        }
+    }
+
+    /*
+     * ==============================================
+     * ДОБАВЛЕНИЕ СТОЛБЦОВ ЧАНКА В ОЧЕРЕДЬ
+     * ==============================================
+     */
+
+    private static void addChunkColumns(
+            ShatterSession session,
+            ChunkCoordinate chunk
+    ) {
+
+        ServerLevel level =
+                session.level;
+
+        if (!level.hasChunk(chunk.x(), chunk.z())) {
+            return;
+        }
+
+        /*
+         * Сохраняем исходную поверхность до её удаления.
+         */
+        CinematicWorldSurfaceCache.captureChunk(
+                level,
+                chunk.x(),
+                chunk.z()
+        );
+
+        int minX = chunk.x() * 16;
+        int minZ = chunk.z() * 16;
+
+        int minY = level.getMinY();
+        int maxWorldY = level.getMaxY() - 1;
+
+        int beaconPlatformY =
+                CinematicSurfaceBeaconManager.getPlatformY(level);
+
+        boolean protectBeacon =
+                beaconPlatformY > minY + 8;
+
+        for (int x = minX; x < minX + 16; x++) {
+
+            for (int z = minZ; z < minZ + 16; z++) {
+
+                long dx = x - CENTER_X;
+                long dz = z - CENTER_Z;
+
+                if (dx * dx + dz * dz
+                        > DESTRUCTION_RADIUS_SQUARED) {
+                    continue;
+                }
+
+                int currentTopY =
+                        level.getHeight(
+                                Heightmap.Types.WORLD_SURFACE,
+                                x,
+                                z
+                        ) - 1;
+
+                int originalTopY =
+                        CinematicWorldSurfaceCache.getHighestBlockY(
+                                level,
+                                x,
+                                z
+                        ) - 1;
+
+                int maxY =
+                        Math.max(
+                                currentTopY,
+                                originalTopY
+                        );
+
+                maxY =
+                        Math.min(
+                                maxY,
+                                maxWorldY
+                        );
+
+                /*
+                 * Под маяком удаляем весь остаточный рельеф.
+                 *
+                 * Оставляем блоки на высоте основания маяка
+                 * и выше, чтобы сама конструкция сохранилась.
+                 */
+                boolean beaconColumn =
+                        protectBeacon
+                                && Math.abs(x - CENTER_X)
+                                <= BEACON_KEEP_RADIUS
+                                && Math.abs(z - CENTER_Z)
+                                <= BEACON_KEEP_RADIUS;
+
+                if (beaconColumn) {
+
+                    maxY =
+                            Math.min(
+                                    maxY,
+                                    beaconPlatformY - 1
+                            );
+                }
+
+                if (maxY < minY) {
+                    continue;
+                }
+
+                session.columns.add(
+                        new ColumnTask(
+                                x,
+                                z,
+                                minY,
+                                maxY
+                        )
                 );
-
-                iterator.remove();
             }
         }
     }
 
     /*
      * ==============================================
-     * ПАКЕТНАЯ ОЧИСТКА
+     * ПОСТЕПЕННОЕ УНИЧТОЖЕНИЕ БЛОКОВ
      * ==============================================
      */
 
-    private static void processSession(
+    private static void processColumns(
             ShatterSession session
     ) {
 
@@ -434,7 +569,7 @@ public final class CinematicFastWorldShatterManager {
         BlockPos.MutableBlockPos position =
                 new BlockPos.MutableBlockPos();
 
-        while (session.columnIndex < session.columns.size()
+        while (!session.columns.isEmpty()
                 && processedBlocks < MAX_BLOCKS_PER_TICK) {
 
             if ((processedBlocks & 255) == 0
@@ -445,13 +580,11 @@ public final class CinematicFastWorldShatterManager {
             }
 
             ColumnTask task =
-                    session.columns.get(
-                            session.columnIndex
-                    );
+                    session.columns.peek();
 
             if (task.isComplete()) {
 
-                session.columnIndex++;
+                session.columns.poll();
 
                 continue;
             }
@@ -470,10 +603,6 @@ public final class CinematicFastWorldShatterManager {
                 continue;
             }
 
-            /*
-             * Флаг 2 обновляет клиента,
-             * но не запускает лишние соседние обновления.
-             */
             if (session.level.setBlock(
                     position,
                     Blocks.AIR.defaultBlockState(),
@@ -487,7 +616,7 @@ public final class CinematicFastWorldShatterManager {
 
     /*
      * ==============================================
-     * ЗАВЕРШЕНИЕ УНИЧТОЖЕНИЯ
+     * ЗАВЕРШЕНИЕ
      * ==============================================
      */
 
@@ -497,19 +626,20 @@ public final class CinematicFastWorldShatterManager {
 
         AABB bounds =
                 new AABB(
-                        MIN_X,
+                        CENTER_X - DESTRUCTION_RADIUS,
                         level.getMinY(),
-                        MIN_Z,
-                        MAX_X + 1.0D,
+                        CENTER_Z - DESTRUCTION_RADIUS,
+                        CENTER_X + DESTRUCTION_RADIUS + 1.0D,
                         level.getMaxY(),
-                        MAX_Z + 1.0D
+                        CENTER_Z + DESTRUCTION_RADIUS + 1.0D
                 );
 
         /*
-         * Удаляем жителей, животных, эндерменов,
-         * метеоритные и другие временные сущности.
+         * Удаляем жителей, животных, зомби и прочие
+         * временные сущности.
          *
-         * Игрок и BlockDisplay камеры сохраняются.
+         * BlockDisplay сохраняются, потому что на них
+         * может быть установлена кинематографическая камера.
          */
         List<Entity> entities =
                 level.getEntitiesOfClass(
@@ -526,14 +656,56 @@ public final class CinematicFastWorldShatterManager {
 
         /*
          * Открываем пространство над маяком,
-         * чтобы его луч оставался видимым.
+         * сохраняя платформу и его нижнюю часть.
          */
         CinematicSurfaceBeaconManager.clearSkyAbove(level);
     }
 
     /*
      * ==============================================
-     * СОСТОЯНИЕ
+     * ПРОВЕРКИ
+     * ==============================================
+     */
+
+    private static boolean chunkIntersectsRadius(
+            int chunkX,
+            int chunkZ
+    ) {
+
+        int minX = chunkX * 16;
+        int minZ = chunkZ * 16;
+
+        int nearestX =
+                Math.max(
+                        minX,
+                        Math.min(CENTER_X, minX + 15)
+                );
+
+        int nearestZ =
+                Math.max(
+                        minZ,
+                        Math.min(CENTER_Z, minZ + 15)
+                );
+
+        long dx = nearestX - CENTER_X;
+        long dz = nearestZ - CENTER_Z;
+
+        return dx * dx + dz * dz
+                <= DESTRUCTION_RADIUS_SQUARED;
+    }
+
+    private static long chunkKey(
+            int chunkX,
+            int chunkZ
+    ) {
+
+        return ((long) chunkX << 32)
+                ^ (chunkZ & 0xFFFFFFFFL);
+    }
+
+    /*
+     * ==============================================
+     * СОСТОЯНИЕ И ОСТАНОВКА
      * ==============================================
      */
 
@@ -547,15 +719,14 @@ public final class CinematicFastWorldShatterManager {
     public static void stop(ServerLevel level) {
 
         ShatterSession removed =
-                SESSIONS.remove(
-                        level.dimension()
-                );
+                SESSIONS.remove(level.dimension());
 
         if (removed != null) {
 
             OneBlockPlus.LOGGER.info(
-                    "Cinematic world destruction stopped. Processed columns: {}, removed blocks: {}.",
-                    removed.columnIndex,
+                    "Cinematic world destruction stopped. Scanned chunks: {}, queued columns: {}, removed blocks: {}.",
+                    removed.scanIndex,
+                    removed.columns.size(),
                     removed.changedBlocks
             );
         }
