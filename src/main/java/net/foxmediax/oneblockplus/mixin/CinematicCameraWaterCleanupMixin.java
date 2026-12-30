@@ -47,6 +47,9 @@ public abstract class CinematicCameraWaterCleanupMixin {
             CallbackInfo ci
     ) {
 
+        /*
+         * Камера уже прошла проверку очистки.
+         */
         if (CinematicWaterCleanupManager.isCameraStartBypassed()) {
             return;
         }
@@ -68,20 +71,18 @@ public abstract class CinematicCameraWaterCleanupMixin {
         }
 
         /*
-         * Откладываем камеру до завершения очистки воды.
+         * Пока выполняется очистка, не запускаем камеру.
          */
         ci.cancel();
 
         CinematicWaterCleanupManager.start(
                 level,
-                () -> CinematicWaterCleanupManager.runWithCameraStartBypass(
-                        () -> oneblockplus$invokeStartCameraSession(
-                                server,
-                                playerId,
-                                originalGameType,
-                                initialPosition,
-                                initialLookAt
-                        )
+                () -> oneblockplus$invokeStartCameraSession(
+                        server,
+                        playerId,
+                        originalGameType,
+                        initialPosition,
+                        initialLookAt
                 )
         );
     }
