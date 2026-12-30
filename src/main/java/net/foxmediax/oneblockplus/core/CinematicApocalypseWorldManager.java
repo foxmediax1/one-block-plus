@@ -67,9 +67,6 @@ public final class CinematicApocalypseWorldManager {
 
     /**
      * Подготавливает последовательность катастрофы.
-     *
-     * Здесь ещё не начинается ни заражение,
-     * ни разрушение мира.
      */
     public static void start(ServerLevel level) {
 
@@ -98,10 +95,6 @@ public final class CinematicApocalypseWorldManager {
             return;
         }
 
-        /*
-         * Удаляем маяк от предыдущей кат-сцены,
-         * если он сохранился в измерении.
-         */
         CinematicBedrockBeaconManager.clear(level);
 
         /*
@@ -119,6 +112,13 @@ public final class CinematicApocalypseWorldManager {
 
         voidReady = false;
 
+        /*
+         * Менеджер ждёт появления основного скопления.
+         * После его появления он формирует сферу,
+         * запускает малые бедроковые падения и молнии.
+         */
+        CinematicBedrockSkyEffectsManager.start(level);
+
         OneBlockPlus.LOGGER.info(
                 "Apocalypse sequence prepared. Waiting for bedrock impact."
         );
@@ -127,8 +127,6 @@ public final class CinematicApocalypseWorldManager {
     /**
      * Вызывается после завершения повторного удара
      * бедрокового скопления.
-     *
-     * Именно здесь начинается заражение мира.
      */
     public static void beginDestruction(ServerLevel level) {
 
@@ -152,8 +150,13 @@ public final class CinematicApocalypseWorldManager {
                 Stage.BEDROCK_SPREAD;
 
         /*
-         * Сначала распространяется бедрок.
-         * Разрушение мира пока запрещено.
+         * Эндермены начинают воздушные телепортации
+         * после разрушения домов.
+         */
+        CinematicEndermanOrbitManager.start(level);
+
+        /*
+         * Заражение начинается только после удара.
          */
         CinematicWideWorldCorruptionManager.startBedrock(
                 level
@@ -165,10 +168,8 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Совместимость со старым вызовом HUD.
-     *
-     * Теперь заражение уже запускается непосредственно
-     * событием удара бедрокового скопления.
+     * Старый вызов HUD оставлен для совместимости.
+     * Заражение уже запускается событием удара.
      */
     public static void requestBedrock(ServerLevel level) {
 
@@ -185,10 +186,7 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Распространение скалка в новой последовательности
-     * не используется.
-     *
-     * Сохраняем метод, поскольку HUD обращается к нему.
+     * Скалк в этой последовательности больше не используется.
      */
     public static void requestSculk(ServerLevel level) {
 
@@ -197,10 +195,9 @@ public final class CinematicApocalypseWorldManager {
         );
     }
 
-    /**
-     * Главный серверный цикл.
-     */
-    private static void tick(MinecraftServer server) {
+    private static void tick(
+            MinecraftServer server
+    ) {
 
         Iterator<Map.Entry<
                 ResourceKey<Level>,
@@ -225,7 +222,7 @@ public final class CinematicApocalypseWorldManager {
             switch (session.stage) {
 
                 case WAIT_DESTRUCTION -> {
-                    // Ожидаем завершения повторного удара.
+                    // Ждём завершения повторного удара.
                 }
 
                 case BEDROCK_SPREAD ->
@@ -242,7 +239,7 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Ожидает полного завершения бедроковой волны.
+     * Ожидает окончания бедроковой волны.
      */
     private static void tickBedrockSpread(
             ApocalypseSession session
@@ -257,46 +254,34 @@ public final class CinematicApocalypseWorldManager {
         ServerLevel level =
                 session.level;
 
+        /*
+         * Малые небесные скопления больше не нужны.
+         * Основное скопление будет заменено маяком.
+         */
+        CinematicBedrockSkyEffectsManager.stop(level);
+
         OneBlockPlus.LOGGER.info(
                 "Bedrock infection completed. Transforming the cluster into a beacon structure."
         );
 
-        /*
-         * Убираем визуальное скопление и создаём
-         * настоящую структуру с активируемым маяком.
-         */
         CinematicBedrockBeaconManager.transform(level);
 
         /*
-         * Только теперь начинается исчезновение мира.
+         * После преобразования начинается быстрое
+         * исчезновение всей области 64 x 64 чанка.
          */
         session.stage =
                 Stage.SHATTERING;
 
-        /*
-         * Внешняя область 64 x 64 чанка.
-         */
-        CinematicWideWorldShatterManager.start(level);
-
-        /*
-         * Центральная область с деревней.
-         */
-        CinematicWorldShatterManager.start(level);
-
-        /*
-         * Удаляем нижний слой бедрока,
-         * чтобы камера могла оказаться в настоящей пустоте.
-         */
-        CinematicVoidFloorManager.start(level);
+        CinematicFastWorldShatterManager.start(level);
 
         OneBlockPlus.LOGGER.info(
-                "Beacon transformation completed. World shattering and void preparation started."
+                "Beacon transformation completed. Fast world shattering started."
         );
     }
 
     /**
-     * Ждёт полного исчезновения загруженных чанков
-     * и очистки нижнего слоя.
+     * Ждёт полного исчезновения загруженных чанков.
      */
     private static boolean tickShattering(
             ApocalypseSession session
@@ -305,27 +290,11 @@ public final class CinematicApocalypseWorldManager {
         ServerLevel level =
                 session.level;
 
-        boolean outerRunning =
-                CinematicWideWorldShatterManager.isRunning(
-                        level
-                );
-
-        boolean centralRunning =
-                CinematicWorldShatterManager.isRunning(
-                        level
-                );
-
-        boolean voidFloorRunning =
-                CinematicVoidFloorManager.isRunning(
-                        level
-                );
-
-        if (outerRunning
-                || centralRunning
-                || voidFloorRunning) {
-
+        if (CinematicFastWorldShatterManager.isRunning(level)) {
             return false;
         }
+
+        CinematicEndermanOrbitManager.stop(level);
 
         CinematicWorldSurfaceCache.clear(level);
 
@@ -348,6 +317,8 @@ public final class CinematicApocalypseWorldManager {
         ServerLevel level =
                 session.level;
 
+        CinematicFastWorldShatterManager.stop(level);
+
         CinematicWideWorldShatterManager.stop(level);
 
         CinematicWorldShatterManager.stop(level);
@@ -357,6 +328,10 @@ public final class CinematicApocalypseWorldManager {
         CinematicWideWorldCorruptionManager.stopBedrock(level);
 
         CinematicWideWorldCorruptionManager.stopSculk(level);
+
+        CinematicBedrockSkyEffectsManager.stop(level);
+
+        CinematicEndermanOrbitManager.stop(level);
 
         CinematicBedrockClusterManager.stop(level);
 
@@ -383,10 +358,11 @@ public final class CinematicApocalypseWorldManager {
         } else {
 
             /*
-             * Даже если основная последовательность уже
-             * завершилась, аварийно останавливаем оставшиеся
-             * операции, если они ещё существуют.
+             * Резервная очистка, если сессия уже завершилась,
+             * но какой-либо менеджер ещё активен.
              */
+            CinematicFastWorldShatterManager.stop(level);
+
             CinematicWideWorldShatterManager.stop(level);
 
             CinematicWorldShatterManager.stop(level);
@@ -396,6 +372,10 @@ public final class CinematicApocalypseWorldManager {
             CinematicWideWorldCorruptionManager.stopBedrock(level);
 
             CinematicWideWorldCorruptionManager.stopSculk(level);
+
+            CinematicBedrockSkyEffectsManager.stop(level);
+
+            CinematicEndermanOrbitManager.stop(level);
 
             CinematicWorldSurfaceCache.clear(level);
         }
@@ -415,9 +395,6 @@ public final class CinematicApocalypseWorldManager {
         );
     }
 
-    /**
-     * Показывает, завершена ли подготовка пустоты.
-     */
     public static boolean isVoidReady() {
         return voidReady;
     }
