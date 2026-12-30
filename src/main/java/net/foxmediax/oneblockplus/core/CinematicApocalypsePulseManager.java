@@ -13,6 +13,9 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LightningBolt;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -54,6 +57,12 @@ public final class CinematicApocalypsePulseManager {
         }
     }
 
+    /*
+     * ==============================================
+     * РЕГИСТРАЦИЯ
+     * ==============================================
+     */
+
     private static void register() {
 
         if (registered) {
@@ -71,9 +80,12 @@ public final class CinematicApocalypsePulseManager {
         );
     }
 
-    /**
-     * Запускает энергетические импульсы апокалипсиса.
+    /*
+     * ==============================================
+     * ЗАПУСК
+     * ==============================================
      */
+
     public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
@@ -95,15 +107,23 @@ public final class CinematicApocalypsePulseManager {
         );
 
         /*
-         * Первый импульс запускается сразу,
-         * а не после ожидания интервала.
+         * Первый импульс запускается сразу.
          */
-        emitPulse(session, true);
+        emitPulse(
+                session,
+                true
+        );
 
         OneBlockPlus.LOGGER.info(
                 "Cinematic apocalypse pulses started."
         );
     }
+
+    /*
+     * ==============================================
+     * СЕРВЕРНЫЙ ЦИКЛ
+     * ==============================================
+     */
 
     private static void tick(MinecraftServer server) {
 
@@ -137,9 +157,12 @@ public final class CinematicApocalypsePulseManager {
         }
     }
 
-    /**
-     * Создаёт энергетическую волну и небесные разряды.
+    /*
+     * ==============================================
+     * ЭНЕРГЕТИЧЕСКИЙ ИМПУЛЬС
+     * ==============================================
      */
+
     private static void emitPulse(
             PulseSession session,
             boolean initial
@@ -170,14 +193,21 @@ public final class CinematicApocalypsePulseManager {
                 );
 
         /*
-         * Большое вращающееся кольцо над деревней.
+         * ==========================================
+         * ВРАЩАЮЩЕЕСЯ НЕБЕСНОЕ ЭНЕРГЕТИЧЕСКОЕ КОЛЬЦО
+         * ==========================================
          */
+
         Vfx.emitter()
                 .shape(ShapeSpec.ring(27.0F))
                 .count(initial ? 96 : 56)
                 .lifetime(initial ? 48 : 36)
                 .speed(0.055F)
-                .size(0.14F, 0.0F, Easings.EASE_OUT_QUAD)
+                .size(
+                        0.14F,
+                        0.0F,
+                        Easings.EASE_OUT_QUAD
+                )
                 .gradient(
                         Easings.LINEAR,
                         0x477DAD,
@@ -191,62 +221,27 @@ public final class CinematicApocalypsePulseManager {
                 );
 
         /*
-         * Пересекающиеся небесные разряды.
+         * ==========================================
+         * НАСТОЯЩИЕ МОЛНИИ MINECRAFT
+         * ==========================================
+         *
+         * Используем LightningBolt с visualOnly,
+         * поэтому молнии не поджигают деревню
+         * и не наносят урон существам.
          */
-        Vec3 firstStart =
-                skyCenter.add(
-                        -34.0D,
-                        8.0D,
-                        -24.0D
-                );
 
-        Vec3 firstEnd =
-                skyCenter.add(
-                        28.0D,
-                        -4.0D,
-                        30.0D
-                );
-
-        Vfx.beam()
-                .color(0xDFF8FF)
-                .width(0.16F)
-                .arc(0.75F)
-                .segments(18)
-                .play(
-                        level,
-                        firstStart,
-                        firstEnd
-                );
-
-        Vec3 secondStart =
-                skyCenter.add(
-                        32.0D,
-                        5.0D,
-                        -28.0D
-                );
-
-        Vec3 secondEnd =
-                skyCenter.add(
-                        -30.0D,
-                        -3.0D,
-                        25.0D
-                );
-
-        Vfx.beam()
-                .color(0x83CFFF)
-                .width(0.11F)
-                .arc(0.55F)
-                .segments(16)
-                .play(
-                        level,
-                        secondStart,
-                        secondEnd
-                );
+        spawnSkyLightning(
+                level,
+                groundCenter,
+                initial
+        );
 
         /*
-         * Большая купольная вспышка реже,
-         * чтобы не создавать лишнюю нагрузку.
+         * ==========================================
+         * ЭНЕРГЕТИЧЕСКИЙ КУПОЛ
+         * ==========================================
          */
+
         if (initial || session.age % DOME_INTERVAL_TICKS == 0) {
 
             Vfx.dome(
@@ -257,6 +252,12 @@ public final class CinematicApocalypsePulseManager {
                     initial ? 44 : 30
             );
         }
+
+        /*
+         * ==========================================
+         * АТМОСФЕРА В НЕБЕ
+         * ==========================================
+         */
 
         sendParticles(
                 level,
@@ -269,17 +270,10 @@ public final class CinematicApocalypsePulseManager {
                 0.025D
         );
 
-        sendParticles(
-                level,
-                ParticleTypes.ELECTRIC_SPARK,
-                skyCenter,
-                initial ? 38 : 20,
-                4.0D,
-                2.5D,
-                4.0D,
-                0.12D
-        );
-
+        /*
+         * Светлые частицы остаются у земли,
+         * а не создают ложные вспышки в небе.
+         */
         sendParticles(
                 level,
                 ParticleTypes.END_ROD,
@@ -291,6 +285,100 @@ public final class CinematicApocalypsePulseManager {
                 0.08D
         );
     }
+
+    /*
+     * ==============================================
+     * СОЗДАНИЕ НЕБЕСНЫХ МОЛНИЙ
+     * ==============================================
+     */
+
+    private static void spawnSkyLightning(
+            ServerLevel level,
+            Vec3 groundCenter,
+            boolean initial
+    ) {
+
+        var random =
+                level.getRandom();
+
+        int lightningCount =
+                initial ? 5 : 3;
+
+        int created = 0;
+
+        for (int attempt = 0;
+             attempt < lightningCount * 8 && created < lightningCount;
+             attempt++) {
+
+            int x =
+                    CENTER_X + random.nextInt(105) - 52;
+
+            int z =
+                    CENTER_Z + random.nextInt(105) - 52;
+
+            int chunkX =
+                    Math.floorDiv(x, 16);
+
+            int chunkZ =
+                    Math.floorDiv(z, 16);
+
+            if (!level.hasChunk(chunkX, chunkZ)) {
+                continue;
+            }
+
+            int localSurfaceY =
+                    level.getHeight(
+                            Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                            x,
+                            z
+                    );
+
+            /*
+             * Молния появляется высоко над поверхностью,
+             * но не выходит за пределы мира.
+             */
+            int lightningY =
+                    Math.min(
+                            level.getMaxY() - 2,
+                            localSurfaceY
+                                    + 18
+                                    + random.nextInt(22)
+                    );
+
+            LightningBolt lightning =
+                    new LightningBolt(
+                            EntityType.LIGHTNING_BOLT,
+                            level
+                    );
+
+            /*
+             * Только визуальный удар:
+             * без пожара и урона.
+             */
+            lightning.setVisualOnly(true);
+
+            lightning.setPos(
+                    x + 0.5D,
+                    lightningY,
+                    z + 0.5D
+            );
+
+            if (level.addFreshEntity(lightning)) {
+                created++;
+            }
+        }
+
+        OneBlockPlus.LOGGER.debug(
+                "Cinematic sky lightning spawned: {}.",
+                created
+        );
+    }
+
+    /*
+     * ==============================================
+     * ОТПРАВКА ЧАСТИЦ
+     * ==============================================
+     */
 
     private static <T extends ParticleOptions> void sendParticles(
             ServerLevel level,
@@ -317,6 +405,12 @@ public final class CinematicApocalypsePulseManager {
                 speed
         );
     }
+
+    /*
+     * ==============================================
+     * ОСТАНОВКА
+     * ==============================================
+     */
 
     public static void stop(ServerLevel level) {
 
