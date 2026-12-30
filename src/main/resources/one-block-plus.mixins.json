@@ -7,7 +7,6 @@
 		"CinematicParticleReplacementMixin",
 		"CinematicAAALightningSuppressMixin",
 		"CinematicBedrockSkyLightningSuppressMixin",
-		"CinematicInstantWorldShatterMixin",
 		"CinematicSurfaceBeaconMixin",
 		"CinematicSurfaceCacheCaptureMixin"
 	],
