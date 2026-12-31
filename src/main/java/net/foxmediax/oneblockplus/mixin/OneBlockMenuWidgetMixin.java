@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.TabButton;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,7 +34,16 @@ public abstract class OneBlockMenuWidgetMixin {
                 (AbstractWidget) (Object) this;
 
         /*
-         * Новые слайдеры имеют собственную рамку.
+         * Вкладки создания мира имеют отдельный рендерер.
+         */
+        if (widget instanceof TabButton
+                && net.minecraft.client.Minecraft.getInstance().screen
+                instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) {
+            return;
+        }
+
+        /*
+         * Слайдеры имеют собственную отрисовку.
          */
         if (widget instanceof AbstractSliderButton slider
                 && OneBlockSliderRenderer.shouldReplaceVanillaRendering(slider)) {
@@ -41,16 +51,14 @@ public abstract class OneBlockMenuWidgetMixin {
         }
 
         /*
-         * Новые переключатели имеют собственную рамку.
+         * Кнопки настроек и создания мира
+         * имеют собственную отрисовку.
          */
         if (widget instanceof AbstractButton button
                 && OneBlockOptionButtonRenderer.shouldReplaceVanillaRendering(button)) {
             return;
         }
 
-        /*
-         * Остальные виджеты сохраняют прежнее оформление.
-         */
         OneBlockMenuPainter.renderWidgetFrame(
                 widget,
                 graphics
