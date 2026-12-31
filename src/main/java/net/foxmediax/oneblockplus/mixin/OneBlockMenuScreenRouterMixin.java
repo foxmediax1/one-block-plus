@@ -3,7 +3,6 @@ package net.foxmediax.oneblockplus.mixin;
 import net.foxmediax.oneblockplus.client.OneBlockMainMenuScreen;
 import net.foxmediax.oneblockplus.client.OneBlockPauseMenuScreen;
 import net.foxmediax.oneblockplus.client.OneBlockSettingsScreen;
-import net.foxmediax.oneblockplus.client.OneBlockStartupLoadingScreen;
 import net.foxmediax.oneblockplus.client.OneBlockWorldSelectionScreen;
 
 import net.minecraft.client.Minecraft;
@@ -40,23 +39,17 @@ public abstract class OneBlockMenuScreenRouterMixin {
 
         /*
          * Главное меню.
+         *
+         * Стартовая анимация теперь отображается
+         * на LoadingOverlay во время загрузки ресурсов.
          */
         if (requestedScreen instanceof TitleScreen) {
 
             ci.cancel();
 
-            if (OneBlockStartupLoadingScreen.markFirstDisplay()) {
-
-                client.setScreen(
-                        new OneBlockStartupLoadingScreen()
-                );
-
-            } else {
-
-                client.setScreen(
-                        new OneBlockMainMenuScreen()
-                );
-            }
+            client.setScreen(
+                    new OneBlockMainMenuScreen()
+            );
 
             return;
         }
