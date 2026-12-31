@@ -1,11 +1,9 @@
 package net.foxmediax.oneblockplus.client;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.network.chat.Component;
 
 public final class OneBlockMainMenuScreen extends Screen {
 
@@ -46,7 +44,7 @@ public final class OneBlockMainMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.singleplayer"),
-                new ItemStack(Items.GRASS_BLOCK),
+                OneBlockMenuButton.Icon.GRASS,
                 true,
                 () -> minecraft.setScreen(
                         new OneBlockWorldSelectionScreen(this)
@@ -61,7 +59,7 @@ public final class OneBlockMainMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.multiplayer"),
-                new ItemStack(Items.COMPASS),
+                OneBlockMenuButton.Icon.COMPASS,
                 false,
                 () -> minecraft.setScreen(
                         new JoinMultiplayerScreen(this)
@@ -76,7 +74,7 @@ public final class OneBlockMainMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.settings"),
-                new ItemStack(Items.REDSTONE_LAMP),
+                OneBlockMenuButton.Icon.SETTINGS,
                 false,
                 () -> minecraft.setScreen(
                         new OneBlockSettingsScreen(this, false)
@@ -91,7 +89,7 @@ public final class OneBlockMainMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.quit"),
-                new ItemStack(Items.OAK_DOOR),
+                OneBlockMenuButton.Icon.EXIT,
                 false,
                 minecraft::close
         ));
@@ -188,10 +186,6 @@ public final class OneBlockMainMenuScreen extends Screen {
                 false
         );
 
-        /*
-         * На узком экране оставляем компактный логотип,
-         * чтобы композиция не пересекалась с кнопками.
-         */
         if (compact) {
             return;
         }
@@ -219,22 +213,28 @@ public final class OneBlockMainMenuScreen extends Screen {
                 35
         );
 
-        graphics.fakeItem(
-                new ItemStack(Items.DIAMOND_PICKAXE),
+        OneBlockMenuButton.drawIcon(
+                graphics,
+                OneBlockMenuButton.Icon.PICKAXE,
                 heroX + 112,
-                blockY - 5
+                blockY - 5,
+                0xFFFFFFFF
         );
 
-        graphics.fakeItem(
-                new ItemStack(Items.EMERALD),
+        OneBlockMenuButton.drawIcon(
+                graphics,
+                OneBlockMenuButton.Icon.EMERALD,
                 heroX + 173,
-                blockY + 4
+                blockY + 4,
+                0xFFFFFFFF
         );
 
-        graphics.fakeItem(
-                new ItemStack(Items.BEEHIVE),
+        OneBlockMenuButton.drawIcon(
+                graphics,
+                OneBlockMenuButton.Icon.BEEHIVE,
                 heroX + 193,
-                blockY + 56
+                blockY + 56,
+                0xFFFFFFFF
         );
 
         graphics.fill(
