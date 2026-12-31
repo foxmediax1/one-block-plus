@@ -31,12 +31,6 @@ public final class OneBlockMainMenuScreen extends Screen {
     @Override
     protected void init() {
 
-        /*
-         * Масштабируем размеры по доступной высоте.
-         *
-         * GUI Scale Minecraft уже учитывается через width/height:
-         * эти значения являются реальными размерами интерфейса.
-         */
         verticalScale = clamp(
                 (height - 32.0F) / 270.0F,
                 0.58F,
@@ -85,10 +79,6 @@ public final class OneBlockMainMenuScreen extends Screen {
                 Math.round(270.0F * verticalScale)
         );
 
-        /*
-         * На широком экране панель располагается справа.
-         * При небольшой ширине или высоте — по центру.
-         */
         if (!compactLayout) {
 
             panelX = width
@@ -100,17 +90,15 @@ public final class OneBlockMainMenuScreen extends Screen {
             panelX = (width - panelWidth) / 2;
         }
 
-        /*
-         * Убираем прежнее смещение вниз.
-         * Панель теперь строго центрируется по высоте.
-         */
         panelY = Math.max(
                 8,
                 (height - panelHeight) / 2
         );
 
         buttonX = panelX + sidePadding;
-        buttonY = panelY + Math.round(57.0F * verticalScale);
+
+        buttonY =
+                panelY + Math.round(57.0F * verticalScale);
 
         createButtons();
     }
@@ -184,23 +172,10 @@ public final class OneBlockMainMenuScreen extends Screen {
             float partialTick
     ) {
 
-        extractPanorama(graphics, partialTick);
-
-        graphics.fill(
-                0,
-                0,
-                width,
-                height,
-                0xB8071008
-        );
-
-        graphics.fillGradient(
-                0,
-                height / 3,
-                width,
-                height,
-                0x00070C06,
-                0xDA050806
+        OneBlockMenuBackground.render(
+                this,
+                graphics,
+                OneBlockMenuBackground.Scene.MEADOW
         );
 
         float reveal =
@@ -334,6 +309,9 @@ public final class OneBlockMainMenuScreen extends Screen {
                 reveal
         );
 
+        /*
+         * Мерцающие пиксели, похожие на пыльцу.
+         */
         for (int i = 0; i < 7; i++) {
 
             float phase =
@@ -486,7 +464,7 @@ public final class OneBlockMainMenuScreen extends Screen {
         );
 
         /*
-         * Медленно движущийся световой пиксель.
+         * Медленно движущийся блик по линии.
          */
         int travel =
                 Math.max(1, panelWidth - sidePadding * 2);
