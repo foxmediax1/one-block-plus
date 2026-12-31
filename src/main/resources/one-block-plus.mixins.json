@@ -25,12 +25,12 @@
 		"CinematicSceneOrchestrationMixin",
 		"CinematicCameraFocusMixin",
 		"CinematicCameraShakeMixin",
+		"CinematicCameraChunkFollowMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
 		"CinematicCameraWaterCleanupMixin",
 		"CinematicLoadingScreenMixin",
 		"CinematicLoadingChatMixin",
-		"DimensionLoadingScreenMixin",
 
 		"SelectWorldScreenAccessor",
 		"OneBlockMenuScreenRouterMixin",
