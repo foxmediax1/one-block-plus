@@ -1,7 +1,44 @@
-
 {
   "key.category.one-block-plus.ui": "One Block+",
   "key.one-block-plus.open_apricity_demo": "Открыть демонстрацию ApricityUI",
   "key.one-block-plus.open_admin_panel": "Открыть админ-панель (Shift + F6)",
-  "key.one-block-plus.play_camera_test": "Запустить тест движения камеры (F7)"
+  "key.one-block-plus.play_camera_test": "Запустить тест движения камеры (F7)",
+
+  "one-block-plus.ui.footer": "ONE BLOCK+  |  НОВОЕ ПРИКЛЮЧЕНИЕ",
+  "one-block-plus.ui.world_archive": "МИРЫ И СОХРАНЕНИЯ",
+  "one-block-plus.ui.world_archive_hint": "ВЫБЕРИ МИР И ПРОДОЛЖИ ПРИКЛЮЧЕНИЕ",
+
+  "one-block-plus.ui.create_world": "СОЗДАНИЕ МИРА",
+  "one-block-plus.ui.world_settings": "НАСТРОЙКИ МИРА",
+  "one-block-plus.ui.world_optimization": "ОПТИМИЗАЦИЯ МИРА",
+  "one-block-plus.ui.multiplayer": "СЕТЕВАЯ ИГРА",
+  "one-block-plus.ui.settings": "НАСТРОЙКИ",
+
+  "one-block-plus.ui.main.edition": "ВО ВСЕЛЕННОЙ MINECRAFT",
+  "one-block-plus.ui.main.title": "Новый мир. Новое приключение.",
+  "one-block-plus.ui.main.subtitle": "Начни свою историю с одного блока.",
+  "one-block-plus.ui.main.description": "Исследуй. Строй. Открывай.",
+  "one-block-plus.ui.main.navigation": "ГЛАВНОЕ МЕНЮ",
+  "one-block-plus.ui.main.navigation_hint": "ВЫБЕРИ СВОЙ ПУТЬ",
+  "one-block-plus.ui.main.footer_left": "СОЗДАНО ДЛЯ НОВЫХ ПРИКЛЮЧЕНИЙ",
+
+  "one-block-plus.ui.menu.singleplayer": "ОДИНОЧНАЯ ИГРА",
+  "one-block-plus.ui.menu.multiplayer": "СЕТЕВАЯ ИГРА",
+  "one-block-plus.ui.menu.settings": "НАСТРОЙКИ",
+  "one-block-plus.ui.menu.quit": "ВЫХОД ИЗ ИГРЫ",
+
+  "one-block-plus.ui.pause.title": "ПАУЗА",
+  "one-block-plus.ui.pause.subtitle": "ТВОЁ ПРИКЛЮЧЕНИЕ ЖДЁТ",
+  "one-block-plus.ui.pause.resume": "ПРОДОЛЖИТЬ ИГРУ",
+  "one-block-plus.ui.pause.save_quit": "СОХРАНИТЬ И ВЫЙТИ",
+
+  "one-block-plus.ui.settings.title": "НАСТРОЙКИ",
+  "one-block-plus.ui.settings.subtitle": "НАСТРОЙ СВОЙ ИГРОВОЙ МИР",
+  "one-block-plus.ui.settings.video": "ГРАФИКА",
+  "one-block-plus.ui.settings.sound": "ЗВУК",
+  "one-block-plus.ui.settings.controls": "УПРАВЛЕНИЕ",
+  "one-block-plus.ui.settings.language": "ЯЗЫК",
+  "one-block-plus.ui.settings.accessibility": "ДОСТУПНОСТЬ",
+  "one-block-plus.ui.settings.chat": "ЧАТ",
+  "one-block-plus.ui.settings.back": "НАЗАД"
 }
