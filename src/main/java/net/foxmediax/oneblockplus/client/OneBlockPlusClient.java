@@ -62,20 +62,13 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
                     client.execute(() -> {
 
-                        /*
-                         * Сервер подтвердил прохождение всех
-                         * десяти шагов и начал подготовку сцены.
-                         */
                         if (payload.step() >= 10) {
 
                             welcomeIntroPending = true;
 
                             /*
-                             * Не оставляем WelcomeScreen ждать
-                             * автоматического закрытия.
-                             *
-                             * Сразу переключаем его на отдельный
-                             * экран загрузки кат-сцены.
+                             * Сразу переключаем приветственный
+                             * экран на отдельную загрузку кат-сцены.
                              */
                             if (!(client.screen
                                     instanceof CinematicLoadingScreen)) {
@@ -88,12 +81,6 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                             return;
                         }
 
-                        /*
-                         * Сервер вернул прогресс меньше 10/10.
-                         *
-                         * Это происходит, если подготовка сцены
-                         * завершилась ошибкой или была отменена.
-                         */
                         welcomeIntroPending = false;
 
                         if (client.screen instanceof WelcomeScreen screen) {
@@ -200,22 +187,6 @@ public final class OneBlockPlusClient implements ClientModInitializer {
          */
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-
-            /*
-             * --------------------------------------------------
-             * ЗАГРУЗКА ТЕРРИТОРИИ ИЗМЕРЕНИЙ
-             * --------------------------------------------------
-             *
-             * Определяем вход в новый мир или переход
-             * между измерениями.
-             *
-             * Кинематографическое измерение и приветственный
-             * экран обрабатываются отдельными системами.
-             */
-
-            DimensionLoadingScreen.handleClientTick(
-                    client
-            );
 
             /*
              * Обновление клиентской камеры.
