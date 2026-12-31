@@ -32,6 +32,8 @@ public final class OneBlockMenuButton extends AbstractButton {
     private final Icon icon;
     private final boolean featured;
 
+    private final long appearanceStart;
+
     public OneBlockMenuButton(
             int x,
             int y,
@@ -45,9 +47,15 @@ public final class OneBlockMenuButton extends AbstractButton {
 
         super(x, y, width, height, label);
 
-        this.icon = icon == null ? Icon.GRASS : icon;
+        this.icon = icon == null
+                ? Icon.GRASS
+                : icon;
+
         this.featured = featured;
         this.action = action;
+
+        this.appearanceStart =
+                OneBlockUiAnimations.nowMillis();
     }
 
     @Override
@@ -58,19 +66,43 @@ public final class OneBlockMenuButton extends AbstractButton {
             float partialTick
     ) {
 
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float appearance =
+                OneBlockUiAnimations.easeOutCubic(
+                        (now - appearanceStart) / 470.0F
+                );
+
+        int entranceOffset =
+                Math.round((1.0F - appearance) * 8.0F);
+
         int x = getX();
-        int y = getY();
+        int y = getY() + entranceOffset;
+
         int right = x + getWidth();
         int bottom = y + getHeight();
 
-        boolean highlighted = isHoveredOrFocused();
+        boolean highlighted =
+                isHoveredOrFocused();
+
+        boolean active =
+                isActive();
+
+        float pulse =
+                highlighted
+                        ? (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 135.0)
+                )
+                        : 0.0F;
 
         int background;
         int border;
         int accent;
         int textColor;
 
-        if (!isActive()) {
+        if (!active) {
 
             background = 0xB20B110A;
             border = 0xFF3C4934;
@@ -80,8 +112,19 @@ public final class OneBlockMenuButton extends AbstractButton {
         } else if (highlighted) {
 
             background = 0xF02E4827;
-            border = 0xFFB6D18A;
-            accent = 0xFFD0E7A8;
+
+            border = OneBlockUiAnimations.blend(
+                    0xFF89A863,
+                    0xFFE0F2B9,
+                    pulse
+            );
+
+            accent = OneBlockUiAnimations.blend(
+                    0xFFAACD78,
+                    0xFFE0F2B9,
+                    pulse
+            );
+
             textColor = 0xFFFFFFFF;
 
         } else if (featured) {
@@ -99,12 +142,18 @@ public final class OneBlockMenuButton extends AbstractButton {
             textColor = 0xFFDDE7D0;
         }
 
+        float visibility =
+                0.18F + appearance * 0.82F;
+
         graphics.fill(
                 x,
                 y,
                 right,
                 bottom,
-                background
+                OneBlockUiAnimations.multiplyAlpha(
+                        background,
+                        visibility
+                )
         );
 
         graphics.fill(
@@ -112,7 +161,10 @@ public final class OneBlockMenuButton extends AbstractButton {
                 y,
                 x + 4,
                 bottom,
-                accent
+                OneBlockUiAnimations.multiplyAlpha(
+                        accent,
+                        visibility
+                )
         );
 
         graphics.fill(
@@ -120,7 +172,10 @@ public final class OneBlockMenuButton extends AbstractButton {
                 y,
                 right,
                 y + 1,
-                border
+                OneBlockUiAnimations.multiplyAlpha(
+                        border,
+                        visibility
+                )
         );
 
         graphics.fill(
@@ -128,7 +183,10 @@ public final class OneBlockMenuButton extends AbstractButton {
                 bottom - 1,
                 right,
                 bottom,
-                border
+                OneBlockUiAnimations.multiplyAlpha(
+                        border,
+                        visibility
+                )
         );
 
         graphics.fill(
@@ -136,7 +194,10 @@ public final class OneBlockMenuButton extends AbstractButton {
                 y,
                 x + 1,
                 bottom,
-                border
+                OneBlockUiAnimations.multiplyAlpha(
+                        border,
+                        visibility
+                )
         );
 
         graphics.fill(
@@ -144,371 +205,99 @@ public final class OneBlockMenuButton extends AbstractButton {
                 y,
                 right,
                 bottom,
-                border
+                OneBlockUiAnimations.multiplyAlpha(
+                        border,
+                        visibility
+                )
         );
+
+        /*
+         * Пиксельная иконка с лёгким движением.
+         */
+        int iconBob =
+                highlighted
+                        ? Math.round((float) Math.sin(now / 120.0))
+                        : 0;
 
         drawIcon(
                 graphics,
                 icon,
                 x + 12,
-                y + (getHeight() - 16) / 2,
-                isActive() ? 0xFFD4E7B5 : 0xFF75816C
+                y + (getHeight() - 18) / 2 + iconBob,
+                18,
+                visibility
         );
 
         graphics.text(
                 Minecraft.getInstance().font,
                 getMessage(),
-                x + 36,
+                x + 38,
                 y + (getHeight() - 8) / 2,
-                textColor,
+                OneBlockUiAnimations.multiplyAlpha(
+                        textColor,
+                        visibility
+                ),
                 true
         );
+
+        int arrowShift =
+                highlighted
+                        ? 2 + Math.round(pulse * 2.0F)
+                        : 0;
 
         graphics.text(
                 Minecraft.getInstance().font,
                 Component.literal(">"),
-                right - 16,
+                right - 16 + arrowShift,
                 y + (getHeight() - 8) / 2,
-                highlighted
-                        ? 0xFFD8EFAE
-                        : 0xFF91AC72,
+                OneBlockUiAnimations.multiplyAlpha(
+                        highlighted
+                                ? 0xFFD8EFAE
+                                : 0xFF91AC72,
+                        visibility
+                ),
                 true
         );
 
-        if (highlighted && isActive()) {
+        /*
+         * Появляющаяся нижняя линия.
+         */
+        int underlineWidth =
+                Math.round((getWidth() - 12) * appearance);
+
+        if (underlineWidth > 0) {
 
             graphics.fill(
                     x + 5,
                     bottom - 2,
-                    right - 5,
+                    Math.min(right - 5, x + 5 + underlineWidth),
                     bottom - 1,
-                    0xFFD4ECA5
+                    OneBlockUiAnimations.multiplyAlpha(
+                            highlighted
+                                    ? 0xFFD4ECA5
+                                    : 0xFF789956,
+                            visibility
+                    )
+            );
+        }
+
+        /*
+         * При наведении появляется дополнительное свечение.
+         */
+        if (highlighted && active) {
+
+            int glowWidth =
+                    Math.max(1, Math.round(3.0F + pulse * 3.0F));
+
+            graphics.fill(
+                    x + 4,
+                    y + 4,
+                    x + 4 + glowWidth,
+                    bottom - 4,
+                    0x609FCB70
             );
         }
     }
-
-    /*
-     * ==============================================
-     * РИСОВАНИЕ ПИКСЕЛЬНЫХ ИКОНОК
-     * ==============================================
-     */
-
-    public static void drawIcon(
-            GuiGraphicsExtractor graphics,
-            Icon icon,
-            int x,
-            int y,
-            int color
-    ) {
-
-        if (icon == null) {
-            return;
-        }
-
-        switch (icon) {
-
-            case GRASS -> drawGrass(
-                    graphics, x, y
-            );
-
-            case COMPASS -> drawCompass(
-                    graphics, x, y, color
-            );
-
-            case SETTINGS -> drawSettings(
-                    graphics, x, y, color
-            );
-
-            case EXIT -> drawDoor(
-                    graphics, x, y, color
-            );
-
-            case RESUME -> drawPlay(
-                    graphics, x, y, color
-            );
-
-            case SAVE -> drawChest(
-                    graphics, x, y, color
-            );
-
-            case VIDEO -> drawMonitor(
-                    graphics, x, y, color
-            );
-
-            case SOUND -> drawSound(
-                    graphics, x, y, color
-            );
-
-            case CONTROLS -> drawLever(
-                    graphics, x, y, color
-            );
-
-            case LANGUAGE -> drawBook(
-                    graphics, x, y, color
-            );
-
-            case ACCESSIBILITY -> drawAccessibility(
-                    graphics, x, y, color
-            );
-
-            case CHAT -> drawChat(
-                    graphics, x, y, color
-            );
-
-            case BACK -> drawBack(
-                    graphics, x, y, color
-            );
-
-            case PICKAXE -> drawPickaxe(
-                    graphics, x, y
-            );
-
-            case EMERALD -> drawEmerald(
-                    graphics, x, y
-            );
-
-            case BEEHIVE -> drawBeehive(
-                    graphics, x, y
-            );
-        }
-    }
-
-    private static void drawGrass(
-            GuiGraphicsExtractor g,
-            int x,
-            int y
-    ) {
-
-        g.fill(x + 1, y + 2, x + 15, y + 15, 0xFF493321);
-        g.fill(x + 1, y + 2, x + 15, y + 7, 0xFF83A94D);
-        g.fill(x + 1, y + 7, x + 15, y + 9, 0xFF537638);
-
-        g.fill(x + 3, y + 10, x + 6, y + 12, 0xFF785234);
-        g.fill(x + 10, y + 11, x + 13, y + 13, 0xFF785234);
-        g.fill(x + 4, y + 3, x + 7, y + 5, 0xFFB7D77C);
-
-        g.outline(x + 1, y + 2, 14, 13, 0xFF29351F);
-    }
-
-    private static void drawCompass(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.outline(x + 2, y + 2, 12, 12, color);
-        g.fill(x + 7, y + 3, x + 9, y + 13, 0xFF758B68);
-        g.fill(x + 5, y + 5, x + 11, y + 7, 0xFF758B68);
-
-        g.fill(x + 8, y + 3, x + 10, y + 8, 0xFFE1D59B);
-        g.fill(x + 6, y + 8, x + 9, y + 13, 0xFFBE6A58);
-        g.fill(x + 7, y + 7, x + 9, y + 9, color);
-    }
-
-    private static void drawSettings(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 5, y + 1, x + 11, y + 4, color);
-        g.fill(x + 5, y + 12, x + 11, y + 15, color);
-        g.fill(x + 1, y + 5, x + 4, y + 11, color);
-        g.fill(x + 12, y + 5, x + 15, y + 11, color);
-
-        g.fill(x + 3, y + 3, x + 13, y + 13, color);
-        g.fill(x + 5, y + 5, x + 11, y + 11, 0xFF263B20);
-        g.fill(x + 7, y + 7, x + 9, y + 9, color);
-    }
-
-    private static void drawDoor(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 3, y + 1, x + 13, y + 15, 0xFF59402A);
-        g.fill(x + 5, y + 3, x + 11, y + 15, 0xFF9A7045);
-        g.fill(x + 9, y + 8, x + 11, y + 10, color);
-        g.outline(x + 3, y + 1, 10, 14, 0xFF2A251B);
-    }
-
-    private static void drawPlay(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 4, y + 2, x + 7, y + 14, color);
-        g.fill(x + 7, y + 4, x + 10, y + 12, color);
-        g.fill(x + 10, y + 6, x + 13, y + 10, color);
-    }
-
-    private static void drawChest(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 1, y + 5, x + 15, y + 14, 0xFF855D35);
-        g.fill(x + 1, y + 3, x + 15, y + 7, 0xFFC28D4D);
-        g.fill(x + 7, y + 7, x + 9, y + 12, color);
-        g.outline(x + 1, y + 3, 14, 11, 0xFF38271C);
-    }
-
-    private static void drawMonitor(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 1, y + 2, x + 15, y + 11, 0xFF374A36);
-        g.outline(x + 1, y + 2, 14, 9, color);
-
-        g.fill(x + 7, y + 11, x + 9, y + 14, color);
-        g.fill(x + 4, y + 14, x + 12, y + 15, color);
-        g.fill(x + 4, y + 5, x + 12, y + 8, 0xFF88AA65);
-    }
-
-    private static void drawSound(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 1, y + 6, x + 5, y + 10, color);
-        g.fill(x + 5, y + 4, x + 8, y + 12, color);
-        g.fill(x + 8, y + 2, x + 10, y + 14, color);
-
-        g.fill(x + 11, y + 4, x + 13, y + 6, color);
-        g.fill(x + 13, y + 6, x + 15, y + 10, color);
-        g.fill(x + 11, y + 10, x + 13, y + 12, color);
-    }
-
-    private static void drawLever(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 2, y + 12, x + 14, y + 15, 0xFF8C7351);
-        g.fill(x + 7, y + 6, x + 9, y + 13, color);
-        g.fill(x + 5, y + 2, x + 11, y + 8, 0xFFA9B9A0);
-        g.outline(x + 5, y + 2, 6, 6, 0xFF34432B);
-    }
-
-    private static void drawBook(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 2, y + 2, x + 8, y + 14, 0xFF789A5A);
-        g.fill(x + 8, y + 2, x + 14, y + 14, 0xFFB6CA8B);
-        g.fill(x + 7, y + 2, x + 9, y + 14, 0xFF4F663C);
-
-        g.fill(x + 3, y + 5, x + 7, y + 6, color);
-        g.fill(x + 10, y + 5, x + 13, y + 6, color);
-        g.outline(x + 2, y + 2, 12, 12, 0xFF34432B);
-    }
-
-    private static void drawAccessibility(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 7, y + 1, x + 9, y + 15, color);
-        g.fill(x + 1, y + 7, x + 15, y + 9, color);
-        g.fill(x + 4, y + 4, x + 6, y + 6, color);
-        g.fill(x + 10, y + 4, x + 12, y + 6, color);
-    }
-
-    private static void drawChat(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 1, y + 2, x + 15, y + 11, 0xFF67864E);
-        g.fill(x + 3, y + 11, x + 6, y + 14, 0xFF67864E);
-
-        g.fill(x + 4, y + 5, x + 6, y + 7, color);
-        g.fill(x + 8, y + 5, x + 10, y + 7, color);
-        g.fill(x + 12, y + 5, x + 14, y + 7, color);
-    }
-
-    private static void drawBack(
-            GuiGraphicsExtractor g,
-            int x,
-            int y,
-            int color
-    ) {
-
-        g.fill(x + 2, y + 7, x + 12, y + 9, color);
-        g.fill(x + 2, y + 7, x + 7, y + 3, color);
-        g.fill(x + 2, y + 9, x + 7, y + 13, color);
-    }
-
-    private static void drawPickaxe(
-            GuiGraphicsExtractor g,
-            int x,
-            int y
-    ) {
-
-        g.fill(x + 1, y + 3, x + 15, y + 6, 0xFFB8C6D4);
-        g.fill(x + 3, y + 1, x + 7, y + 4, 0xFFB8C6D4);
-        g.fill(x + 9, y + 4, x + 12, y + 7, 0xFFB8C6D4);
-
-        g.fill(x + 7, y + 5, x + 9, y + 9, 0xFF8C6846);
-        g.fill(x + 6, y + 8, x + 8, y + 12, 0xFF8C6846);
-        g.fill(x + 5, y + 11, x + 7, y + 15, 0xFF8C6846);
-    }
-
-    private static void drawEmerald(
-            GuiGraphicsExtractor g,
-            int x,
-            int y
-    ) {
-
-        g.fill(x + 5, y + 1, x + 11, y + 3, 0xFF9CE5A1);
-        g.fill(x + 3, y + 3, x + 13, y + 12, 0xFF42A85C);
-        g.fill(x + 5, y + 12, x + 11, y + 15, 0xFF267B45);
-
-        g.fill(x + 5, y + 4, x + 8, y + 7, 0xFFB6F1B3);
-        g.fill(x + 9, y + 8, x + 11, y + 11, 0xFF318B4C);
-    }
-
-    private static void drawBeehive(
-            GuiGraphicsExtractor g,
-            int x,
-            int y
-    ) {
-
-        g.fill(x + 2, y + 2, x + 14, y + 14, 0xFFC69B50);
-        g.fill(x + 2, y + 4, x + 14, y + 6, 0xFF80552F);
-        g.fill(x + 2, y + 9, x + 14, y + 11, 0xFF80552F);
-
-        g.fill(x + 7, y + 7, x + 9, y + 9, 0xFF392A20);
-        g.outline(x + 2, y + 2, 12, 12, 0xFF3C2B1B);
-    }
-
-    /*
-     * ==============================================
-     * ВВОД
-     * ==============================================
-     */
 
     @Override
     public void onPress(InputWithModifiers input) {
@@ -524,5 +313,241 @@ public final class OneBlockMenuButton extends AbstractButton {
     ) {
 
         defaultButtonNarrationText(output);
+    }
+
+    /**
+     * Отрисовка пиксельной иконки.
+     */
+    public static void drawIcon(
+            GuiGraphicsExtractor graphics,
+            Icon icon,
+            int x,
+            int y,
+            int size,
+            float alpha
+    ) {
+
+        if (icon == null || size <= 0) {
+            return;
+        }
+
+        int unit = Math.max(1, size / 16);
+
+        int offset =
+                (size - unit * 16) / 2;
+
+        int ox = x + offset;
+        int oy = y + offset;
+
+        int dark = 0xFF26351E;
+        int green = 0xFF8FAF62;
+        int light = 0xFFD6E9AB;
+        int brown = 0xFF805634;
+        int gold = 0xFFE2B64F;
+        int white = 0xFFE8F0D8;
+
+        switch (icon) {
+
+            case GRASS -> {
+
+                pixel(graphics, ox, oy, unit, 2, 4, 12, 10, dark, alpha);
+                pixel(graphics, ox, oy, unit, 3, 5, 10, 8, brown, alpha);
+
+                pixel(graphics, ox, oy, unit, 2, 3, 12, 3, green, alpha);
+                pixel(graphics, ox, oy, unit, 4, 2, 3, 1, light, alpha);
+                pixel(graphics, ox, oy, unit, 10, 2, 2, 1, light, alpha);
+
+                pixel(graphics, ox, oy, unit, 4, 9, 8, 1, 0xFF60412C, alpha);
+                pixel(graphics, ox, oy, unit, 5, 12, 6, 1, 0xFF60412C, alpha);
+            }
+
+            case COMPASS -> {
+
+                pixel(graphics, ox, oy, unit, 6, 1, 4, 2, dark, alpha);
+                pixel(graphics, ox, oy, unit, 4, 3, 2, 2, dark, alpha);
+                pixel(graphics, ox, oy, unit, 10, 3, 2, 2, dark, alpha);
+                pixel(graphics, ox, oy, unit, 3, 5, 2, 6, dark, alpha);
+                pixel(graphics, ox, oy, unit, 11, 5, 2, 6, dark, alpha);
+                pixel(graphics, ox, oy, unit, 4, 11, 2, 2, dark, alpha);
+                pixel(graphics, ox, oy, unit, 10, 11, 2, 2, dark, alpha);
+                pixel(graphics, ox, oy, unit, 6, 13, 4, 2, dark, alpha);
+
+                pixel(graphics, ox, oy, unit, 6, 3, 4, 10, light, alpha);
+                pixel(graphics, ox, oy, unit, 4, 5, 8, 6, green, alpha);
+                pixel(graphics, ox, oy, unit, 7, 4, 2, 7, 0xFFB64E43, alpha);
+                pixel(graphics, ox, oy, unit, 7, 7, 2, 4, white, alpha);
+            }
+
+            case SETTINGS -> {
+
+                pixel(graphics, ox, oy, unit, 6, 1, 4, 14, green, alpha);
+                pixel(graphics, ox, oy, unit, 1, 6, 14, 4, green, alpha);
+                pixel(graphics, ox, oy, unit, 3, 3, 10, 10, green, alpha);
+
+                pixel(graphics, ox, oy, unit, 6, 6, 4, 4, dark, alpha);
+                pixel(graphics, ox, oy, unit, 7, 7, 2, 2, light, alpha);
+            }
+
+            case EXIT -> {
+
+                pixel(graphics, ox, oy, unit, 3, 1, 9, 14, dark, alpha);
+                pixel(graphics, ox, oy, unit, 5, 3, 5, 10, brown, alpha);
+                pixel(graphics, ox, oy, unit, 8, 8, 1, 1, gold, alpha);
+
+                pixel(graphics, ox, oy, unit, 1, 6, 6, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 1, 4, 2, 6, light, alpha);
+                pixel(graphics, ox, oy, unit, 1, 4, 2, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 1, 8, 2, 2, light, alpha);
+            }
+
+            case RESUME -> {
+
+                pixel(graphics, ox, oy, unit, 4, 2, 3, 12, green, alpha);
+                pixel(graphics, ox, oy, unit, 7, 4, 3, 8, light, alpha);
+                pixel(graphics, ox, oy, unit, 10, 6, 2, 4, light, alpha);
+                pixel(graphics, ox, oy, unit, 12, 7, 2, 2, light, alpha);
+            }
+
+            case SAVE -> {
+
+                pixel(graphics, ox, oy, unit, 2, 2, 12, 12, dark, alpha);
+                pixel(graphics, ox, oy, unit, 4, 3, 8, 10, green, alpha);
+                pixel(graphics, ox, oy, unit, 5, 3, 6, 3, light, alpha);
+                pixel(graphics, ox, oy, unit, 5, 8, 6, 4, brown, alpha);
+                pixel(graphics, ox, oy, unit, 7, 9, 2, 2, white, alpha);
+            }
+
+            case VIDEO -> {
+
+                pixel(graphics, ox, oy, unit, 1, 3, 14, 10, dark, alpha);
+                pixel(graphics, ox, oy, unit, 3, 5, 10, 6, green, alpha);
+                pixel(graphics, ox, oy, unit, 5, 13, 6, 1, light, alpha);
+                pixel(graphics, ox, oy, unit, 7, 11, 2, 3, light, alpha);
+            }
+
+            case SOUND -> {
+
+                pixel(graphics, ox, oy, unit, 2, 6, 4, 5, green, alpha);
+                pixel(graphics, ox, oy, unit, 5, 4, 4, 9, light, alpha);
+                pixel(graphics, ox, oy, unit, 10, 5, 2, 6, green, alpha);
+                pixel(graphics, ox, oy, unit, 12, 3, 2, 10, light, alpha);
+            }
+
+            case CONTROLS -> {
+
+                pixel(graphics, ox, oy, unit, 1, 3, 14, 10, dark, alpha);
+                pixel(graphics, ox, oy, unit, 2, 4, 12, 8, green, alpha);
+
+                for (int row = 0; row < 2; row++) {
+                    for (int column = 0; column < 4; column++) {
+                        pixel(
+                                graphics,
+                                ox,
+                                oy,
+                                unit,
+                                3 + column * 3,
+                                5 + row * 3,
+                                2,
+                                2,
+                                light,
+                                alpha
+                        );
+                    }
+                }
+            }
+
+            case LANGUAGE -> {
+
+                pixel(graphics, ox, oy, unit, 6, 1, 4, 14, green, alpha);
+                pixel(graphics, ox, oy, unit, 3, 3, 10, 10, green, alpha);
+                pixel(graphics, ox, oy, unit, 4, 4, 8, 8, dark, alpha);
+                pixel(graphics, ox, oy, unit, 5, 5, 6, 6, light, alpha);
+                pixel(graphics, ox, oy, unit, 7, 5, 2, 6, green, alpha);
+                pixel(graphics, ox, oy, unit, 5, 7, 6, 2, green, alpha);
+            }
+
+            case ACCESSIBILITY -> {
+
+                pixel(graphics, ox, oy, unit, 7, 1, 3, 3, light, alpha);
+                pixel(graphics, ox, oy, unit, 5, 5, 7, 2, green, alpha);
+                pixel(graphics, ox, oy, unit, 7, 7, 3, 4, green, alpha);
+                pixel(graphics, ox, oy, unit, 4, 9, 2, 5, light, alpha);
+                pixel(graphics, ox, oy, unit, 11, 9, 2, 5, light, alpha);
+                pixel(graphics, ox, oy, unit, 5, 12, 2, 3, light, alpha);
+                pixel(graphics, ox, oy, unit, 10, 12, 2, 3, light, alpha);
+            }
+
+            case CHAT -> {
+
+                pixel(graphics, ox, oy, unit, 2, 3, 12, 9, dark, alpha);
+                pixel(graphics, ox, oy, unit, 3, 4, 10, 6, green, alpha);
+                pixel(graphics, ox, oy, unit, 4, 6, 2, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 7, 6, 2, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 10, 6, 2, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 4, 11, 3, 3, dark, alpha);
+            }
+
+            case BACK -> {
+
+                pixel(graphics, ox, oy, unit, 2, 7, 11, 2, green, alpha);
+                pixel(graphics, ox, oy, unit, 2, 7, 5, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 2, 5, 3, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 2, 9, 3, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 11, 5, 2, 6, green, alpha);
+            }
+
+            case PICKAXE -> {
+
+                pixel(graphics, ox, oy, unit, 5, 5, 2, 10, brown, alpha);
+                pixel(graphics, ox, oy, unit, 7, 3, 2, 3, brown, alpha);
+                pixel(graphics, ox, oy, unit, 2, 2, 10, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 1, 4, 3, 2, green, alpha);
+                pixel(graphics, ox, oy, unit, 10, 4, 4, 2, green, alpha);
+            }
+
+            case EMERALD -> {
+
+                pixel(graphics, ox, oy, unit, 6, 1, 4, 2, light, alpha);
+                pixel(graphics, ox, oy, unit, 3, 3, 10, 2, green, alpha);
+                pixel(graphics, ox, oy, unit, 2, 5, 12, 5, 0xFF64A76A, alpha);
+                pixel(graphics, ox, oy, unit, 4, 10, 8, 2, green, alpha);
+                pixel(graphics, ox, oy, unit, 6, 12, 4, 2, dark, alpha);
+                pixel(graphics, ox, oy, unit, 7, 4, 2, 6, light, alpha);
+            }
+
+            case BEEHIVE -> {
+
+                pixel(graphics, ox, oy, unit, 4, 2, 8, 12, dark, alpha);
+                pixel(graphics, ox, oy, unit, 5, 3, 6, 10, gold, alpha);
+                pixel(graphics, ox, oy, unit, 4, 5, 8, 2, brown, alpha);
+                pixel(graphics, ox, oy, unit, 4, 9, 8, 2, brown, alpha);
+                pixel(graphics, ox, oy, unit, 7, 6, 2, 2, dark, alpha);
+            }
+        }
+    }
+
+    private static void pixel(
+            GuiGraphicsExtractor graphics,
+            int x,
+            int y,
+            int unit,
+            int pixelX,
+            int pixelY,
+            int pixelWidth,
+            int pixelHeight,
+            int color,
+            float alpha
+    ) {
+
+        graphics.fill(
+                x + pixelX * unit,
+                y + pixelY * unit,
+                x + (pixelX + pixelWidth) * unit,
+                y + (pixelY + pixelHeight) * unit,
+                OneBlockUiAnimations.multiplyAlpha(
+                        color,
+                        alpha
+                )
+        );
     }
 }
