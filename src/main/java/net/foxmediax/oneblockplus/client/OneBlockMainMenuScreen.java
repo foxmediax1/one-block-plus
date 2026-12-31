@@ -12,6 +12,18 @@ public final class OneBlockMainMenuScreen extends Screen {
     private int panelWidth;
     private int panelHeight;
 
+    private int buttonX;
+    private int buttonY;
+    private int buttonWidth;
+    private int buttonHeight;
+    private int buttonGap;
+
+    private int sidePadding;
+    private int horizontalLogoScale;
+
+    private float verticalScale;
+    private boolean compactLayout;
+
     public OneBlockMainMenuScreen() {
         super(Component.literal("One Block+"));
     }
@@ -19,28 +31,97 @@ public final class OneBlockMainMenuScreen extends Screen {
     @Override
     protected void init() {
 
-        int buttonWidth = Math.min(292, width - 44);
-        int buttonHeight = 38;
-        int gap = 9;
-
-        panelWidth = buttonWidth + 40;
-        panelHeight = 270;
-
-        panelX = width >= 820
-                ? width - panelWidth - 42
-                : (width - panelWidth) / 2;
-
-        panelY = Math.max(
-                28,
-                (height - panelHeight) / 2 + 20
+        /*
+         * Масштабируем размеры по доступной высоте.
+         *
+         * GUI Scale Minecraft уже учитывается через width/height:
+         * эти значения являются реальными размерами интерфейса.
+         */
+        verticalScale = clamp(
+                (height - 32.0F) / 270.0F,
+                0.58F,
+                1.0F
         );
 
-        int buttonX = panelX + 20;
-        int buttonY = panelY + 57;
+        horizontalLogoScale = Math.round(
+                clamp(
+                        (width - 32.0F) / 332.0F,
+                        0.58F,
+                        1.0F
+                ) * 1000.0F
+        );
+
+        float horizontalScale =
+                horizontalLogoScale / 1000.0F;
+
+        compactLayout =
+                width < 820 || height < 520;
+
+        sidePadding = Math.max(
+                12,
+                Math.round(20.0F * horizontalScale)
+        );
+
+        buttonWidth = Math.min(
+                Math.round(292.0F * horizontalScale),
+                Math.max(80, width - sidePadding * 2 - 16)
+        );
+
+        buttonHeight = Math.max(
+                22,
+                Math.round(38.0F * verticalScale)
+        );
+
+        buttonGap = Math.max(
+                4,
+                Math.round(9.0F * verticalScale)
+        );
+
+        panelWidth =
+                buttonWidth + sidePadding * 2;
+
+        panelHeight = Math.max(
+                150,
+                Math.round(270.0F * verticalScale)
+        );
+
+        /*
+         * На широком экране панель располагается справа.
+         * При небольшой ширине или высоте — по центру.
+         */
+        if (!compactLayout) {
+
+            panelX = width
+                    - panelWidth
+                    - Math.round(42.0F * horizontalScale);
+
+        } else {
+
+            panelX = (width - panelWidth) / 2;
+        }
+
+        /*
+         * Убираем прежнее смещение вниз.
+         * Панель теперь строго центрируется по высоте.
+         */
+        panelY = Math.max(
+                8,
+                (height - panelHeight) / 2
+        );
+
+        buttonX = panelX + sidePadding;
+        buttonY = panelY + Math.round(57.0F * verticalScale);
+
+        createButtons();
+    }
+
+    private void createButtons() {
+
+        int y = buttonY;
 
         addRenderableWidget(new OneBlockMenuButton(
                 buttonX,
-                buttonY,
+                y,
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.singleplayer"),
@@ -51,11 +132,11 @@ public final class OneBlockMainMenuScreen extends Screen {
                 )
         ));
 
-        buttonY += buttonHeight + gap;
+        y += buttonHeight + buttonGap;
 
         addRenderableWidget(new OneBlockMenuButton(
                 buttonX,
-                buttonY,
+                y,
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.multiplayer"),
@@ -66,11 +147,11 @@ public final class OneBlockMainMenuScreen extends Screen {
                 )
         ));
 
-        buttonY += buttonHeight + gap;
+        y += buttonHeight + buttonGap;
 
         addRenderableWidget(new OneBlockMenuButton(
                 buttonX,
-                buttonY,
+                y,
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.settings"),
@@ -81,11 +162,11 @@ public final class OneBlockMainMenuScreen extends Screen {
                 )
         ));
 
-        buttonY += buttonHeight + gap;
+        y += buttonHeight + buttonGap;
 
         addRenderableWidget(new OneBlockMenuButton(
                 buttonX,
-                buttonY,
+                y,
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.quit"),
@@ -125,7 +206,10 @@ public final class OneBlockMainMenuScreen extends Screen {
         float reveal =
                 OneBlockUiAnimations.progress(this);
 
-        drawHero(graphics, reveal);
+        if (!compactLayout) {
+            drawHero(graphics, reveal);
+        }
+
         drawNavigationPanel(graphics, reveal);
         drawFooter(graphics, reveal);
     }
@@ -134,8 +218,6 @@ public final class OneBlockMainMenuScreen extends Screen {
             GuiGraphicsExtractor graphics,
             float reveal
     ) {
-
-        boolean compact = width < 820;
 
         long now =
                 OneBlockUiAnimations.nowMillis();
@@ -149,13 +231,11 @@ public final class OneBlockMainMenuScreen extends Screen {
         float waveThree =
                 (float) Math.sin(now / 480.0 + 2.1);
 
-        int heroX = compact
-                ? Math.max(18, width / 2 - 100)
-                : Math.max(34, width / 10);
+        int heroX =
+                Math.max(34, width / 10);
 
-        int heroY = compact
-                ? 28
-                : Math.max(82, height / 4);
+        int heroY =
+                Math.max(82, height / 4);
 
         OneBlockMenuPainter.drawPixelLogo(
                 graphics,
@@ -182,7 +262,8 @@ public final class OneBlockMainMenuScreen extends Screen {
                 false
         );
 
-        int titleY = heroY + 75;
+        int titleY =
+                heroY + 75;
 
         graphics.text(
                 font,
@@ -202,11 +283,8 @@ public final class OneBlockMainMenuScreen extends Screen {
                 false
         );
 
-        if (compact) {
-            return;
-        }
-
-        int blockY = titleY + 62;
+        int blockY =
+                titleY + 62;
 
         OneBlockMenuPainter.drawVoxelBlock(
                 graphics,
@@ -256,9 +334,6 @@ public final class OneBlockMainMenuScreen extends Screen {
                 reveal
         );
 
-        /*
-         * Декоративные мерцающие пиксели.
-         */
         for (int i = 0; i < 7; i++) {
 
             float phase =
@@ -342,22 +417,82 @@ public final class OneBlockMainMenuScreen extends Screen {
                 panelHeight
         );
 
+        if (compactLayout) {
+
+            int logoUnit =
+                    Math.max(3, Math.round(4.0F * verticalScale));
+
+            int headerX =
+                    panelX + sidePadding;
+
+            int headerY =
+                    panelY + Math.round(10.0F * verticalScale);
+
+            OneBlockMenuPainter.drawPixelLogo(
+                    graphics,
+                    headerX,
+                    headerY,
+                    logoUnit
+            );
+
+            graphics.text(
+                    font,
+                    Component.literal("ONE BLOCK+"),
+                    headerX + logoUnit * 2 + 8,
+                    headerY,
+                    0xFFE8EFD9,
+                    true
+            );
+
+            graphics.text(
+                    font,
+                    Component.translatable("one-block-plus.ui.main.navigation"),
+                    headerX,
+                    panelY + Math.round(29.0F * verticalScale),
+                    0xFFB8CC9B,
+                    true
+            );
+
+        } else {
+
+            graphics.text(
+                    font,
+                    Component.translatable("one-block-plus.ui.main.navigation"),
+                    panelX + sidePadding,
+                    panelY + Math.round(17.0F * verticalScale),
+                    0xFFB8CC9B,
+                    true
+            );
+
+            graphics.text(
+                    font,
+                    Component.literal("01"),
+                    panelX + panelWidth - Math.round(38.0F * verticalScale),
+                    panelY + Math.round(17.0F * verticalScale),
+                    0xFF718B55,
+                    false
+            );
+        }
+
+        int lineY =
+                panelY + Math.round(45.0F * verticalScale);
+
         graphics.fill(
-                panelX + 18,
-                panelY + 39,
-                panelX + panelWidth - 18,
-                panelY + 40,
+                panelX + sidePadding,
+                lineY,
+                panelX + panelWidth - sidePadding,
+                lineY + 1,
                 0x805B7544
         );
 
         /*
-         * Движущаяся световая полоса.
+         * Медленно движущийся световой пиксель.
          */
         int travel =
-                Math.max(1, panelWidth - 44);
+                Math.max(1, panelWidth - sidePadding * 2);
 
         int sweepX =
-                panelX + 22
+                panelX + sidePadding
                         + Math.floorMod(
                         (int) (now / 9L),
                         travel
@@ -365,50 +500,29 @@ public final class OneBlockMainMenuScreen extends Screen {
 
         graphics.fill(
                 sweepX,
-                panelY + 39,
-                Math.min(sweepX + 14, panelX + panelWidth - 18),
-                panelY + 40,
+                lineY,
+                Math.min(
+                        sweepX + 14,
+                        panelX + panelWidth - sidePadding
+                ),
+                lineY + 1,
                 0xB4B6D38A
         );
 
         graphics.text(
                 font,
-                Component.translatable("one-block-plus.ui.main.navigation"),
-                panelX + 20,
-                panelY + 17,
-                OneBlockUiAnimations.multiplyAlpha(
-                        0xFFB8CC9B,
-                        0.55F + reveal * 0.45F
-                ),
-                true
-        );
-
-        graphics.text(
-                font,
                 Component.translatable("one-block-plus.ui.main.navigation_hint"),
-                panelX + 20,
-                panelY + panelHeight - 22,
+                panelX + sidePadding,
+                panelY + panelHeight - Math.round(22.0F * verticalScale),
                 0xFF7F916D,
                 false
         );
 
-        graphics.text(
-                font,
-                Component.literal("01"),
-                panelX + panelWidth - 38,
-                panelY + 17,
-                0xFF718B55,
-                false
-        );
-
-        /*
-         * Акцентная линия внизу панели.
-         */
         graphics.fill(
-                panelX + 20,
-                panelY + panelHeight - 5,
-                panelX + panelWidth - 20,
-                panelY + panelHeight - 4,
+                panelX + sidePadding,
+                panelY + panelHeight - Math.round(5.0F * verticalScale),
+                panelX + panelWidth - sidePadding,
+                panelY + panelHeight - Math.max(1, Math.round(4.0F * verticalScale)),
                 0x705D7842
         );
     }
@@ -418,11 +532,14 @@ public final class OneBlockMainMenuScreen extends Screen {
             float reveal
     ) {
 
+        int footerY =
+                height - Math.max(10, Math.round(17.0F * verticalScale));
+
         graphics.text(
                 font,
                 Component.translatable("one-block-plus.ui.main.footer_left"),
                 12,
-                height - 17,
+                footerY,
                 OneBlockUiAnimations.multiplyAlpha(
                         0xFF879779,
                         0.45F + reveal * 0.55F
@@ -436,12 +553,24 @@ public final class OneBlockMainMenuScreen extends Screen {
                 font,
                 Component.literal(version),
                 width - font.width(version) - 12,
-                height - 17,
+                footerY,
                 OneBlockUiAnimations.multiplyAlpha(
                         0xFF879779,
                         0.45F + reveal * 0.55F
                 ),
                 false
+        );
+    }
+
+    private static float clamp(
+            float value,
+            float min,
+            float max
+    ) {
+
+        return Math.max(
+                min,
+                Math.min(max, value)
         );
     }
 
