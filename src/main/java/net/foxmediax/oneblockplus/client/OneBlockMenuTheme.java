@@ -35,6 +35,21 @@ public final class OneBlockMenuTheme {
             "TelemetryInfoScreen"
     );
 
+    private static final Set<String> SETTINGS_SCREENS = Set.of(
+            "OptionsScreen",
+            "VideoSettingsScreen",
+            "SoundOptionsScreen",
+            "KeyBindsScreen",
+            "LanguageSelectScreen",
+            "AccessibilityOptionsScreen",
+            "SkinCustomizationScreen",
+            "ChatOptionsScreen",
+            "MouseSettingsScreen",
+            "TelemetryInfoScreen",
+            "PackSelectionScreen",
+            "WorldOptionsScreen"
+    );
+
     private static final int COLOR_PANEL =
             0xB5091008;
 
@@ -54,14 +69,35 @@ public final class OneBlockMenuTheme {
     }
 
     /**
-     * Проверяет, нужен ли дополнительный заголовок.
+     * Проверяет, относится ли экран к настройкам.
      *
-     * Не рисуем второй заголовок на экранах, которые
-     * уже оформляются OneBlockMenuPainter или своей панелью.
+     * Поддерживает как стандартные страницы Minecraft,
+     * так и дополнительные страницы из других модификаций.
      */
-    public static boolean isThemedScreen(
-            Screen screen
-    ) {
+    public static boolean isSettingsScreen(Screen screen) {
+
+        if (screen == null) {
+            return false;
+        }
+
+        String name =
+                screen.getClass().getSimpleName();
+
+        if (SETTINGS_SCREENS.contains(name)) {
+            return true;
+        }
+
+        return name.endsWith("OptionsScreen")
+                || name.endsWith("SettingsScreen")
+                || name.endsWith("ControlsScreen")
+                || name.endsWith("CustomizationScreen")
+                || name.endsWith("OptionsSubScreen");
+    }
+
+    /**
+     * Проверяет, нужен ли фирменный верхний заголовок.
+     */
+    public static boolean isThemedScreen(Screen screen) {
 
         if (screen == null) {
             return false;
@@ -71,7 +107,15 @@ public final class OneBlockMenuTheme {
                 screen.getClass().getSimpleName();
 
         /*
-         * Собственные экраны имеют собственную композицию.
+         * На настройках больше не рисуем
+         * дополнительную фирменную шапку.
+         */
+        if (isSettingsScreen(screen)) {
+            return false;
+        }
+
+        /*
+         * Собственные экраны имеют свою композицию.
          */
         if (name.equals("OneBlockMainMenuScreen")
                 || name.equals("OneBlockPauseMenuScreen")
@@ -86,8 +130,7 @@ public final class OneBlockMenuTheme {
         }
 
         /*
-         * Эти страницы уже получают заголовок из Painter.
-         * Не допускаем двух логотипов в одном месте.
+         * Страницы с отдельным оформлением.
          */
         if (OneBlockMenuPainter.shouldStyleVanillaPage(screen)
                 || OneBlockMenuPainter.shouldStyleVanillaWidgets(screen)) {
@@ -95,17 +138,7 @@ public final class OneBlockMenuTheme {
             return false;
         }
 
-        if (CORE_SCREENS.contains(name)) {
-            return true;
-        }
-
-        /*
-         * Поддержка дополнительных экранов настроек,
-         * которые могут появиться из других модов.
-         */
-        return name.endsWith("OptionsScreen")
-                || name.endsWith("ControlsScreen")
-                || name.endsWith("CustomizationScreen");
+        return CORE_SCREENS.contains(name);
     }
 
     /*
@@ -114,9 +147,7 @@ public final class OneBlockMenuTheme {
      * ==============================================
      */
 
-    private static String getSection(
-            Screen screen
-    ) {
+    private static String getSection(Screen screen) {
 
         String name =
                 screen.getClass().getSimpleName();
@@ -147,28 +178,8 @@ public final class OneBlockMenuTheme {
                  "EditServerScreen" ->
                     "MULTIPLAYER";
 
-            case "OptionsScreen",
-                 "VideoSettingsScreen",
-                 "SoundOptionsScreen",
-                 "AccessibilityOptionsScreen",
-                 "LanguageSelectScreen",
-                 "KeyBindsScreen",
-                 "ChatOptionsScreen",
-                 "MouseSettingsScreen",
-                 "SkinCustomizationScreen" ->
-                    "SETTINGS";
-
-            default -> {
-
-                if (name.endsWith("OptionsScreen")
-                        || name.endsWith("ControlsScreen")
-                        || name.endsWith("CustomizationScreen")) {
-
-                    yield "SETTINGS";
-                }
-
-                yield "ONE BLOCK+ INTERFACE";
-            }
+            default ->
+                    "ONE BLOCK+ INTERFACE";
         };
     }
 
@@ -296,6 +307,10 @@ public final class OneBlockMenuTheme {
                 false
         );
 
+        /*
+         * Декоративная линия оставлена для других экранов.
+         * Для настроек renderHeader() не вызывается.
+         */
         int lineRight =
                 Math.max(8, screenWidth - 8);
 
@@ -307,9 +322,6 @@ public final class OneBlockMenuTheme {
                 0x384F693D
         );
 
-        /*
-         * Небольшой движущийся акцент на линии.
-         */
         int travel =
                 Math.max(1, lineRight - 8);
 
