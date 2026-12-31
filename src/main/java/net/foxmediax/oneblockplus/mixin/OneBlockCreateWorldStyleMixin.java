@@ -1,6 +1,6 @@
 package net.foxmediax.oneblockplus.mixin;
 
-import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
+import net.foxmediax.oneblockplus.client.OneBlockCreateWorldRenderer;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
@@ -14,18 +14,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class OneBlockCreateWorldStyleMixin {
 
     @Inject(
-            method = "extractRenderState",
+            method = "extractMenuBackground",
             at = @At("TAIL")
     )
-    private void oneblockplus$drawCreateWorldBranding(
+    private void oneblockplus$renderCreateWorldPanels(
             GuiGraphicsExtractor graphics,
-            int mouseX,
-            int mouseY,
-            float partialTick,
             CallbackInfo ci
     ) {
 
-        OneBlockMenuPainter.drawCreateWorldChrome(
+        OneBlockCreateWorldRenderer.renderMenuBackground(
                 (CreateWorldScreen) (Object) this,
                 graphics
         );
