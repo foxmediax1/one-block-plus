@@ -422,34 +422,6 @@ public final class OneBlockMainMenuScreen extends Screen {
                     true
             );
 
-            graphics.text(
-                    font,
-                    Component.translatable("one-block-plus.ui.main.navigation"),
-                    headerX,
-                    panelY + Math.round(29.0F * verticalScale),
-                    0xFFB8CC9B,
-                    true
-            );
-
-        } else {
-
-            graphics.text(
-                    font,
-                    Component.translatable("one-block-plus.ui.main.navigation"),
-                    panelX + sidePadding,
-                    panelY + Math.round(17.0F * verticalScale),
-                    0xFFB8CC9B,
-                    true
-            );
-
-            graphics.text(
-                    font,
-                    Component.literal("01"),
-                    panelX + panelWidth - Math.round(38.0F * verticalScale),
-                    panelY + Math.round(17.0F * verticalScale),
-                    0xFF718B55,
-                    false
-            );
         }
 
         int lineY =
