@@ -285,18 +285,12 @@ public final class OneBlockSettingsScreen extends Screen {
             float partialTick
     ) {
 
-        if (inGame) {
-            extractBlurredBackground(graphics);
-        } else {
-            extractPanorama(graphics, partialTick);
-        }
-
-        graphics.fill(
-                0,
-                0,
-                width,
-                height,
-                0xB8081209
+        OneBlockMenuBackground.render(
+                this,
+                graphics,
+                inGame
+                        ? OneBlockMenuBackground.Scene.DUSK_FOREST
+                        : OneBlockMenuBackground.Scene.CHERRY_GROVE
         );
 
         long now =
