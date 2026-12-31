@@ -69,6 +69,17 @@ public final class CinematicWorldSurfaceCache {
         registered = true;
     }
 
+    /*
+     * ВАЖНО:
+     *
+     * Здесь нельзя вызывать level.getHeight().
+     * Событие вызывается во время загрузки чанка.
+     * Запрос высоты через Level может запустить
+     * синхронную загрузку другого чанка и заблокировать сервер.
+     *
+     * Используем непосредственно переданный LevelChunk.
+     */
+
     private static void onChunkLoad(
             ServerLevel level,
             LevelChunk chunk,
@@ -79,13 +90,7 @@ public final class CinematicWorldSurfaceCache {
             return;
         }
 
-        ChunkPos position = chunk.getPos();
-
-        captureChunk(
-                level,
-                position.x(),
-                position.z()
-        );
+        captureLoadedChunk(level, chunk);
     }
 
     /*
@@ -141,6 +146,12 @@ public final class CinematicWorldSurfaceCache {
         }
     }
 
+    /**
+     * Сохраняет высоты уже загруженного чанка.
+     *
+     * getChunkNow() возвращает чанк, если он уже загружен,
+     * и не запускает его синхронную генерацию.
+     */
     public static void captureChunk(
             ServerLevel level,
             int chunkX,
@@ -149,8 +160,46 @@ public final class CinematicWorldSurfaceCache {
 
         ensureCache(level);
 
-        if (!level.hasChunk(chunkX, chunkZ)
-                || !chunkIntersectsRadius(chunkX, chunkZ)) {
+        if (!chunkIntersectsRadius(chunkX, chunkZ)) {
+            return;
+        }
+
+        LevelChunk chunk =
+                level.getChunkSource().getChunkNow(
+                        chunkX,
+                        chunkZ
+                );
+
+        if (chunk == null) {
+            return;
+        }
+
+        captureLoadedChunk(
+                level,
+                chunk
+        );
+    }
+
+    /**
+     * Обрабатывает непосредственно уже загруженный объект чанка.
+     */
+    private static void captureLoadedChunk(
+            ServerLevel level,
+            LevelChunk chunk
+    ) {
+
+        ensureCache(level);
+
+        ChunkPos position =
+                chunk.getPos();
+
+        int chunkX =
+                position.x();
+
+        int chunkZ =
+                position.z();
+
+        if (!chunkIntersectsRadius(chunkX, chunkZ)) {
             return;
         }
 
@@ -160,60 +209,74 @@ public final class CinematicWorldSurfaceCache {
                         ignored -> new ChunkHeightData()
                 );
 
-        int minX = chunkX * 16;
-        int minZ = chunkZ * 16;
+        int minX =
+                chunkX * 16;
 
-        for (int x = minX; x < minX + 16; x++) {
+        int minZ =
+                chunkZ * 16;
 
-            for (int z = minZ; z < minZ + 16; z++) {
+        for (int localX = 0; localX < 16; localX++) {
 
-                if (!isInsideRadius(x, z)) {
+            for (int localZ = 0; localZ < 16; localZ++) {
+
+                int worldX =
+                        minX + localX;
+
+                int worldZ =
+                        minZ + localZ;
+
+                if (!isInsideRadius(worldX, worldZ)) {
                     continue;
                 }
 
                 captureColumn(
-                        level,
+                        chunk,
                         data,
-                        x,
-                        z
+                        localX,
+                        localZ
                 );
             }
         }
     }
 
+    /**
+     * Сохраняет три высоты непосредственно из LevelChunk.
+     *
+     * Здесь нет запросов к ServerLevel и нет загрузки соседних чанков.
+     */
     private static void captureColumn(
-            ServerLevel level,
+            LevelChunk chunk,
             ChunkHeightData data,
-            int x,
-            int z
+            int localX,
+            int localZ
     ) {
 
         int index =
-                ((x & 15) << 4) | (z & 15);
+                (localX << 4) | localZ;
 
         if (data.captured[index]) {
             return;
         }
 
         data.surface[index] =
-                level.getHeight(
+                chunk.getHeight(
                         Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        x,
-                        z
+                        localX,
+                        localZ
                 );
 
         data.highest[index] =
-                level.getHeight(
+                chunk.getHeight(
                         Heightmap.Types.WORLD_SURFACE,
-                        x,
-                        z
+                        localX,
+                        localZ
                 );
 
         data.ground[index] =
-                level.getHeight(
+                chunk.getHeight(
                         Heightmap.Types.OCEAN_FLOOR,
-                        x,
-                        z
+                        localX,
+                        localZ
                 );
 
         data.captured[index] = true;
@@ -270,6 +333,10 @@ public final class CinematicWorldSurfaceCache {
         );
     }
 
+    /**
+     * Получает высоту без принудительной загрузки чанка
+     * внутри кинематографического измерения.
+     */
     private static int getHeight(
             ServerLevel level,
             int x,
@@ -281,34 +348,65 @@ public final class CinematicWorldSurfaceCache {
         if (!isValidDimension(level)
                 || !isInsideRadius(x, z)) {
 
-            return level.getHeight(type, x, z);
+            return level.getHeight(
+                    type,
+                    x,
+                    z
+            );
         }
 
-        ChunkHeightData data =
-                CHUNKS.get(
-                        chunkKey(
-                                Math.floorDiv(x, 16),
-                                Math.floorDiv(z, 16)
-                        )
-                );
+        int chunkX =
+                Math.floorDiv(x, 16);
 
-        if (data == null) {
-            return level.getHeight(type, x, z);
-        }
+        int chunkZ =
+                Math.floorDiv(z, 16);
 
         int index =
                 ((x & 15) << 4) | (z & 15);
 
-        if (!data.captured[index]) {
-            return level.getHeight(type, x, z);
+        ChunkHeightData data =
+                CHUNKS.get(
+                        chunkKey(chunkX, chunkZ)
+                );
+
+        if (data != null && data.captured[index]) {
+
+            return switch (dataType) {
+                case 0 -> data.surface[index];
+                case 1 -> data.highest[index];
+                case 2 -> data.ground[index];
+                default -> data.surface[index];
+            };
         }
 
-        return switch (dataType) {
-            case 0 -> data.surface[index];
-            case 1 -> data.highest[index];
-            case 2 -> data.ground[index];
-            default -> level.getHeight(type, x, z);
-        };
+        /*
+         * Если высота ещё не попала в кеш,
+         * пробуем прочитать её из уже загруженного чанка.
+         *
+         * Никакой синхронной генерации здесь не происходит.
+         */
+
+        LevelChunk loadedChunk =
+                level.getChunkSource().getChunkNow(
+                        chunkX,
+                        chunkZ
+                );
+
+        if (loadedChunk != null) {
+
+            return loadedChunk.getHeight(
+                    type,
+                    x & 15,
+                    z & 15
+            );
+        }
+
+        /*
+         * Чанк ещё не загружен.
+         * Не блокируем сервер ожиданием его генерации.
+         */
+
+        return level.getMinY();
     }
 
     /*
@@ -322,8 +420,11 @@ public final class CinematicWorldSurfaceCache {
             int z
     ) {
 
-        long dx = x - CENTER_X;
-        long dz = z - CENTER_Z;
+        long dx =
+                x - CENTER_X;
+
+        long dz =
+                z - CENTER_Z;
 
         return dx * dx + dz * dz
                 <= CACHE_RADIUS_SQUARED;
@@ -334,8 +435,11 @@ public final class CinematicWorldSurfaceCache {
             int chunkZ
     ) {
 
-        int minX = chunkX * 16;
-        int minZ = chunkZ * 16;
+        int minX =
+                chunkX * 16;
+
+        int minZ =
+                chunkZ * 16;
 
         int nearestX =
                 Math.max(
@@ -349,8 +453,11 @@ public final class CinematicWorldSurfaceCache {
                         Math.min(CENTER_Z, minZ + 15)
                 );
 
-        long dx = nearestX - CENTER_X;
-        long dz = nearestZ - CENTER_Z;
+        long dx =
+                nearestX - CENTER_X;
+
+        long dz =
+                nearestZ - CENTER_Z;
 
         return dx * dx + dz * dz
                 <= CACHE_RADIUS_SQUARED;
