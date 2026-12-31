@@ -122,16 +122,32 @@ public final class OneBlockMainMenuScreen extends Screen {
                 0xDA050806
         );
 
-        drawHero(graphics);
-        drawNavigationPanel(graphics);
-        drawFooter(graphics);
+        float reveal =
+                OneBlockUiAnimations.progress(this);
+
+        drawHero(graphics, reveal);
+        drawNavigationPanel(graphics, reveal);
+        drawFooter(graphics, reveal);
     }
 
     private void drawHero(
-            GuiGraphicsExtractor graphics
+            GuiGraphicsExtractor graphics,
+            float reveal
     ) {
 
         boolean compact = width < 820;
+
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float waveOne =
+                (float) Math.sin(now / 570.0);
+
+        float waveTwo =
+                (float) Math.sin(now / 720.0 + 1.3);
+
+        float waveThree =
+                (float) Math.sin(now / 480.0 + 2.1);
 
         int heroX = compact
                 ? Math.max(18, width / 2 - 100)
@@ -195,21 +211,21 @@ public final class OneBlockMainMenuScreen extends Screen {
         OneBlockMenuPainter.drawVoxelBlock(
                 graphics,
                 heroX + 2,
-                blockY + 5,
+                blockY + 5 + Math.round(waveOne * 3),
                 76
         );
 
         OneBlockMenuPainter.drawVoxelBlock(
                 graphics,
                 heroX + 86,
-                blockY + 27,
+                blockY + 27 + Math.round(waveTwo * 4),
                 51
         );
 
         OneBlockMenuPainter.drawVoxelBlock(
                 graphics,
                 heroX + 143,
-                blockY + 43,
+                blockY + 43 + Math.round(waveThree * 3),
                 35
         );
 
@@ -217,25 +233,51 @@ public final class OneBlockMainMenuScreen extends Screen {
                 graphics,
                 OneBlockMenuButton.Icon.PICKAXE,
                 heroX + 112,
-                blockY - 5,
-                0xFFFFFFFF
+                blockY - 5 + Math.round(waveTwo * 3),
+                30,
+                reveal
         );
 
         OneBlockMenuButton.drawIcon(
                 graphics,
                 OneBlockMenuButton.Icon.EMERALD,
                 heroX + 173,
-                blockY + 4,
-                0xFFFFFFFF
+                blockY + 4 + Math.round(waveOne * 4),
+                24,
+                reveal
         );
 
         OneBlockMenuButton.drawIcon(
                 graphics,
                 OneBlockMenuButton.Icon.BEEHIVE,
                 heroX + 193,
-                blockY + 56,
-                0xFFFFFFFF
+                blockY + 56 + Math.round(waveThree * 3),
+                22,
+                reveal
         );
+
+        /*
+         * Декоративные мерцающие пиксели.
+         */
+        for (int i = 0; i < 7; i++) {
+
+            float phase =
+                    (float) Math.sin(now / 300.0 + i * 1.7);
+
+            int px =
+                    heroX + 18 + i * 27;
+
+            int py =
+                    blockY + 12 + Math.round(phase * 9.0F);
+
+            graphics.fill(
+                    px,
+                    py,
+                    px + 2,
+                    py + 2,
+                    0x8FA6C879
+            );
+        }
 
         graphics.fill(
                 heroX,
@@ -256,8 +298,25 @@ public final class OneBlockMainMenuScreen extends Screen {
     }
 
     private void drawNavigationPanel(
-            GuiGraphicsExtractor graphics
+            GuiGraphicsExtractor graphics,
+            float reveal
     ) {
+
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 650.0)
+                );
+
+        int border =
+                OneBlockUiAnimations.blend(
+                        0xFF526C3B,
+                        0xFF9AB875,
+                        pulse * 0.45F
+                );
 
         graphics.fill(
                 panelX,
@@ -272,7 +331,7 @@ public final class OneBlockMainMenuScreen extends Screen {
                 panelY,
                 panelWidth,
                 panelHeight,
-                0xFF526C3B
+                border
         );
 
         OneBlockMenuPainter.drawPixelCorners(
@@ -291,12 +350,36 @@ public final class OneBlockMainMenuScreen extends Screen {
                 0x805B7544
         );
 
+        /*
+         * Движущаяся световая полоса.
+         */
+        int travel =
+                Math.max(1, panelWidth - 44);
+
+        int sweepX =
+                panelX + 22
+                        + Math.floorMod(
+                        (int) (now / 9L),
+                        travel
+                );
+
+        graphics.fill(
+                sweepX,
+                panelY + 39,
+                Math.min(sweepX + 14, panelX + panelWidth - 18),
+                panelY + 40,
+                0xB4B6D38A
+        );
+
         graphics.text(
                 font,
                 Component.translatable("one-block-plus.ui.main.navigation"),
                 panelX + 20,
                 panelY + 17,
-                0xFFB8CC9B,
+                OneBlockUiAnimations.multiplyAlpha(
+                        0xFFB8CC9B,
+                        0.55F + reveal * 0.45F
+                ),
                 true
         );
 
@@ -317,10 +400,22 @@ public final class OneBlockMainMenuScreen extends Screen {
                 0xFF718B55,
                 false
         );
+
+        /*
+         * Акцентная линия внизу панели.
+         */
+        graphics.fill(
+                panelX + 20,
+                panelY + panelHeight - 5,
+                panelX + panelWidth - 20,
+                panelY + panelHeight - 4,
+                0x705D7842
+        );
     }
 
     private void drawFooter(
-            GuiGraphicsExtractor graphics
+            GuiGraphicsExtractor graphics,
+            float reveal
     ) {
 
         graphics.text(
@@ -328,7 +423,10 @@ public final class OneBlockMainMenuScreen extends Screen {
                 Component.translatable("one-block-plus.ui.main.footer_left"),
                 12,
                 height - 17,
-                0xFF879779,
+                OneBlockUiAnimations.multiplyAlpha(
+                        0xFF879779,
+                        0.45F + reveal * 0.55F
+                ),
                 false
         );
 
@@ -339,7 +437,10 @@ public final class OneBlockMainMenuScreen extends Screen {
                 Component.literal(version),
                 width - font.width(version) - 12,
                 height - 17,
-                0xFF879779,
+                OneBlockUiAnimations.multiplyAlpha(
+                        0xFF879779,
+                        0.45F + reveal * 0.55F
+                ),
                 false
         );
     }
