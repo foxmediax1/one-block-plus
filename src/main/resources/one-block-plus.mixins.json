@@ -32,7 +32,8 @@
 		"OneBlockMenuScreenRouterMixin",
 		"OneBlockVanillaScreenStyleMixin",
 		"OneBlockMenuWidgetMixin",
-		"OneBlockCreateWorldStyleMixin"
+		"OneBlockCreateWorldStyleMixin",
+		"OneBlockUiAnimationMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
