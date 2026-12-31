@@ -6,16 +6,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 
 public final class OneBlockSliderRenderer {
 
     private OneBlockSliderRenderer() {
     }
 
-    /**
-     * Проверяет, нужно ли заменять ванильную отрисовку.
-     */
     public static boolean shouldReplaceVanillaRendering(
             AbstractSliderButton slider
     ) {
@@ -24,19 +20,13 @@ public final class OneBlockSliderRenderer {
             return false;
         }
 
-        Screen screen =
-                Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().screen;
 
-        return OneBlockMenuPainter.shouldStyleVanillaWidgets(screen)
+        return OneBlockOptionButtonRenderer.shouldStyleSettingsScreen(screen)
                 && slider.getWidth() >= 50
                 && slider.getHeight() >= 18;
     }
 
-    /**
-     * Полная фирменная отрисовка ползунка.
-     *
-     * Стандартный фон Minecraft здесь не используется.
-     */
     public static void render(
             AbstractSliderButton slider,
             GuiGraphicsExtractor graphics
@@ -46,61 +36,38 @@ public final class OneBlockSliderRenderer {
             return;
         }
 
-        Minecraft client =
-                Minecraft.getInstance();
+        Minecraft client = Minecraft.getInstance();
 
         double rawValue =
                 ((OneBlockSliderValueAccessor) slider)
                         .oneblockplus$getSliderValue();
 
-        double value =
-                Math.max(
-                        0.0D,
-                        Math.min(1.0D, rawValue)
-                );
+        double value = Math.max(
+                0.0D,
+                Math.min(1.0D, rawValue)
+        );
 
-        int x =
-                slider.getX();
+        int x = slider.getX();
+        int y = slider.getY();
 
-        int y =
-                slider.getY();
+        int width = slider.getWidth();
+        int height = slider.getHeight();
 
-        int width =
-                slider.getWidth();
+        float alpha = slider.getAlpha();
 
-        int height =
-                slider.getHeight();
+        boolean active = slider.isActive();
+        boolean highlighted = slider.isHoveredOrFocused();
 
-        float alpha =
-                slider.getAlpha();
+        long now = OneBlockUiAnimations.nowMillis();
 
-        boolean active =
-                slider.isActive();
-
-        boolean highlighted =
-                slider.isHoveredOrFocused();
-
-        long now =
-                OneBlockUiAnimations.nowMillis();
-
-        float pulse =
-                highlighted
-                        ? (float) (
-                        0.5D
-                                + 0.5D * Math.sin(now / 145.0D)
-                )
-                        : 0.0F;
-
-        /*
-         * ==========================================
-         * ЦВЕТА
-         * ==========================================
-         */
+        float pulse = highlighted
+                ? (float) (
+                0.5D + 0.5D * Math.sin(now / 145.0D)
+        )
+                : 0.0F;
 
         int background =
-                active
-                        ? 0xF00D190F
-                        : 0xDD101710;
+                active ? 0xF00D190F : 0xDD101710;
 
         int border =
                 !active
@@ -125,13 +92,11 @@ public final class OneBlockSliderRenderer {
                         : 0xFF91B568;
 
         int textColor =
-                active
-                        ? 0xFFE7EFD9
-                        : 0xFF82907A;
+                active ? 0xFFE7EFD9 : 0xFF82907A;
 
         /*
          * ==========================================
-         * ВНЕШНЯЯ ПАНЕЛЬ
+         * ФОН ПОЛЗУНКА
          * ==========================================
          */
 
@@ -159,20 +124,14 @@ public final class OneBlockSliderRenderer {
                 color(border, alpha)
         );
 
-        /*
-         * Левая декоративная полоса.
-         */
         graphics.fill(
                 x + 1,
-                y + 4,
+                y + 3,
                 x + 4,
-                y + height - 4,
+                y + height - 3,
                 color(accent, alpha)
         );
 
-        /*
-         * Верхний световой кант.
-         */
         graphics.fill(
                 x + 5,
                 y + 1,
@@ -191,50 +150,45 @@ public final class OneBlockSliderRenderer {
          * НАЗВАНИЕ ПАРАМЕТРА
          * ==========================================
          *
-         * Используем исходное сообщение Minecraft.
-         * Оно уже содержит актуальное значение настройки.
-         *
-         * Отдельный процент справа не рисуем, чтобы
-         * избежать дублирования текста.
+         * Сообщение Minecraft уже содержит актуальное
+         * значение параметра.
          */
 
-        Component message =
-                slider.getMessage();
+        int textY =
+                y + Math.max(
+                        2,
+                        Math.min(5, (height - 14) / 3)
+                );
 
         graphics.text(
                 client.font,
-                message,
-                x + 12,
-                y + 6,
+                slider.getMessage(),
+                x + 10,
+                textY,
                 color(textColor, alpha),
                 true
         );
 
         /*
          * ==========================================
-         * ДОРОЖКА ПОЛЗУНКА
+         * ДОРОЖКА
          * ==========================================
+         *
+         * Она располагается в нижней части строки.
+         * При стандартной высоте 20 px не пересекается
+         * с текстом.
          */
 
-        int trackX =
-                x + 12;
+        int trackX = x + 10;
+        int trackWidth = width - 20;
 
-        int trackWidth =
-                width - 24;
+        int trackHeight = 2;
+        int trackY = y + height - 5;
 
-        int trackHeight =
-                4;
-
-        int trackY =
-                y + height - 11;
-
-        if (trackWidth < 12) {
+        if (trackWidth < 16) {
             return;
         }
 
-        /*
-         * Неактивная часть дорожки.
-         */
         graphics.fill(
                 trackX,
                 trackY,
@@ -243,9 +197,6 @@ public final class OneBlockSliderRenderer {
                 color(0xFF263528, alpha)
         );
 
-        /*
-         * Тонкая внутренняя линия.
-         */
         graphics.fill(
                 trackX,
                 trackY,
@@ -255,9 +206,13 @@ public final class OneBlockSliderRenderer {
         );
 
         /*
-         * Положение бегунка.
+         * ==========================================
+         * ПОЗИЦИЯ БЕГУНКА
+         * ==========================================
          */
-        int knobWidth = 10;
+
+        int knobWidth = 8;
+        int knobHeight = 8;
 
         int minCenter =
                 trackX + knobWidth / 2;
@@ -272,22 +227,19 @@ public final class OneBlockSliderRenderer {
                 );
 
         /*
-         * Заполненная часть.
+         * Заполненная часть дорожки.
          */
         graphics.fill(
                 trackX,
-                trackY + 1,
+                trackY,
                 knobCenter,
                 trackY + trackHeight,
                 color(accent, alpha)
         );
 
         /*
-         * ==========================================
-         * ДВИЖУЩИЙСЯ СВЕТОВОЙ АКЦЕНТ
-         * ==========================================
+         * Световой штрих при наведении.
          */
-
         if (active && highlighted) {
 
             int filledWidth =
@@ -296,7 +248,7 @@ public final class OneBlockSliderRenderer {
             if (filledWidth > 18) {
 
                 int shineWidth =
-                        Math.min(12, filledWidth);
+                        Math.min(10, filledWidth);
 
                 int shineX =
                         trackX
@@ -310,7 +262,7 @@ public final class OneBlockSliderRenderer {
 
                 graphics.fill(
                         shineX,
-                        trackY + 1,
+                        trackY,
                         shineX + shineWidth,
                         trackY + trackHeight,
                         color(0xFFD5EBA9, alpha)
@@ -324,46 +276,22 @@ public final class OneBlockSliderRenderer {
          * ==========================================
          */
 
-        int knobHeight = 15;
-
         int knobY =
                 trackY - (knobHeight - trackHeight) / 2;
 
-        /*
-         * Мягкая тень.
-         */
         graphics.fill(
-                knobCenter - 6,
-                knobY + 2,
-                knobCenter + 6,
-                knobY + knobHeight + 2,
+                knobCenter - knobWidth / 2,
+                knobY + 1,
+                knobCenter + knobWidth / 2,
+                knobY + knobHeight + 1,
                 color(0x65000000, alpha)
         );
 
-        /*
-         * Внешний корпус.
-         */
         graphics.fill(
-                knobCenter - 5,
+                knobCenter - knobWidth / 2,
                 knobY,
-                knobCenter + 5,
+                knobCenter + knobWidth / 2,
                 knobY + knobHeight,
-                color(
-                        active
-                                ? 0xFF526D3D
-                                : 0xFF4A5545,
-                        alpha
-                )
-        );
-
-        /*
-         * Светлая внутренняя поверхность.
-         */
-        graphics.fill(
-                knobCenter - 3,
-                knobY + 2,
-                knobCenter + 3,
-                knobY + knobHeight - 2,
                 color(
                         active
                                 ? 0xFFDCEBC4
@@ -372,14 +300,11 @@ public final class OneBlockSliderRenderer {
                 )
         );
 
-        /*
-         * Центральная световая полоса.
-         */
         graphics.fill(
                 knobCenter - 1,
-                knobY + 4,
+                knobY + 2,
                 knobCenter + 2,
-                knobY + knobHeight - 4,
+                knobY + knobHeight - 2,
                 color(
                         active
                                 ? 0xFFFFFFFF
@@ -388,13 +313,10 @@ public final class OneBlockSliderRenderer {
                 )
         );
 
-        /*
-         * Контур бегунка.
-         */
         graphics.outline(
-                knobCenter - 5,
+                knobCenter - knobWidth / 2,
                 knobY,
-                10,
+                knobWidth,
                 knobHeight,
                 color(
                         active
@@ -403,20 +325,6 @@ public final class OneBlockSliderRenderer {
                         alpha
                 )
         );
-
-        /*
-         * Дополнительный световой акцент при наведении.
-         */
-        if (highlighted && active) {
-
-            graphics.fill(
-                    knobCenter - 1,
-                    knobY - 2,
-                    knobCenter + 2,
-                    knobY,
-                    color(0xFFE0F3B9, alpha)
-            );
-        }
     }
 
     private static int color(
