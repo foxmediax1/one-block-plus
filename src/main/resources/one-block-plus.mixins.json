@@ -30,6 +30,7 @@
 		"CinematicCameraWaterCleanupMixin",
 		"CinematicLoadingScreenMixin",
 		"CinematicLoadingChatMixin",
+		"DimensionLoadingScreenMixin",
 
 		"SelectWorldScreenAccessor",
 		"OneBlockMenuScreenRouterMixin",
