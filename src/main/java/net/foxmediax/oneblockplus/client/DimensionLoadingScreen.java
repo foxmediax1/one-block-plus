@@ -6,60 +6,37 @@ import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.LevelLoadTracker;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
-import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 
 public final class DimensionLoadingScreen extends ApricityScreen {
 
     private static final String HTML_PATH =
             "screens/dimension_loading.html";
 
-    /*
-     * Радиус проверки загруженных чанков.
-     *
-     * 2 чанка во все стороны от игрока:
-     * получается область 5 x 5 = 25 чанков.
-     */
     private static final int CHUNK_RADIUS = 2;
 
     private static final int EXPECTED_CHUNKS =
             (CHUNK_RADIUS * 2 + 1)
                     * (CHUNK_RADIUS * 2 + 1);
 
-    /*
-     * Для завершения достаточно 21 из 25 чанков.
-     * Это защищает экран от зависания из-за нескольких
-     * недоступных крайних чанков.
-     */
-    private static final int REQUIRED_CHUNKS = EXPECTED_CHUNKS;
+    private static final int REQUIRED_CHUNKS =
+            EXPECTED_CHUNKS;
 
-    /*
-     * Минимальное время отображения экрана.
-     */
     private static final int MIN_DISPLAY_TICKS = 18;
 
-    /*
-     * Сколько тиков территория должна оставаться готовой,
-     * прежде чем экран закроется.
-     */
     private static final int READY_HOLD_TICKS = 8;
 
-    /*
-     * Защита от бесконечного ожидания.
-     */
-    private static final int MAX_WAIT_TICKS = 900;
+    private static final int MAX_WAIT_TICKS = 3600;
 
     private static final int DOCUMENT_UPDATE_INTERVAL = 2;
 
-    /*
-     * Последнее измерение, которое обнаружил клиент.
-     */
-    private static ClientLevel observedLevel;
-
     private final ClientLevel targetLevel;
+
+    private final LevelLoadTracker loadTracker;
 
     private final DimensionProfile profile;
 
@@ -85,7 +62,8 @@ public final class DimensionLoadingScreen extends ApricityScreen {
 
     public DimensionLoadingScreen(
             ClientLevel level,
-            boolean firstWorldEntry
+            boolean firstWorldEntry,
+            LevelLoadTracker loadTracker
     ) {
 
         super(HTML_PATH);
@@ -95,115 +73,43 @@ public final class DimensionLoadingScreen extends ApricityScreen {
 
         this.targetLevel = level;
         this.firstWorldEntry = firstWorldEntry;
+        this.loadTracker = loadTracker;
 
         this.profile = getProfile(
                 level.dimension()
         );
-
-        updateDocument();
     }
 
     /*
      * ==============================================
-     * ОБНАРУЖЕНИЕ ВХОДА В ИЗМЕРЕНИЕ
+     * ОТКРЫТИЕ ЭКРАНА ИЗ ПЕРЕХОДА МЕЖДУ МИРАМИ
      * ==============================================
      */
 
-    public static void handleClientTick(
-            Minecraft client
+    public static void showForTransition(
+            Minecraft client,
+            ClientLevel level,
+            boolean firstWorldEntry,
+            LevelLoadTracker loadTracker
     ) {
 
-        if (client == null) {
+        if (client == null || level == null) {
             return;
         }
 
-        /*
-         * Сбрасываем состояние после выхода
-         * из мира в главное меню.
-         *
-         * Во время коротких промежуточных состояний
-         * перехода между измерениями не сбрасываем
-         * наблюдаемое измерение, пока игрок существует.
-         */
-        if (client.level == null
-                && client.player == null) {
-
-            observedLevel = null;
-
-            if (client.screen instanceof DimensionLoadingScreen) {
-                client.setScreen(null);
-            }
-
-            return;
-        }
-
-        if (client.level == null
-                || client.player == null) {
-            return;
-        }
-
-        ClientLevel currentLevel =
-                client.level;
-
-        /*
-         * Измерение и объект уровня не изменились.
-         * Значит, новый экран не требуется.
-         */
-        if (observedLevel == currentLevel) {
-            return;
-        }
-
-        boolean firstEntry =
-                observedLevel == null;
-
-        observedLevel = currentLevel;
-
-        /*
-         * Для кат-сцены уже существует отдельный экран.
-         *
-         * Не заменяем его общим загрузочным экраном.
-         */
-        if (currentLevel.dimension().equals(
-                CinematicDimensionManager.DIMENSION_KEY
-        )) {
-
-            if (client.screen instanceof DimensionLoadingScreen) {
-                client.setScreen(null);
-            }
-
-            return;
-        }
-
-        /*
-         * Не вмешиваемся в приветственный экран.
-         */
-        if (client.screen instanceof WelcomeScreen
-                || client.screen instanceof CinematicLoadingScreen) {
-            return;
-        }
-
-        /*
-         * Показываем экран для нового уровня.
-         *
-         * Это срабатывает:
-         * - при первом входе в мир;
-         * - при повторном входе в сохранённый мир;
-         * - при переходе в Незер;
-         * - при переходе в Энд;
-         * - при возвращении в Верхний мир;
-         * - при пересоздании ClientLevel после респавна.
-         */
         client.setScreen(
                 new DimensionLoadingScreen(
-                        currentLevel,
-                        firstEntry
+                        level,
+                        firstWorldEntry,
+                        loadTracker
                 )
         );
 
         OneBlockPlus.LOGGER.info(
-                "Dimension loading screen opened. Dimension: {}. First world entry: {}.",
-                currentLevel.dimension().identifier(),
-                firstEntry
+                "Dimension loading screen opened. Dimension: {}. First world entry: {}. LevelLoadTracker available: {}.",
+                level.dimension().identifier(),
+                firstWorldEntry,
+                loadTracker != null
         );
     }
 
@@ -217,9 +123,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             ResourceKey<Level> dimension
     ) {
 
-        /*
-         * ВЕРХНИЙ МИР
-         */
         if (dimension.equals(Level.OVERWORLD)) {
 
             return new DimensionProfile(
@@ -232,9 +135,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             );
         }
 
-        /*
-         * НЕЗЕР
-         */
         if (dimension.equals(Level.NETHER)) {
 
             return new DimensionProfile(
@@ -247,9 +147,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             );
         }
 
-        /*
-         * ЭНД
-         */
         if (dimension.equals(Level.END)) {
 
             return new DimensionProfile(
@@ -262,12 +159,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             );
         }
 
-        /*
-         * ПРОИЗВОЛЬНОЕ ИЗМЕРЕНИЕ
-         *
-         * Поддержка других измерений, включая
-         * добавленные другими модами.
-         */
         String identifier =
                 dimension.identifier().toString();
 
@@ -304,17 +195,11 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             Minecraft client
     ) {
 
-        if (client.level == null
-                || client.player == null
-                || client.level != targetLevel) {
+        if (client.level != targetLevel
+                || client.player == null) {
             return 0;
         }
 
-        /*
-         * Используем координаты текущего игрока.
-         * Math.floorDiv правильно работает и с отрицательными
-         * координатами измерения.
-         */
         int centerChunkX =
                 Math.floorDiv(
                         client.player.blockPosition().getX(),
@@ -329,12 +214,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
 
         int loaded = 0;
 
-        /*
-         * Проверяем 25 чанков вокруг игрока.
-         *
-         * hasChunk проверяет уже полученные клиентом чанки
-         * и не запускает дополнительную генерацию.
-         */
         for (int offsetX = -CHUNK_RADIUS;
              offsetX <= CHUNK_RADIUS;
              offsetX++) {
@@ -358,6 +237,52 @@ public final class DimensionLoadingScreen extends ApricityScreen {
 
     /*
      * ==============================================
+     * ПРОГРЕСС
+     * ==============================================
+     */
+
+    private float calculateProgress() {
+
+        float chunkProgress =
+                loadedChunks / (float) EXPECTED_CHUNKS;
+
+        float serverProgress = 0.0F;
+
+        if (loadTracker != null
+                && loadTracker.hasProgress()) {
+
+            serverProgress =
+                    loadTracker.serverProgress();
+        }
+
+        float progress =
+                Math.max(
+                        chunkProgress,
+                        serverProgress
+                );
+
+        /*
+         * Не показываем 100%, пока клиентская территория
+         * и серверная подготовка действительно не завершены.
+         */
+        boolean ready =
+                loadedChunks >= REQUIRED_CHUNKS
+                        && loadTracker != null
+                        && loadTracker.isLevelReady();
+
+        if (!ready) {
+            progress = Math.min(progress, 0.98F);
+        }
+
+        return Math.clamp(
+                progress,
+                0.0F,
+                1.0F
+        );
+    }
+
+    /*
+     * ==============================================
      * ОБНОВЛЕНИЕ ЭКРАНА
      * ==============================================
      */
@@ -371,31 +296,53 @@ public final class DimensionLoadingScreen extends ApricityScreen {
                 Minecraft.getInstance();
 
         /*
-         * Экран относится к старому объекту ClientLevel.
-         * При переходе между измерениями его уже заменил
-         * новый экран, поэтому ничего не делаем.
+         * Важный момент:
+         *
+         * Мы не закрываем экран, если игрок или ClientLevel
+         * ещё не появились.
+         *
+         * Это нормальный этап подключения к миру.
          */
-        if (client.level != targetLevel
-                || client.player == null) {
-            return;
-        }
 
         ageTicks++;
+
+        /*
+         * LevelLoadingScreen больше не является активным,
+         * поэтому продолжаем обновлять его LevelLoadTracker
+         * самостоятельно.
+         */
+        if (loadTracker != null) {
+            loadTracker.tickClientLoad();
+        }
 
         loadedChunks =
                 calculateLoadedChunks(client);
 
-        if (loadedChunks >= REQUIRED_CHUNKS) {
+        boolean clientLevelReady =
+                client.level == targetLevel
+                        && client.player != null;
+
+        boolean trackerReady =
+                loadTracker == null
+                        || loadTracker.isLevelReady();
+
+        boolean chunksReady =
+                loadedChunks >= REQUIRED_CHUNKS;
+
+        if (clientLevelReady
+                && trackerReady
+                && chunksReady) {
+
             readyTicks++;
+
         } else {
+
             readyTicks = 0;
         }
 
         int progress =
                 Math.round(
-                        loadedChunks
-                                / (float) EXPECTED_CHUNKS
-                                * 100.0F
+                        calculateProgress() * 100.0F
                 );
 
         boolean progressChanged =
@@ -405,9 +352,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             lastDisplayedProgress = progress;
         }
 
-        /*
-         * Не обновляем ApricityUI без необходимости.
-         */
         if (progressChanged
                 || ageTicks <= 2
                 || ageTicks % DOCUMENT_UPDATE_INTERVAL == 0) {
@@ -415,9 +359,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             updateDocument();
         }
 
-        /*
-         * Территория готова.
-         */
         boolean territoryReady =
                 readyTicks >= READY_HOLD_TICKS;
 
@@ -428,29 +369,32 @@ public final class DimensionLoadingScreen extends ApricityScreen {
 
             closeLoadingScreen(
                     client,
-                    "required chunks received"
+                    "server and client territory ready"
             );
 
             return;
         }
 
         /*
-         * Защита от вечной загрузки.
+         * Предохранитель от зависания.
          *
-         * В нормальном случае экран закроется значительно раньше.
+         * Не закрываем экран, пока новый мир ещё
+         * не стал текущим клиентским уровнем.
          */
-        if (ageTicks >= MAX_WAIT_TICKS) {
+        if (ageTicks >= MAX_WAIT_TICKS
+                && clientLevelReady) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Dimension loading timeout. Dimension: {}. Loaded chunks: {}/{}.",
+                    "Dimension loading timeout. Dimension: {}. Loaded chunks: {}/{}. Tracker ready: {}.",
                     targetLevel.dimension().identifier(),
                     loadedChunks,
-                    EXPECTED_CHUNKS
+                    EXPECTED_CHUNKS,
+                    trackerReady
             );
 
             closeLoadingScreen(
                     client,
-                    "loading timeout"
+                    "loading timeout fallback"
             );
         }
     }
@@ -502,6 +446,14 @@ public final class DimensionLoadingScreen extends ApricityScreen {
                         "loading-status"
                 );
 
+        float progressValue =
+                calculateProgress();
+
+        int progress =
+                Math.round(
+                        progressValue * 100.0F
+                );
+
         setText(
                 title,
                 firstWorldEntry
@@ -527,13 +479,6 @@ public final class DimensionLoadingScreen extends ApricityScreen {
                         + EXPECTED_CHUNKS
         );
 
-        int progress =
-                Math.round(
-                        loadedChunks
-                                / (float) EXPECTED_CHUNKS
-                                * 100.0F
-                );
-
         setText(
                 document.getElementById(
                         "loading-progress-percentage"
@@ -549,11 +494,19 @@ public final class DimensionLoadingScreen extends ApricityScreen {
             );
         }
 
+        boolean trackerReady =
+                loadTracker == null
+                        || loadTracker.isLevelReady();
+
+        boolean territoryReady =
+                loadedChunks >= REQUIRED_CHUNKS
+                        && trackerReady;
+
         setText(
                 status,
-                loadedChunks >= REQUIRED_CHUNKS
-                        ? "ТЕРРИТОРИЯ ПОЧТИ ГОТОВА"
-                        : "ПОЛУЧЕНИЕ ДАННЫХ ТЕРРИТОРИИ"
+                territoryReady
+                        ? "ТЕРРИТОРИЯ ГОТОВА"
+                        : "ЗАГРУЗКА И ПОДГОТОВКА ТЕРРИТОРИИ"
         );
 
         setText(
@@ -575,9 +528,7 @@ public final class DimensionLoadingScreen extends ApricityScreen {
 
         document.body.setAttribute(
                 "data-ready",
-                String.valueOf(
-                        loadedChunks >= REQUIRED_CHUNKS
-                )
+                String.valueOf(territoryReady)
         );
     }
 
