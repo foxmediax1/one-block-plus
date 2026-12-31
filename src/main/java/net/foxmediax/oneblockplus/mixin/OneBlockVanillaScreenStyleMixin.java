@@ -4,6 +4,7 @@ import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -27,6 +28,14 @@ public abstract class OneBlockVanillaScreenStyleMixin {
 
         Screen screen =
                 (Screen) (Object) this;
+
+        /*
+         * Сетевая игра получает собственную шапку
+         * и нижнюю панель.
+         */
+        if (screen instanceof JoinMultiplayerScreen) {
+            return;
+        }
 
         if (!OneBlockMenuPainter.shouldStyleVanillaPage(screen)) {
             return;
