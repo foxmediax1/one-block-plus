@@ -1,6 +1,5 @@
 package net.foxmediax.oneblockplus.core;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.BlockPos;
@@ -12,7 +11,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.chunk.LevelChunk;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -31,39 +29,28 @@ public final class CinematicDryWorldPreparationManager {
     private static final int CENTER_Z = 0;
 
     /*
-     * Совпадает с областью принудительной загрузки
-     * в CinematicWorldBuildManager.
+     * Радиус предварительной подготовки.
+     *
+     * Он совпадает с областью, которую загружает
+     * CinematicWorldBuildManager.
+     *
+     * Полная очистка радиусом 3000 блоков
+     * выполняется отдельно перед запуском камеры.
      */
     private static final int CHUNK_LOAD_RADIUS = 88;
 
     /*
-     * Новые загружаемые чанки очищаются,
-     * пока находятся в области сцены.
+     * Количество чанков, очищаемых за один серверный тик.
+     *
+     * Очередь ограничена областью подготовки,
+     * поэтому не должна бесконечно расширяться.
      */
-    private static final int BACKGROUND_CLEANUP_RADIUS = 3000;
-
-    /*
-     * Полная проверка одной колонки выполняется
-     * от нижней до верхней границы измерения.
-     */
-    private static final int CHUNKS_PER_TICK = 1;
-
-    private static final long BACKGROUND_RADIUS_SQUARED =
-            (long) BACKGROUND_CLEANUP_RADIUS
-                    * BACKGROUND_CLEANUP_RADIUS;
+    private static final int CHUNKS_PER_TICK = 2;
 
     private static final Map<
             ResourceKey<Level>,
             CleanupSession
             > SESSIONS = new HashMap<>();
-
-    private static final ArrayDeque<ChunkCoordinate> BACKGROUND_QUEUE =
-            new ArrayDeque<>();
-
-    private static final Set<Long> BACKGROUND_KEYS =
-            new HashSet<>();
-
-    private static ServerLevel watchedLevel;
 
     private static boolean registered;
 
@@ -135,10 +122,6 @@ public final class CinematicDryWorldPreparationManager {
                 CinematicDryWorldPreparationManager::tick
         );
 
-        ServerChunkEvents.CHUNK_LOAD.register(
-                CinematicDryWorldPreparationManager::onChunkLoad
-        );
-
         registered = true;
 
         OneBlockPlus.LOGGER.info(
@@ -148,7 +131,7 @@ public final class CinematicDryWorldPreparationManager {
 
     /*
      * ==============================================
-     * ЗАПУСК ОЧИСТКИ ПЕРЕД СТРОИТЕЛЬСТВОМ ДЕРЕВНИ
+     * ЗАПУСК ПРЕДВАРИТЕЛЬНОЙ ОЧИСТКИ
      * ==============================================
      */
 
@@ -170,8 +153,6 @@ public final class CinematicDryWorldPreparationManager {
 
         register();
 
-        watchedLevel = level;
-
         CleanupSession session =
                 SESSIONS.computeIfAbsent(
                         level.dimension(),
@@ -180,22 +161,6 @@ public final class CinematicDryWorldPreparationManager {
 
         if (completion != null) {
             session.callbacks.add(completion);
-        }
-
-        /*
-         * Переносим ранее замеченные чанки
-         * в текущую сессию.
-         */
-        while (!BACKGROUND_QUEUE.isEmpty()) {
-
-            ChunkCoordinate coordinate =
-                    BACKGROUND_QUEUE.removeFirst();
-
-            BACKGROUND_KEYS.remove(
-                    coordinate.key()
-            );
-
-            session.enqueue(coordinate);
         }
 
         int minChunkX =
@@ -225,10 +190,11 @@ public final class CinematicDryWorldPreparationManager {
         int found = 0;
 
         /*
-         * Проверяем только тот диапазон, который
-         * уже принудительно загрузил генератор сцены.
+         * Очищаем только уже загруженные чанки
+         * в области будущей деревни.
          *
-         * Новые чанки здесь не создаются.
+         * Не загружаем новые чанки.
+         * Не добавляем чанки из радиуса 3000 блоков.
          */
         for (int chunkX = minChunkX;
              chunkX <= maxChunkX;
@@ -238,7 +204,10 @@ public final class CinematicDryWorldPreparationManager {
                  chunkZ <= maxChunkZ;
                  chunkZ++) {
 
-                if (!level.hasChunk(chunkX, chunkZ)) {
+                if (!level.hasChunk(
+                        chunkX,
+                        chunkZ
+                )) {
                     continue;
                 }
 
@@ -254,70 +223,10 @@ public final class CinematicDryWorldPreparationManager {
         }
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic dry-world cleanup started before settlement construction. Loaded chunks queued: {}. Radius: {} blocks.",
+                "Cinematic settlement dry cleanup queued. Loaded chunks: {}. Area radius: {} blocks.",
                 found,
-                BACKGROUND_CLEANUP_RADIUS
+                CHUNK_LOAD_RADIUS
         );
-    }
-
-    /*
-     * ==============================================
-     * НОВЫЕ ЗАГРУЖЕННЫЕ ЧАНКИ
-     * ==============================================
-     */
-
-    private static void onChunkLoad(
-            ServerLevel level,
-            LevelChunk chunk,
-            boolean generated
-    ) {
-
-        if (!level.dimension().equals(
-                CinematicDimensionManager.DIMENSION_KEY
-        )) {
-            return;
-        }
-
-        watchedLevel = level;
-
-        var position = chunk.getPos();
-
-        int chunkX = position.x();
-        int chunkZ = position.z();
-
-        if (!chunkIntersectsRadius(
-                chunkX,
-                chunkZ
-        )) {
-            return;
-        }
-
-        ChunkCoordinate coordinate =
-                new ChunkCoordinate(
-                        chunkX,
-                        chunkZ
-                );
-
-        CleanupSession session =
-                SESSIONS.get(level.dimension());
-
-        if (session != null) {
-
-            session.enqueue(coordinate);
-
-        } else {
-
-            enqueueBackground(coordinate);
-        }
-    }
-
-    private static void enqueueBackground(
-            ChunkCoordinate coordinate
-    ) {
-
-        if (BACKGROUND_KEYS.add(coordinate.key())) {
-            BACKGROUND_QUEUE.addLast(coordinate);
-        }
     }
 
     /*
@@ -357,8 +266,6 @@ public final class CinematicDryWorldPreparationManager {
 
             runCallbacks(session);
         }
-
-        processBackgroundQueue();
     }
 
     /*
@@ -424,92 +331,9 @@ public final class CinematicDryWorldPreparationManager {
 
     /*
      * ==============================================
-     * ФОНОВАЯ ОЧИСТКА
+     * ПРОВЕРКА КООРДИНАТ
      * ==============================================
      */
-
-    private static void processBackgroundQueue() {
-
-        ServerLevel level = watchedLevel;
-
-        if (level == null
-                || SESSIONS.containsKey(level.dimension())
-                || BACKGROUND_QUEUE.isEmpty()) {
-            return;
-        }
-
-        int processed = 0;
-
-        while (processed < CHUNKS_PER_TICK
-                && !BACKGROUND_QUEUE.isEmpty()) {
-
-            ChunkCoordinate coordinate =
-                    BACKGROUND_QUEUE.removeFirst();
-
-            BACKGROUND_KEYS.remove(
-                    coordinate.key()
-            );
-
-            if (!level.hasChunk(
-                    coordinate.x,
-                    coordinate.z
-            )) {
-                continue;
-            }
-
-            try {
-
-                cleanChunk(
-                        level,
-                        coordinate
-                );
-
-            } catch (RuntimeException exception) {
-
-                OneBlockPlus.LOGGER.error(
-                        "Background cinematic dry-world cleanup failed for chunk {}, {}.",
-                        coordinate.x,
-                        coordinate.z,
-                        exception
-                );
-            }
-
-            processed++;
-        }
-    }
-
-    /*
-     * ==============================================
-     * ПРОВЕРКА РАДИУСА
-     * ==============================================
-     */
-
-    private static boolean chunkIntersectsRadius(
-            int chunkX,
-            int chunkZ
-    ) {
-
-        int minX = chunkX * 16;
-        int minZ = chunkZ * 16;
-
-        int nearestX =
-                Math.max(
-                        minX,
-                        Math.min(CENTER_X, minX + 15)
-                );
-
-        int nearestZ =
-                Math.max(
-                        minZ,
-                        Math.min(CENTER_Z, minZ + 15)
-                );
-
-        long dx = nearestX - CENTER_X;
-        long dz = nearestZ - CENTER_Z;
-
-        return dx * dx + dz * dz
-                <= BACKGROUND_RADIUS_SQUARED;
-    }
 
     private static long chunkKey(
             int x,
@@ -531,11 +355,17 @@ public final class CinematicDryWorldPreparationManager {
             ChunkCoordinate chunk
     ) {
 
-        int minX = chunk.x * 16;
-        int minZ = chunk.z * 16;
+        int minX =
+                chunk.x * 16;
 
-        int minY = level.getMinY();
-        int maxY = level.getMaxY();
+        int minZ =
+                chunk.z * 16;
+
+        int minY =
+                level.getMinY();
+
+        int maxY =
+                level.getMaxY();
 
         int removedWater = 0;
 
@@ -543,7 +373,9 @@ public final class CinematicDryWorldPreparationManager {
                 new BlockPos.MutableBlockPos();
 
         /*
-         * Не используем Heightmap:
+         * Проверяется вся высота измерения.
+         *
+         * Heightmap не используется:
          * вода может находиться в подземных пещерах
          * и ниже поверхности океана.
          */
@@ -563,8 +395,8 @@ public final class CinematicDryWorldPreparationManager {
                     }
 
                     /*
-                     * Сначала удаляем воду
-                     * из waterlogged-блоков.
+                     * Удаляем воду из waterlogged-блоков,
+                     * сохраняя сами блоки.
                      */
                     if (state.hasProperty(
                             BlockStateProperties.WATERLOGGED
@@ -591,7 +423,7 @@ public final class CinematicDryWorldPreparationManager {
                     }
 
                     /*
-                     * Затем удаляем обычную воду:
+                     * Удаляем обычную воду:
                      * источники, потоки и пузырьковые колонны.
                      */
                     if (!state.getFluidState().is(FluidTags.WATER)) {
