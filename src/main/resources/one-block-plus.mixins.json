@@ -52,7 +52,8 @@
 		"OneBlockCreateWorldStyleMixin",
 		"OneBlockUiAnimationMixin",
 		"OneBlockLoadingOverlayMixin",
-		"OneBlockMenuBackgroundMixin"
+		"OneBlockMenuBackgroundMixin",
+		"OneBlockWorldSelectionTitleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
