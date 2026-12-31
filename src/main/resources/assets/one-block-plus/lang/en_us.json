@@ -1,7 +1,44 @@
-
 {
   "key.category.one-block-plus.ui": "One Block+",
   "key.one-block-plus.open_apricity_demo": "Open ApricityUI demonstration screen",
   "key.one-block-plus.open_admin_panel": "Open admin panel (Shift + F6)",
-  "key.one-block-plus.play_camera_test": "Play cinematic camera test (F7)"
+  "key.one-block-plus.play_camera_test": "Play cinematic camera test (F7)",
+
+  "one-block-plus.ui.footer": "ONE BLOCK+  |  A NEW ADVENTURE",
+  "one-block-plus.ui.world_archive": "WORLDS AND SAVES",
+  "one-block-plus.ui.world_archive_hint": "SELECT A WORLD AND CONTINUE YOUR ADVENTURE",
+
+  "one-block-plus.ui.create_world": "CREATE WORLD",
+  "one-block-plus.ui.world_settings": "WORLD SETTINGS",
+  "one-block-plus.ui.world_optimization": "WORLD OPTIMIZATION",
+  "one-block-plus.ui.multiplayer": "MULTIPLAYER",
+  "one-block-plus.ui.settings": "SETTINGS",
+
+  "one-block-plus.ui.main.edition": "MINECRAFT ADVENTURE",
+  "one-block-plus.ui.main.title": "A new world. A new adventure.",
+  "one-block-plus.ui.main.subtitle": "Start your story with one block.",
+  "one-block-plus.ui.main.description": "Explore. Build. Discover.",
+  "one-block-plus.ui.main.navigation": "MAIN MENU",
+  "one-block-plus.ui.main.navigation_hint": "CHOOSE YOUR PATH",
+  "one-block-plus.ui.main.footer_left": "BUILT FOR NEW ADVENTURES",
+
+  "one-block-plus.ui.menu.singleplayer": "SINGLEPLAYER",
+  "one-block-plus.ui.menu.multiplayer": "MULTIPLAYER",
+  "one-block-plus.ui.menu.settings": "SETTINGS",
+  "one-block-plus.ui.menu.quit": "QUIT GAME",
+
+  "one-block-plus.ui.pause.title": "PAUSED",
+  "one-block-plus.ui.pause.subtitle": "YOUR ADVENTURE IS WAITING",
+  "one-block-plus.ui.pause.resume": "RESUME GAME",
+  "one-block-plus.ui.pause.save_quit": "SAVE AND QUIT",
+
+  "one-block-plus.ui.settings.title": "SETTINGS",
+  "one-block-plus.ui.settings.subtitle": "CUSTOMIZE YOUR GAME",
+  "one-block-plus.ui.settings.video": "VIDEO",
+  "one-block-plus.ui.settings.sound": "SOUND",
+  "one-block-plus.ui.settings.controls": "CONTROLS",
+  "one-block-plus.ui.settings.language": "LANGUAGE",
+  "one-block-plus.ui.settings.accessibility": "ACCESSIBILITY",
+  "one-block-plus.ui.settings.chat": "CHAT",
+  "one-block-plus.ui.settings.back": "BACK"
 }
