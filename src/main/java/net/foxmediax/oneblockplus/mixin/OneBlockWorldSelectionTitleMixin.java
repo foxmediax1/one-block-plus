@@ -1,6 +1,9 @@
 package net.foxmediax.oneblockplus.mixin;
 
-import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.foxmediax.oneblockplus.client.OneBlockWorldSelectionScreen;
+
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 import org.spongepowered.asm.mixin.Final;
@@ -11,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(SelectWorldScreen.class)
+@Mixin(Screen.class)
 public abstract class OneBlockWorldSelectionTitleMixin {
 
     @Shadow
@@ -20,12 +23,19 @@ public abstract class OneBlockWorldSelectionTitleMixin {
     protected Component title;
 
     @Inject(
-            method = "init()V",
-            at = @At("TAIL")
+            method = "extractRenderState",
+            at = @At("HEAD")
     )
     private void oneblockplus$hideWorldSelectionTitle(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            float partialTick,
             CallbackInfo ci
     ) {
-        this.title = Component.empty();
+
+        if ((Object) this instanceof OneBlockWorldSelectionScreen) {
+            this.title = Component.empty();
+        }
     }
 }
