@@ -25,7 +25,6 @@
 		"CinematicCameraFovMixin",
 		"CinematicSceneOrchestrationMixin",
 		"CinematicCameraShakeMixin",
-		"CinematicCameraLookAtMixin",
 		"CinematicNarrationDimensionBindMixin",
 		"CinematicCameraChunkFollowMixin",
 		"CinematicSkyColorMixin",
