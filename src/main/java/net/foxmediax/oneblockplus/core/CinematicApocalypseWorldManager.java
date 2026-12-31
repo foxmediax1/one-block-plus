@@ -23,10 +23,8 @@ public final class CinematicApocalypseWorldManager {
 
     private static boolean registered;
 
-    /*
-     * Эти флаги читаются также клиентским рендерером.
-     */
     private static volatile boolean shattering;
+
     private static volatile boolean voidReady;
 
     private CinematicApocalypseWorldManager() {
@@ -113,12 +111,9 @@ public final class CinematicApocalypseWorldManager {
         );
 
         shattering = false;
+
         voidReady = false;
 
-        /*
-         * Дополнительные энергетические эффекты
-         * начинаются вместе с фазой апокалипсиса.
-         */
         CinematicApocalypsePulseManager.start(level);
 
         OneBlockPlus.LOGGER.info(
@@ -249,15 +244,14 @@ public final class CinematicApocalypseWorldManager {
         CinematicBedrockBeaconManager.transform(level);
 
         CinematicBedrockSkyfallManager.stop(level);
+
         CinematicEndermanOrbitManager.stop(level);
 
         session.stage =
                 Stage.SHATTERING;
 
         /*
-         * Запускаем очистку мира.
-         * Клиентский рендерер начнёт затемнение,
-         * когда этот флаг станет true.
+         * Запускаем полное разрушение загруженной территории.
          */
         CinematicFastWorldShatterManager.start(level);
 
@@ -287,6 +281,7 @@ public final class CinematicApocalypseWorldManager {
         CinematicWorldSurfaceCache.clear(level);
 
         shattering = false;
+
         voidReady = true;
 
         OneBlockPlus.LOGGER.info(
@@ -294,6 +289,23 @@ public final class CinematicApocalypseWorldManager {
         );
 
         return true;
+    }
+
+    /**
+     * Проверяет, должна ли камера ждать завершения разрушения.
+     *
+     * Во время распространения бедрока и полного расщепления
+     * камера не должна завершать сессию.
+     */
+    public static boolean mustWaitForWorldClear(
+            ServerLevel level
+    ) {
+
+        ApocalypseSession session =
+                SESSIONS.get(level.dimension());
+
+        return session != null
+                && session.stage != Stage.WAIT_DESTRUCTION;
     }
 
     /**
@@ -309,14 +321,19 @@ public final class CinematicApocalypseWorldManager {
         CinematicFastWorldShatterManager.stop(level);
 
         CinematicWideWorldShatterManager.stop(level);
+
         CinematicWorldShatterManager.stop(level);
+
         CinematicVoidFloorManager.stop(level);
 
         CinematicWideWorldCorruptionManager.stopBedrock(level);
+
         CinematicWideWorldCorruptionManager.stopSculk(level);
 
         CinematicBedrockSkyfallManager.stop(level);
+
         CinematicEndermanOrbitManager.stop(level);
+
         CinematicApocalypsePulseManager.stop(level);
 
         CinematicBedrockClusterManager.stop(level);
@@ -326,6 +343,7 @@ public final class CinematicApocalypseWorldManager {
         CinematicWorldSurfaceCache.clear(level);
 
         shattering = false;
+
         voidReady = false;
 
         OneBlockPlus.LOGGER.info(
@@ -336,6 +354,26 @@ public final class CinematicApocalypseWorldManager {
     public static void stop(ServerLevel level) {
 
         ApocalypseSession session =
+                SESSIONS.get(level.dimension());
+
+        /*
+         * Нельзя отменять очистку, пока бедрок распространяется
+         * или пока выполняется расщепление поверхности.
+         *
+         * В этом случае завершение будет отложено до тех пор,
+         * пока tickShattering() не подтвердит полную очистку.
+         */
+        if (session != null
+                && session.stage != Stage.WAIT_DESTRUCTION) {
+
+            OneBlockPlus.LOGGER.info(
+                    "Apocalypse stop deferred: waiting for world destruction to finish."
+            );
+
+            return;
+        }
+
+        session =
                 SESSIONS.remove(level.dimension());
 
         if (session != null) {
@@ -347,19 +385,25 @@ public final class CinematicApocalypseWorldManager {
             CinematicFastWorldShatterManager.stop(level);
 
             CinematicWideWorldShatterManager.stop(level);
+
             CinematicWorldShatterManager.stop(level);
+
             CinematicVoidFloorManager.stop(level);
 
             CinematicWideWorldCorruptionManager.stopBedrock(level);
+
             CinematicWideWorldCorruptionManager.stopSculk(level);
 
             CinematicBedrockSkyfallManager.stop(level);
+
             CinematicEndermanOrbitManager.stop(level);
+
             CinematicApocalypsePulseManager.stop(level);
 
             CinematicWorldSurfaceCache.clear(level);
 
             shattering = false;
+
             voidReady = false;
         }
     }
