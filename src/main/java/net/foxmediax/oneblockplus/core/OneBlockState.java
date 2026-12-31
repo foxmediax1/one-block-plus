@@ -84,9 +84,13 @@ public final class OneBlockState extends SavedData {
                             false
                     ).forGetter(OneBlockState::isBlockCounterVisible),
 
+                    /*
+                     * По умолчанию сообщения о выполнении команд
+                     * выключены.
+                     */
                     Codec.BOOL.optionalFieldOf(
                             "command_feedback_enabled",
-                            true
+                            false
                     ).forGetter(OneBlockState::isCommandFeedbackEnabled)
 
             ).apply(instance, OneBlockState::new));
@@ -140,7 +144,7 @@ public final class OneBlockState extends SavedData {
                 0,
                 MODE_RUNNING,
                 false,
-                true
+                false
         );
     }
 
@@ -161,17 +165,21 @@ public final class OneBlockState extends SavedData {
     ) {
 
         this.initialized = initialized;
+
         this.javaEngineEnabled = javaEngineEnabled;
 
         this.blockCounter = blockCounter;
+
         this.totalBlocksMined = totalBlocksMined;
 
         this.cooldownTicks = cooldownTicks;
 
         this.upgradeSecondsLeft = upgradeSecondsLeft;
+
         this.upgradeSecondClock = upgradeSecondClock;
 
         this.persistentBarrierTicks = persistentBarrierTicks;
+
         this.monsterPartyCountdown = monsterPartyCountdown;
 
         this.endPortalEffects = endPortalEffects;
@@ -179,6 +187,7 @@ public final class OneBlockState extends SavedData {
         this.modeStatus = normalizeModeStatus(modeStatus);
 
         this.blockCounterVisible = blockCounterVisible;
+
         this.commandFeedbackEnabled = commandFeedbackEnabled;
     }
 
@@ -191,7 +200,9 @@ public final class OneBlockState extends SavedData {
                 level.getDataStorage().computeIfAbsent(TYPE);
 
         if (!state.initialized) {
+
             state.initialized = true;
+
             state.setDirty();
 
             OneBlockPlus.LOGGER.info(
@@ -217,6 +228,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.javaEngineEnabled = enabled;
+
         setDirty();
     }
 
@@ -231,6 +243,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.blockCounter = value;
+
         setDirty();
     }
 
@@ -245,6 +258,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.totalBlocksMined = value;
+
         setDirty();
     }
 
@@ -259,6 +273,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.cooldownTicks = value;
+
         setDirty();
     }
 
@@ -273,6 +288,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.upgradeSecondsLeft = value;
+
         setDirty();
     }
 
@@ -287,6 +303,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.upgradeSecondClock = value;
+
         setDirty();
     }
 
@@ -301,6 +318,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.persistentBarrierTicks = value;
+
         setDirty();
     }
 
@@ -315,6 +333,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.monsterPartyCountdown = value;
+
         setDirty();
     }
 
@@ -329,6 +348,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.endPortalEffects = value;
+
         setDirty();
     }
 
@@ -342,13 +362,15 @@ public final class OneBlockState extends SavedData {
 
     public void setModeStatus(int value) {
 
-        int normalized = normalizeModeStatus(value);
+        int normalized =
+                normalizeModeStatus(value);
 
         if (this.modeStatus == normalized) {
             return;
         }
 
         this.modeStatus = normalized;
+
         setDirty();
     }
 
@@ -382,6 +404,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.blockCounterVisible = visible;
+
         setDirty();
     }
 
@@ -402,6 +425,7 @@ public final class OneBlockState extends SavedData {
         }
 
         this.commandFeedbackEnabled = enabled;
+
         setDirty();
     }
 }
