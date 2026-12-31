@@ -18,38 +18,20 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
             float partialTick
     ) {
 
-        super.extractBackground(
+        OneBlockMenuBackground.render(
+                this,
                 graphics,
-                mouseX,
-                mouseY,
-                partialTick
+                OneBlockMenuBackground.Scene.VILLAGE
         );
 
-        graphics.fill(
-                0,
-                0,
-                width,
-                height,
-                0x76081008
-        );
+        int marginX =
+                clamp(width / 80, 8, 14);
 
-        int marginX = clamp(
-                width / 80,
-                8,
-                14
-        );
+        int top =
+                clamp(height / 10, 24, 42);
 
-        int top = clamp(
-                height / 10,
-                24,
-                42
-        );
-
-        int bottom = clamp(
-                height / 14,
-                20,
-                36
-        );
+        int bottom =
+                clamp(height / 14, 20, 36);
 
         int panelWidth =
                 Math.max(1, width - marginX * 2);
@@ -62,7 +44,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
                 top,
                 marginX + panelWidth,
                 top + panelHeight,
-                0x68101D11
+                0x58101D11
         );
 
         graphics.outline(
