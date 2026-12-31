@@ -14,6 +14,7 @@ public final class OneBlockMenuPainter {
             "EditWorldScreen",
             "OptimizeWorldScreen",
             "JoinMultiplayerScreen",
+            "MultiplayerScreen",
             "DirectJoinServerScreen",
             "ManageServerScreen",
             "EditServerScreen",
@@ -32,6 +33,7 @@ public final class OneBlockMenuPainter {
 
     private static final Set<String> WIDGET_SCREENS = Set.of(
             "CreateWorldScreen",
+            "SelectWorldScreen",
             "OneBlockWorldSelectionScreen"
     );
 
@@ -65,12 +67,6 @@ public final class OneBlockMenuPainter {
                 || WIDGET_SCREENS.contains(name);
     }
 
-    /*
-     * ==============================================
-     * СТАНДАРТНЫЕ СТРАНИЦЫ
-     * ==============================================
-     */
-
     public static void drawPageChrome(
             Screen screen,
             GuiGraphicsExtractor graphics
@@ -80,17 +76,64 @@ public final class OneBlockMenuPainter {
             return;
         }
 
-        Minecraft minecraft = Minecraft.getInstance();
+        Minecraft minecraft =
+                Minecraft.getInstance();
 
-        int width = minecraft.getWindow().getGuiScaledWidth();
-        int height = minecraft.getWindow().getGuiScaledHeight();
+        int width =
+                minecraft.getWindow().getGuiScaledWidth();
 
-        int panelWidth = Math.min(194, Math.max(120, width - 16));
+        int height =
+                minecraft.getWindow().getGuiScaledHeight();
 
-        graphics.fill(8, 7, 8 + panelWidth, 32, PANEL);
-        graphics.outline(8, 7, panelWidth, 25, BORDER);
+        int panelWidth =
+                Math.min(194, Math.max(120, width - 16));
 
-        drawPixelLogo(graphics, 17, 12, 4);
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 630.0)
+                );
+
+        int accent =
+                OneBlockUiAnimations.blend(
+                        0xFF8EAC65,
+                        0xFFD3EAA8,
+                        pulse * 0.45F
+                );
+
+        graphics.fill(
+                8,
+                7,
+                8 + panelWidth,
+                32,
+                PANEL
+        );
+
+        graphics.outline(
+                8,
+                7,
+                panelWidth,
+                25,
+                BORDER
+        );
+
+        graphics.fill(
+                8,
+                7,
+                10,
+                32,
+                accent
+        );
+
+        drawPixelLogo(
+                graphics,
+                17,
+                12,
+                4
+        );
 
         graphics.text(
                 minecraft.font,
@@ -123,28 +166,47 @@ public final class OneBlockMenuPainter {
             GuiGraphicsExtractor graphics
     ) {
 
-        drawPageChrome(screen, graphics);
+        drawPageChrome(
+                screen,
+                graphics
+        );
     }
-
-    /*
-     * ==============================================
-     * ЭКРАН ВЫБОРА МИРОВ
-     * ==============================================
-     */
 
     public static void drawWorldSelectionChrome(
             GuiGraphicsExtractor graphics
     ) {
 
-        Minecraft minecraft = Minecraft.getInstance();
+        Minecraft minecraft =
+                Minecraft.getInstance();
 
-        int width = minecraft.getWindow().getGuiScaledWidth();
-        int height = minecraft.getWindow().getGuiScaledHeight();
+        int width =
+                minecraft.getWindow().getGuiScaledWidth();
 
-        graphics.fill(8, 7, 218, 34, PANEL);
-        graphics.outline(8, 7, 210, 27, BORDER);
+        int height =
+                minecraft.getWindow().getGuiScaledHeight();
 
-        drawPixelLogo(graphics, 17, 12, 4);
+        graphics.fill(
+                8,
+                7,
+                218,
+                34,
+                PANEL
+        );
+
+        graphics.outline(
+                8,
+                7,
+                210,
+                27,
+                BORDER
+        );
+
+        drawPixelLogo(
+                graphics,
+                17,
+                12,
+                4
+        );
 
         graphics.text(
                 minecraft.font,
@@ -187,6 +249,26 @@ public final class OneBlockMenuPainter {
                 0x765E7945
         );
 
+        /*
+         * Медленно движущийся световой пиксель.
+         */
+        int travel =
+                Math.max(1, width - 16);
+
+        int accentX =
+                8 + Math.floorMod(
+                        (int) (OneBlockUiAnimations.nowMillis() / 12L),
+                        travel
+                );
+
+        graphics.fill(
+                accentX,
+                height - 23,
+                Math.min(accentX + 11, width - 8),
+                height - 22,
+                0xB49EBF72
+        );
+
         graphics.text(
                 Minecraft.getInstance().font,
                 message,
@@ -214,6 +296,7 @@ public final class OneBlockMenuPainter {
                     Component.translatable("one-block-plus.ui.world_optimization");
 
             case "JoinMultiplayerScreen",
+                 "MultiplayerScreen",
                  "DirectJoinServerScreen",
                  "ManageServerScreen",
                  "EditServerScreen" ->
@@ -224,12 +307,6 @@ public final class OneBlockMenuPainter {
         };
     }
 
-    /*
-     * ==============================================
-     * ЛОГОТИП И ПИКСЕЛЬНЫЕ БЛОКИ
-     * ==============================================
-     */
-
     public static void drawPixelLogo(
             GuiGraphicsExtractor graphics,
             int x,
@@ -237,7 +314,13 @@ public final class OneBlockMenuPainter {
             int unit
     ) {
 
-        graphics.fill(x, y, x + unit, y + unit, 0xFFA8C87C);
+        graphics.fill(
+                x,
+                y,
+                x + unit,
+                y + unit,
+                0xFFA8C87C
+        );
 
         graphics.fill(
                 x + unit + 2,
@@ -271,9 +354,16 @@ public final class OneBlockMenuPainter {
             int size
     ) {
 
-        int grassHeight = Math.max(9, size / 4);
+        int grassHeight =
+                Math.max(9, size / 4);
 
-        graphics.fill(x, y, x + size, y + size, 0xFF34251B);
+        graphics.fill(
+                x,
+                y,
+                x + size,
+                y + size,
+                0xFF34251B
+        );
 
         graphics.fill(
                 x + 2,
@@ -323,8 +413,11 @@ public final class OneBlockMenuPainter {
                 0xFFB1D37B
         );
 
-        int lineOne = y + grassHeight + size / 4;
-        int lineTwo = y + grassHeight + size / 2;
+        int lineOne =
+                y + grassHeight + size / 4;
+
+        int lineTwo =
+                y + grassHeight + size / 2;
 
         graphics.fill(
                 x + 3,
@@ -342,8 +435,21 @@ public final class OneBlockMenuPainter {
                 0xFF60412C
         );
 
-        graphics.outline(x, y, size, size, 0xFF1E2B18);
-        graphics.outline(x + 1, y + 1, size - 2, size - 2, 0xFF9CB76C);
+        graphics.outline(
+                x,
+                y,
+                size,
+                size,
+                0xFF1E2B18
+        );
+
+        graphics.outline(
+                x + 1,
+                y + 1,
+                size - 2,
+                size - 2,
+                0xFF9CB76C
+        );
     }
 
     public static void drawPixelCorners(
@@ -354,17 +460,58 @@ public final class OneBlockMenuPainter {
             int height
     ) {
 
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 520.0)
+                );
+
+        int color =
+                OneBlockUiAnimations.blend(
+                        BORDER_LIGHT,
+                        0xFFD8EBAE,
+                        pulse * 0.35F
+                );
+
         int size = 8;
-        int color = BORDER_LIGHT;
 
         graphics.fill(x, y, x + size, y + 2, color);
         graphics.fill(x, y, x + 2, y + size, color);
 
-        graphics.fill(x + width - size, y, x + width, y + 2, color);
-        graphics.fill(x + width - 2, y, x + width, y + size, color);
+        graphics.fill(
+                x + width - size,
+                y,
+                x + width,
+                y + 2,
+                color
+        );
 
-        graphics.fill(x, y + height - 2, x + size, y + height, color);
-        graphics.fill(x, y + height - size, x + 2, y + height, color);
+        graphics.fill(
+                x + width - 2,
+                y,
+                x + width,
+                y + size,
+                color
+        );
+
+        graphics.fill(
+                x,
+                y + height - 2,
+                x + size,
+                y + height,
+                color
+        );
+
+        graphics.fill(
+                x,
+                y + height - size,
+                x + 2,
+                y + height,
+                color
+        );
 
         graphics.fill(
                 x + width - size,
@@ -383,12 +530,9 @@ public final class OneBlockMenuPainter {
         );
     }
 
-    /*
-     * ==============================================
-     * СТИЛЬ ВИДЖЕТОВ
-     * ==============================================
+    /**
+     * Анимированная рамка стандартных виджетов Minecraft.
      */
-
     public static void renderWidgetFrame(
             AbstractWidget widget,
             GuiGraphicsExtractor graphics
@@ -404,34 +548,96 @@ public final class OneBlockMenuPainter {
 
         int x = widget.getX();
         int y = widget.getY();
-        int right = x + widget.getWidth();
-        int bottom = y + widget.getHeight();
 
-        if (widget.getWidth() < 24 || widget.getHeight() < 14) {
+        int right =
+                x + widget.getWidth();
+
+        int bottom =
+                y + widget.getHeight();
+
+        if (widget.getWidth() < 24
+                || widget.getHeight() < 14) {
             return;
         }
 
-        boolean highlighted = widget.isHoveredOrFocused();
-        boolean active = widget.isActive();
+        boolean highlighted =
+                widget.isHoveredOrFocused();
+
+        boolean active =
+                widget.isActive();
+
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                highlighted
+                        ? (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 135.0)
+                )
+                        : 0.0F;
 
         int border;
         int accent;
 
         if (!active) {
+
             border = 0xFF3C4934;
             accent = 0xFF45543A;
+
         } else if (highlighted) {
-            border = 0xFFB6D18A;
-            accent = 0xFFD0E7A8;
+
+            border =
+                    OneBlockUiAnimations.blend(
+                            0xFF789557,
+                            0xFFD5EBA9,
+                            pulse
+                    );
+
+            accent =
+                    OneBlockUiAnimations.blend(
+                            0xFF91B568,
+                            0xFFE1F4B8,
+                            pulse
+                    );
+
         } else {
+
             border = 0xFF526B3C;
             accent = 0xFF789956;
         }
 
-        graphics.fill(x - 1, y - 1, right + 1, y, border);
-        graphics.fill(x - 1, bottom, right + 1, bottom + 1, border);
-        graphics.fill(x - 1, y, x, bottom, border);
-        graphics.fill(right, y, right + 1, bottom, border);
+        graphics.fill(
+                x - 1,
+                y - 1,
+                right + 1,
+                y,
+                border
+        );
+
+        graphics.fill(
+                x - 1,
+                bottom,
+                right + 1,
+                bottom + 1,
+                border
+        );
+
+        graphics.fill(
+                x - 1,
+                y,
+                x,
+                bottom,
+                border
+        );
+
+        graphics.fill(
+                right,
+                y,
+                right + 1,
+                bottom,
+                border
+        );
 
         graphics.fill(
                 x - 1,
@@ -442,12 +648,31 @@ public final class OneBlockMenuPainter {
         );
 
         if (highlighted && active) {
+
+            int travel =
+                    Math.max(1, widget.getWidth() - 8);
+
+            int sweepX =
+                    x + 4
+                            + Math.floorMod(
+                            (int) (now / 8L),
+                            travel
+                    );
+
             graphics.fill(
                     x + 3,
                     bottom,
                     right - 3,
                     bottom + 1,
-                    0xFFD0E8A6
+                    0x795E7945
+            );
+
+            graphics.fill(
+                    sweepX,
+                    bottom,
+                    Math.min(sweepX + 12, right - 3),
+                    bottom + 1,
+                    accent
             );
         }
     }
