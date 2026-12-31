@@ -26,7 +26,6 @@ public final class OneBlockPauseMenuScreen extends Screen {
 
         int buttonWidth = panelWidth - 44;
         int buttonHeight = 38;
-
         int x = panelX + 22;
         int y = panelY + 66;
         int gap = 10;
@@ -89,6 +88,22 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 0xA9081209
         );
 
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 580.0)
+                );
+
+        int border =
+                OneBlockUiAnimations.blend(
+                        0xFF526C3B,
+                        0xFFA8C77B,
+                        pulse * 0.5F
+                );
+
         graphics.fill(
                 panelX,
                 panelY,
@@ -102,7 +117,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 panelY,
                 panelWidth,
                 panelHeight,
-                0xFF627F48
+                border
         );
 
         OneBlockMenuPainter.drawPixelCorners(
@@ -135,6 +150,27 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 panelX + panelWidth - 22,
                 panelY + 53,
                 0x805B7544
+        );
+
+        /*
+         * Анимированная линия под заголовком.
+         */
+        int lineWidth =
+                Math.max(1, panelWidth - 44);
+
+        int lineX =
+                panelX + 22
+                        + Math.floorMod(
+                        (int) (now / 12L),
+                        lineWidth
+                );
+
+        graphics.fill(
+                lineX,
+                panelY + 52,
+                Math.min(lineX + 12, panelX + panelWidth - 22),
+                panelY + 53,
+                0xC0B5D58B
         );
 
         graphics.text(
