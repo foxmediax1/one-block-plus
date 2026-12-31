@@ -101,19 +101,16 @@ public final class CinematicCameraChunkFollowManager {
                             16
                     );
 
-            /*
-             * Когда камера переходит в другой чанк,
-             * используем серверный телепорт.
-             *
-             * Он обновляет позицию игрока и позволяет
-             * серверу переместить область отслеживания чанков.
-             */
             boolean chunkChanged =
                     cameraChunkX != playerChunkX
                             || cameraChunkZ != playerChunkZ;
 
             if (chunkChanged) {
 
+                /*
+                 * Перемещаем игрока вслед за камерой,
+                 * чтобы сервер загружал нужные чанки.
+                 */
                 player.teleportTo(
                         level,
                         targetX,
@@ -128,8 +125,8 @@ public final class CinematicCameraChunkFollowManager {
             } else {
 
                 /*
-                 * В пределах того же чанка достаточно
-                 * обновлять позицию без нового телепорта.
+                 * В пределах того же чанка
+                 * достаточно обычного перемещения.
                  */
                 player.absSnapTo(
                         targetX,
@@ -143,6 +140,19 @@ public final class CinematicCameraChunkFollowManager {
             player.setDeltaMovement(
                     Vec3.ZERO
             );
+
+            /*
+             * ВАЖНО:
+             * Телепорт игрока может сбросить его камеру.
+             * Восстанавливаем привязку немедленно,
+             * не позволяя контроллеру завершить кат-сцену.
+             */
+            if (!camera.isRemoved()
+                    && camera.level() == player.level()
+                    && player.getCamera() != camera) {
+
+                player.setCamera(camera);
+            }
         }
     }
 }
