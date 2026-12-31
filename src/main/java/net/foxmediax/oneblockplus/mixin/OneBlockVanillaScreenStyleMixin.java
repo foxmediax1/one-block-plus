@@ -1,6 +1,7 @@
 package net.foxmediax.oneblockplus.mixin;
 
 import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
+import net.foxmediax.oneblockplus.client.OneBlockMenuTheme;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -30,8 +31,20 @@ public abstract class OneBlockVanillaScreenStyleMixin {
                 (Screen) (Object) this;
 
         /*
-         * Сетевая игра получает собственную шапку
-         * и нижнюю панель.
+         * Настройки используют отдельную компоновку.
+         *
+         * Не рисуем:
+         * - ONE BLOCK+ SETTINGS;
+         * - верхнюю декоративную панель;
+         * - нижнюю анимированную линию;
+         * - старую нижнюю подпись.
+         */
+        if (OneBlockMenuTheme.isSettingsScreen(screen)) {
+            return;
+        }
+
+        /*
+         * Сетевая игра использует собственное оформление.
          */
         if (screen instanceof JoinMultiplayerScreen) {
             return;
