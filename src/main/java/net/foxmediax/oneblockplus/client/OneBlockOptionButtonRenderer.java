@@ -10,19 +10,18 @@ public final class OneBlockOptionButtonRenderer {
     private OneBlockOptionButtonRenderer() {
     }
 
-    /**
-     * Проверяет, относится ли экран к настройкам Minecraft.
-     */
     public static boolean shouldStyleSettingsScreen(Screen screen) {
 
         if (screen == null) {
             return false;
         }
 
-        String name = screen.getClass().getSimpleName();
+        String name =
+                screen.getClass().getSimpleName();
 
         return switch (name) {
-            case "VideoSettingsScreen",
+            case "CreateWorldScreen",
+                 "VideoSettingsScreen",
                  "SoundOptionsScreen",
                  "KeyBindsScreen",
                  "LanguageSelectScreen",
@@ -46,17 +45,14 @@ public final class OneBlockOptionButtonRenderer {
             return false;
         }
 
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen =
+                Minecraft.getInstance().screen;
 
         return shouldStyleSettingsScreen(screen)
                 && button.getWidth() >= 40
                 && button.getHeight() >= 14;
     }
 
-    /**
-     * Полностью заменяет стандартную серую кнопку
-     * на фирменную кнопку One Block+.
-     */
     public static void render(
             AbstractButton button,
             GuiGraphicsExtractor graphics
@@ -66,7 +62,8 @@ public final class OneBlockOptionButtonRenderer {
             return;
         }
 
-        Minecraft client = Minecraft.getInstance();
+        Minecraft client =
+                Minecraft.getInstance();
 
         int x = button.getX();
         int y = button.getY();
@@ -74,22 +71,26 @@ public final class OneBlockOptionButtonRenderer {
         int width = button.getWidth();
         int height = button.getHeight();
 
-        float alpha = button.getAlpha();
+        float alpha =
+                button.getAlpha();
 
-        boolean active = button.isActive();
-        boolean highlighted = button.isHoveredOrFocused();
+        boolean active =
+                button.isActive();
 
-        long now = OneBlockUiAnimations.nowMillis();
+        boolean highlighted =
+                button.isHoveredOrFocused();
 
-        float pulse = highlighted
-                ? (float) (
-                0.5D + 0.5D * Math.sin(now / 150.0D)
-        )
-                : 0.0F;
+        long now =
+                OneBlockUiAnimations.nowMillis();
 
-        /*
-         * Цвета состояния.
-         */
+        float pulse =
+                highlighted
+                        ? (float) (
+                        0.5D
+                                + 0.5D * Math.sin(now / 150.0D)
+                )
+                        : 0.0F;
+
         int background;
         int border;
         int accent;
@@ -104,23 +105,26 @@ public final class OneBlockOptionButtonRenderer {
 
         } else if (highlighted) {
 
-            background = OneBlockUiAnimations.blend(
-                    0xE51B2D18,
-                    0xEF304A25,
-                    pulse
-            );
+            background =
+                    OneBlockUiAnimations.blend(
+                            0xE51B2D18,
+                            0xEF304A25,
+                            pulse
+                    );
 
-            border = OneBlockUiAnimations.blend(
-                    0xFF789956,
-                    0xFFD8EBA9,
-                    pulse
-            );
+            border =
+                    OneBlockUiAnimations.blend(
+                            0xFF789956,
+                            0xFFD8EBA9,
+                            pulse
+                    );
 
-            accent = OneBlockUiAnimations.blend(
-                    0xFF91B568,
-                    0xFFE0F3B9,
-                    pulse
-            );
+            accent =
+                    OneBlockUiAnimations.blend(
+                            0xFF91B568,
+                            0xFFE0F3B9,
+                            pulse
+                    );
 
             textColor = 0xFFFFFFFF;
 
@@ -140,10 +144,7 @@ public final class OneBlockOptionButtonRenderer {
                 y + 2,
                 x + width + 1,
                 y + height + 2,
-                OneBlockUiAnimations.multiplyAlpha(
-                        0x70000000,
-                        alpha
-                )
+                color(0x70000000, alpha)
         );
 
         /*
@@ -158,7 +159,7 @@ public final class OneBlockOptionButtonRenderer {
         );
 
         /*
-         * Внешний контур.
+         * Контур.
          */
         graphics.outline(
                 x,
@@ -212,10 +213,7 @@ public final class OneBlockOptionButtonRenderer {
         );
 
         /*
-         * Текст настройки.
-         *
-         * Сохраняем оригинальное сообщение Minecraft:
-         * название параметра и его текущее значение.
+         * Оригинальный текст Minecraft.
          */
         int textWidth =
                 client.font.width(button.getMessage());
@@ -242,7 +240,7 @@ public final class OneBlockOptionButtonRenderer {
         );
 
         /*
-         * Дополнительный акцент при наведении.
+         * Световой акцент при наведении.
          */
         if (highlighted && active) {
 
