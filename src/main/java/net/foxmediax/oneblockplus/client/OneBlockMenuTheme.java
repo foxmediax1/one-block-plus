@@ -2,7 +2,6 @@ package net.foxmediax.oneblockplus.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
@@ -54,12 +53,12 @@ public final class OneBlockMenuTheme {
     private OneBlockMenuTheme() {
     }
 
-    /*
-     * ==============================================
-     * ПРОВЕРКА ТЕКУЩЕГО ЭКРАНА
-     * ==============================================
+    /**
+     * Проверяет, нужен ли дополнительный заголовок.
+     *
+     * Не рисуем второй заголовок на экранах, которые
+     * уже оформляются OneBlockMenuPainter или своей панелью.
      */
-
     public static boolean isThemedScreen(
             Screen screen
     ) {
@@ -71,16 +70,40 @@ public final class OneBlockMenuTheme {
         String name =
                 screen.getClass().getSimpleName();
 
+        /*
+         * Собственные экраны имеют собственную композицию.
+         */
+        if (name.equals("OneBlockMainMenuScreen")
+                || name.equals("OneBlockPauseMenuScreen")
+                || name.equals("OneBlockSettingsScreen")
+                || name.equals("OneBlockWorldSelectionScreen")
+                || name.equals("OneBlockStartupLoadingScreen")
+                || name.equals("CinematicLoadingScreen")
+                || name.equals("WelcomeScreen")
+                || name.equals("AdminPanelScreen")) {
+
+            return false;
+        }
+
+        /*
+         * Эти страницы уже получают заголовок из Painter.
+         * Не допускаем двух логотипов в одном месте.
+         */
+        if (OneBlockMenuPainter.shouldStyleVanillaPage(screen)
+                || OneBlockMenuPainter.shouldStyleVanillaWidgets(screen)) {
+
+            return false;
+        }
+
         if (CORE_SCREENS.contains(name)) {
             return true;
         }
 
         /*
-         * Поддерживаем и дополнительные экраны настроек,
-         * если в будущем их добавит Minecraft или мод.
+         * Поддержка дополнительных экранов настроек,
+         * которые могут появиться из других модов.
          */
         return name.endsWith("OptionsScreen")
-                || name.endsWith("SettingsScreen")
                 || name.endsWith("ControlsScreen")
                 || name.endsWith("CustomizationScreen");
     }
@@ -138,7 +161,6 @@ public final class OneBlockMenuTheme {
             default -> {
 
                 if (name.endsWith("OptionsScreen")
-                        || name.endsWith("SettingsScreen")
                         || name.endsWith("ControlsScreen")
                         || name.endsWith("CustomizationScreen")) {
 
@@ -181,9 +203,22 @@ public final class OneBlockMenuTheme {
             return;
         }
 
-        /*
-         * Компактная полупрозрачная панель.
-         */
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 700.0)
+                );
+
+        int accent =
+                OneBlockUiAnimations.blend(
+                        COLOR_ACCENT,
+                        0xFFD5EAA7,
+                        pulse * 0.28F
+                );
+
         graphics.fill(
                 8,
                 6,
@@ -192,20 +227,14 @@ public final class OneBlockMenuTheme {
                 COLOR_PANEL
         );
 
-        /*
-         * Левая зелёная полоса.
-         */
         graphics.fill(
                 8,
                 6,
                 10,
                 29,
-                COLOR_ACCENT
+                accent
         );
 
-        /*
-         * Нижняя граница.
-         */
         graphics.fill(
                 10,
                 28,
@@ -249,9 +278,6 @@ public final class OneBlockMenuTheme {
                 0xFFC4DA97
         );
 
-        /*
-         * Название проекта.
-         */
         graphics.text(
                 minecraft.font,
                 Component.literal("ONE BLOCK+"),
@@ -261,28 +287,17 @@ public final class OneBlockMenuTheme {
                 true
         );
 
-        /*
-         * Текущий раздел.
-         */
         graphics.text(
                 minecraft.font,
-                Component.literal(
-                        getSection(screen)
-                ),
+                Component.literal(getSection(screen)),
                 34,
                 19,
                 COLOR_SUBTITLE,
                 false
         );
 
-        /*
-         * Тонкая линия под верхней областью.
-         */
         int lineRight =
-                Math.max(
-                        8,
-                        screenWidth - 8
-                );
+                Math.max(8, screenWidth - 8);
 
         graphics.fill(
                 8,
@@ -291,141 +306,25 @@ public final class OneBlockMenuTheme {
                 32,
                 0x384F693D
         );
-    }
-
-    /*
-     * ==============================================
-     * СТИЛЬ КНОПОК И ВИДЖЕТОВ
-     * ==============================================
-     */
-
-    public static void renderWidgetFrame(
-            AbstractWidget widget,
-            GuiGraphicsExtractor graphics
-    ) {
-
-        Screen screen =
-                Minecraft.getInstance().screen;
-
-        if (!isThemedScreen(screen)) {
-            return;
-        }
-
-        if (!widget.visible) {
-            return;
-        }
-
-        int x = widget.getX();
-        int y = widget.getY();
-
-        int width = widget.getWidth();
-        int height = widget.getHeight();
-
-        if (width < 24 || height < 14) {
-            return;
-        }
-
-        boolean highlighted =
-                widget.isHoveredOrFocused();
-
-        boolean active =
-                widget.isActive();
-
-        int borderColor;
-
-        int accentColor;
-
-        if (!active) {
-
-            borderColor = 0xFF46513B;
-            accentColor = 0xFF46513B;
-
-        } else if (highlighted) {
-
-            borderColor = 0xFFB0D184;
-            accentColor = 0xFFD0E8A6;
-
-        } else {
-
-            borderColor = 0xFF687F4E;
-            accentColor = 0xFF849F61;
-        }
-
-        int right = x + width;
-        int bottom = y + height;
 
         /*
-         * Верхняя граница.
+         * Небольшой движущийся акцент на линии.
          */
+        int travel =
+                Math.max(1, lineRight - 8);
+
+        int sweepX =
+                8 + Math.floorMod(
+                        (int) (now / 14L),
+                        travel
+                );
+
         graphics.fill(
-                x - 1,
-                y - 1,
-                right + 1,
-                y,
-                borderColor
+                sweepX,
+                31,
+                Math.min(sweepX + 13, lineRight),
+                32,
+                0x8CA8C77B
         );
-
-        /*
-         * Нижняя граница.
-         */
-        graphics.fill(
-                x - 1,
-                bottom,
-                right + 1,
-                bottom + 1,
-                borderColor
-        );
-
-        /*
-         * Левая граница.
-         */
-        graphics.fill(
-                x - 1,
-                y,
-                x,
-                bottom,
-                borderColor
-        );
-
-        /*
-         * Правая граница.
-         */
-        graphics.fill(
-                right,
-                y,
-                right + 1,
-                bottom,
-                borderColor
-        );
-
-        /*
-         * Маленький пиксельный акцент
-         * в левом верхнем углу.
-         */
-        graphics.fill(
-                x - 1,
-                y - 1,
-                Math.min(
-                        x + 5,
-                        right
-                ),
-                y + 1,
-                accentColor
-        );
-
-        /*
-         * При наведении добавляем тонкую
-         * светлую линию внизу.
-         */
-        if (highlighted && active) {
-
-            graphics.fill(
-                    x + 3,
-                    bottom,
-                    right - 3,
-                    bottom + 1,
-                    0xFFD0E8A6
-            );
-        }
     }
 }
