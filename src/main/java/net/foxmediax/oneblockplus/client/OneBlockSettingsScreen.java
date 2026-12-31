@@ -44,12 +44,17 @@ public final class OneBlockSettingsScreen extends Screen {
     @Override
     protected void init() {
 
-        List<SettingEntry> entries = createEntries();
+        List<SettingEntry> entries =
+                createEntries();
 
-        int columns = width >= 600 ? 2 : 1;
-        int rows = (int) Math.ceil(entries.size() / (double) columns);
+        int columns =
+                width >= 600 ? 2 : 1;
 
-        panelWidth = Math.min(610, width - 32);
+        int rows =
+                (int) Math.ceil(entries.size() / (double) columns);
+
+        panelWidth =
+                Math.min(610, width - 32);
 
         int buttonHeight = 38;
         int gapX = 12;
@@ -77,13 +82,17 @@ public final class OneBlockSettingsScreen extends Screen {
 
         for (int i = 0; i < entries.size(); i++) {
 
-            SettingEntry entry = entries.get(i);
+            SettingEntry entry =
+                    entries.get(i);
 
             int row = i / columns;
             int column = i % columns;
 
-            int x = startX + column * (buttonWidth + gapX);
-            int y = startY + row * (buttonHeight + gapY);
+            int x = startX
+                    + column * (buttonWidth + gapX);
+
+            int y = startY
+                    + row * (buttonHeight + gapY);
 
             addRenderableWidget(new OneBlockMenuButton(
                     x,
@@ -97,9 +106,14 @@ public final class OneBlockSettingsScreen extends Screen {
             ));
         }
 
-        int backWidth = Math.min(230, panelWidth - 44);
-        int backX = (width - backWidth) / 2;
-        int backY = panelY + panelHeight - 43;
+        int backWidth =
+                Math.min(230, panelWidth - 44);
+
+        int backX =
+                (width - backWidth) / 2;
+
+        int backY =
+                panelY + panelHeight - 43;
 
         addRenderableWidget(new OneBlockMenuButton(
                 backX,
@@ -115,7 +129,8 @@ public final class OneBlockSettingsScreen extends Screen {
 
     private List<SettingEntry> createEntries() {
 
-        List<SettingEntry> entries = new ArrayList<>();
+        List<SettingEntry> entries =
+                new ArrayList<>();
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.video",
@@ -210,6 +225,22 @@ public final class OneBlockSettingsScreen extends Screen {
                 0xB8081209
         );
 
+        long now =
+                OneBlockUiAnimations.nowMillis();
+
+        float pulse =
+                (float) (
+                        0.5
+                                + 0.5 * Math.sin(now / 630.0)
+                );
+
+        int border =
+                OneBlockUiAnimations.blend(
+                        0xFF627F48,
+                        0xFFA8C77B,
+                        pulse * 0.45F
+                );
+
         graphics.fill(
                 panelX,
                 panelY,
@@ -223,7 +254,7 @@ public final class OneBlockSettingsScreen extends Screen {
                 panelY,
                 panelWidth,
                 panelHeight,
-                0xFF627F48
+                border
         );
 
         OneBlockMenuPainter.drawPixelCorners(
@@ -265,6 +296,27 @@ public final class OneBlockSettingsScreen extends Screen {
                 panelX + panelWidth - 22,
                 panelY + 63,
                 0x805B7544
+        );
+
+        /*
+         * Световой импульс под заголовком.
+         */
+        int lineTravel =
+                Math.max(1, panelWidth - 52);
+
+        int lineX =
+                panelX + 26
+                        + Math.floorMod(
+                        (int) (now / 11L),
+                        lineTravel
+                );
+
+        graphics.fill(
+                lineX,
+                panelY + 62,
+                Math.min(lineX + 16, panelX + panelWidth - 26),
+                panelY + 63,
+                0xB8B8D38B
         );
     }
 
