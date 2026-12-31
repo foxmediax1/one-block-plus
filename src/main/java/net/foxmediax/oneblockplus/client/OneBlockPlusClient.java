@@ -25,16 +25,10 @@ import net.foxmediax.oneblockplus.network.AdminPanelStatePayload;
 
 public final class OneBlockPlusClient implements ClientModInitializer {
 
-    /*
-     * Состояние HUD до начала кат-сцены.
-     */
     private static boolean previousHudHidden;
 
     private static boolean hudStateCaptured;
 
-    /*
-     * Ожидание автоматического запуска вступительной сцены.
-     */
     private static boolean welcomeIntroPending;
 
     @Override
@@ -42,17 +36,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
         CinematicCameraController.registerServerTick();
 
-        /*
-         * Регистрируем субтитры рассказчика.
-         */
         CinematicNarrationHud.register();
 
         /*
-         * --------------------------------------------------
-         * ПРИВЕТСТВЕННЫЙ ЭКРАН И ПЕРЕХОД К ЗАГРУЗКЕ
-         * --------------------------------------------------
+         * ПРИВЕТСТВЕННЫЙ ЭКРАН И ЗАГРУЗКА
          */
-
         ClientPlayNetworking.registerGlobalReceiver(
                 WelcomeScreenPayload.TYPE,
                 (payload, context) -> {
@@ -66,10 +54,6 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
                             welcomeIntroPending = true;
 
-                            /*
-                             * Сразу переключаем приветственный
-                             * экран на отдельную загрузку кат-сцены.
-                             */
                             if (!(client.screen
                                     instanceof CinematicLoadingScreen)) {
 
@@ -92,23 +76,33 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
                         } else {
 
-                            client.setScreen(
+                            WelcomeScreen welcomeScreen =
                                     new WelcomeScreen(
                                             payload.step(),
                                             payload.language()
-                                    )
-                            );
+                                    );
+
+                            /*
+                             * Не заменяем экран начальной загрузки.
+                             * Приветствие откроется после готовности территории.
+                             */
+                            boolean deferred =
+                                    DeferredDimensionScreenManager.deferIfLoading(
+                                            client,
+                                            welcomeScreen
+                                    );
+
+                            if (!deferred) {
+                                client.setScreen(welcomeScreen);
+                            }
                         }
                     });
                 }
         );
 
         /*
-         * --------------------------------------------------
          * СОСТОЯНИЕ АДМИНИСТРАТИВНОЙ ПАНЕЛИ
-         * --------------------------------------------------
          */
-
         ClientPlayNetworking.registerGlobalReceiver(
                 AdminPanelStatePayload.TYPE,
                 (payload, context) -> {
@@ -128,11 +122,8 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         );
 
         /*
-         * --------------------------------------------------
          * КАТЕГОРИЯ КЛАВИШ ONE BLOCK+
-         * --------------------------------------------------
          */
-
         KeyMapping.Category uiCategory =
                 KeyMapping.Category.register(
                         Identifier.fromNamespaceAndPath(
@@ -142,7 +133,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Демонстрация ApricityUI — F8.
+         * F8 — демонстрация ApricityUI.
          */
         KeyMapping openApricityDemo =
                 KeyMappingHelper.registerKeyMapping(
@@ -155,7 +146,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Кинематографический облёт деревни — F7.
+         * F7 — кинематографический облёт деревни.
          */
         KeyMapping playCameraTest =
                 KeyMappingHelper.registerKeyMapping(
@@ -168,7 +159,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * Административная панель — Shift + F6.
+         * Shift + F6 — административная панель.
          */
         KeyMapping openAdminPanel =
                 KeyMappingHelper.registerKeyMapping(
@@ -181,29 +172,15 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                 );
 
         /*
-         * --------------------------------------------------
          * КЛИЕНТСКИЙ ЦИКЛ
-         * --------------------------------------------------
          */
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
-            /*
-             * Обновление клиентской камеры.
-             */
             CinematicCameraController.tick(client);
 
             /*
-             * --------------------------------------------------
-             * АВТОМАТИЧЕСКИЙ ЗАПУСК КАТ-СЦЕНЫ
-             * --------------------------------------------------
-             *
-             * Экран загрузки остаётся открытым.
-             *
-             * Поэтому здесь намеренно отсутствует проверка
-             * client.screen == null.
+             * Автоматический запуск кат-сцены.
              */
-
             if (welcomeIntroPending
                     && client.player != null
                     && client.level != null
@@ -223,14 +200,9 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * --------------------------------------------------
-             * ЗАКРЫТИЕ ЭКРАНА ЗАГРУЗКИ КАТ-СЦЕНЫ
-             * --------------------------------------------------
-             *
-             * Закрываем загрузку только после фактического
-             * запуска кинематографической камеры.
+             * Закрываем загрузку кат-сцены
+             * только после запуска камеры.
              */
-
             if (client.screen instanceof CinematicLoadingScreen
                     && CinematicCameraController.isActive()) {
 
@@ -242,21 +214,15 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * --------------------------------------------------
-             * СИНХРОНИЗАЦИЯ РЕПЛИК РАССКАЗЧИКА
-             * --------------------------------------------------
+             * Реплики рассказчика.
              */
-
             CinematicNarrationHud.tick(
                     CinematicCameraController.isActive()
             );
 
             /*
-             * --------------------------------------------------
-             * СКРЫТИЕ И ВОССТАНОВЛЕНИЕ HUD
-             * --------------------------------------------------
+             * Скрытие и восстановление HUD.
              */
-
             if (CinematicCameraController.isActive()) {
 
                 if (!hudStateCaptured) {
@@ -278,11 +244,8 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * --------------------------------------------------
-             * F7 — ПРЕДПРОСМОТР КАМЕРЫ
-             * --------------------------------------------------
+             * F7 — предпросмотр камеры.
              */
-
             while (playCameraTest.consumeClick()) {
 
                 if (client.player == null
@@ -303,11 +266,8 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * --------------------------------------------------
-             * SHIFT + F6 — АДМИНИСТРАТИВНАЯ ПАНЕЛЬ
-             * --------------------------------------------------
+             * Shift + F6 — административная панель.
              */
-
             while (openAdminPanel.consumeClick()) {
 
                 boolean shiftDown =
@@ -348,11 +308,8 @@ public final class OneBlockPlusClient implements ClientModInitializer {
             }
 
             /*
-             * --------------------------------------------------
-             * F8 — ДЕМОНСТРАЦИОННЫЙ ЭКРАН APRICITYUI
-             * --------------------------------------------------
+             * F8 — демонстрационный экран ApricityUI.
              */
-
             while (openApricityDemo.consumeClick()) {
 
                 if (client.player == null
