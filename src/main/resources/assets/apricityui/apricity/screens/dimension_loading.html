@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="aui-font-mode" content="web">
+    <meta name="aui-viewport" content="mode=browser">
+    <meta name="aui-mouse-events" content="intercept">
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+
+            scrollbar-width: none !important;
+            overscroll-behavior: none !important;
+        }
+
+        *::-webkit-scrollbar {
+            display: none !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+
+            min-width: 0;
+            min-height: 0;
+
+            overflow: hidden !important;
+
+            background: #070b08;
+
+            color: #e7edda;
+
+            font-family: sans-serif;
+        }
+
+        /*
+         * ==========================================
+         * ТЕМЫ ИЗМЕРЕНИЙ
+         * ==========================================
+         */
+
+        body[data-theme="overworld"] {
+            --accent: #a4ca77;
+            --accent-soft: rgba(164, 202, 119, 0.18);
+            --accent-dark: #476d39;
+
+            --background-top: #17251a;
+            --background-bottom: #060c08;
+
+            --text-main: #e4efd7;
+            --text-muted: #9aa98b;
+            --text-dark: #65775b;
+        }
+
+        body[data-theme="nether"] {
+            --accent: #ff9a54;
+            --accent-soft: rgba(255, 116, 64, 0.20);
+            --accent-dark: #8d3926;
+
+            --background-top: #351713;
+            --background-bottom: #100705;
+
+            --text-main: #ffe2cc;
+            --text-muted: #c28a70;
+            --text-dark: #805548;
+        }
+
+        body[data-theme="end"] {
+            --accent: #c4a4ff;
+            --accent-soft: rgba(169, 131, 255, 0.20);
+            --accent-dark: #59458e;
+
+            --background-top: #211a35;
+            --background-bottom: #080711;
+
+            --text-main: #eee5ff;
+            --text-muted: #aaa0c5;
+            --text-dark: #716989;
+        }
+
+        body[data-theme="custom"] {
+            --accent: #a7bba0;
+            --accent-soft: rgba(167, 187, 160, 0.18);
+            --accent-dark: #596c54;
+
+            --background-top: #1b251e;
+            --background-bottom: #080b09;
+
+            --text-main: #e3e9df;
+            --text-muted: #a0aa9a;
+            --text-dark: #687365;
+        }
+
+        /*
+         * ==========================================
+         * ОСНОВНОЙ ЭКРАН
+         * ==========================================
+         */
+
+        .loading-screen {
+            position: relative;
+
+            display: flex;
+
+            align-items: center;
+            justify-content: center;
+
+            width: 100%;
+            height: 100%;
+
+            padding: 24px;
+
+            overflow: hidden;
+
+            background:
+                    radial-gradient(
+                            ellipse at 50% 42%,
+                            var(--accent-soft),
+                            transparent 48%
+                    ),
+                    linear-gradient(
+                            160deg,
+                            var(--background-top),
+                            var(--background-bottom)
+                    );
+
+            transition:
+                    background 500ms ease;
+        }
+
+        /*
+         * Атмосферное освещение.
+         */
+
+        .loading-screen::before {
+            content: "";
+
+            position: absolute;
+
+            inset: -20%;
+
+            background:
+                    radial-gradient(
+                            ellipse at 22% 78%,
+                            var(--accent-soft),
+                            transparent 40%
+                    ),
+                    radial-gradient(
+                            ellipse at 80% 18%,
+                            rgba(255,255,255,0.035),
+                            transparent 35%
+                    );
+
+            animation:
+                    atmosphere 9s ease-in-out infinite alternate;
+
+            pointer-events: none;
+        }
+
+        /*
+         * ==========================================
+         * ДЕКОРАТИВНЫЙ ЛАНДШАФТ
+         * ==========================================
+         */
+
+        .landscape {
+            position: absolute;
+
+            left: 0;
+            right: 0;
+            bottom: 0;
+
+            height: 26%;
+
+            opacity: 0.22;
+
+            background:
+                    linear-gradient(
+                            180deg,
+                            transparent,
+                            rgba(0,0,0,0.15)
+                    );
+
+            pointer-events: none;
+        }
+
+        .landscape::before,
+        .landscape::after {
+            content: "";
+
+            position: absolute;
+
+            bottom: 0;
+
+            width: 120%;
+            height: 100%;
+
+            background:
+                    linear-gradient(
+                            180deg,
+                            var(--accent-dark),
+                            #080b08
+                    );
+
+            clip-path: polygon(
+                    0 74%,
+                    12% 58%,
+                    21% 67%,
+                    34% 39%,
+                    46% 65%,
+                    60% 48%,
+                    70% 66%,
+                    82% 43%,
+                    100% 70%,
+                    100% 100%,
+                    0 100%
+            );
+        }
+
+        .landscape::before {
+            left: -12%;
+            opacity: 0.55;
+        }
+
+        .landscape::after {
+            right: -40%;
+            height: 76%;
+
+            opacity: 0.5;
+
+            transform: scaleX(-1);
+        }
+
+        /*
+         * ==========================================
+         * ЦЕНТРАЛЬНАЯ ПАНЕЛЬ
+         * ==========================================
+         */
+
+        .loading-content {
+            position: relative;
+            z-index: 2;
+
+            display: flex;
+
+            align-items: center;
+            justify-content: center;
+
+            flex-direction: column;
+
+            gap: 23px;
+
+            width: min(100%, 520px);
+
+            padding: 40px 38px 35px;
+
+            background:
+                    linear-gradient(
+                            180deg,
+                            rgba(15, 23, 17, 0.92),
+                            rgba(6, 10, 7, 0.94)
+                    );
+
+            border: 1px solid var(--accent-dark);
+
+            box-shadow:
+                    0 0 0 2px rgba(0,0,0,0.65),
+                    0 24px 80px rgba(0,0,0,0.55),
+                    inset 0 0 35px rgba(0,0,0,0.28);
+
+            animation:
+                    panel-appear 650ms cubic-bezier(.18,.75,.22,1) both;
+        }
+
+        .loading-content::before {
+            content: "";
+
+            position: absolute;
+
+            top: 0;
+            left: 13px;
+            right: 13px;
+
+            height: 3px;
+
+            background: var(--accent);
+
+            box-shadow:
+                    0 0 17px var(--accent-soft);
+        }
+
+        .loading-content::after {
+            content: "";
+
+            position: absolute;
+
+            inset: 9px;
+
+            border: 1px solid var(--accent-soft);
+
+            pointer-events: none;
+        }
+
+        /*
+         * ==========================================
+         * НАЗВАНИЕ ИЗМЕРЕНИЯ
+         * ==========================================
+         */
+
+        .dimension-label {
+            color: var(--accent);
+
+            font-size: 9px;
+            font-weight: 900;
+
+            letter-spacing: 4px;
+
+            text-align: center;
+
+            text-shadow:
+                    0 0 15px var(--accent-soft);
+        }
+
+        /*
+         * ==========================================
+         * ЗАГОЛОВОК
+         * ==========================================
+         */
+
+        .loading-title {
+            min-height: 27px;
+
+            color: var(--text-main);
+
+            font-size: 21px;
+            font-weight: 900;
+
+            letter-spacing: 1.4px;
+
+            text-align: center;
+
+            text-shadow:
+                    0 0 18px var(--accent-soft);
+        }
+
+        .loading-subtitle {
+            max-width: 390px;
+
+            min-height: 30px;
+
+            color: var(--text-muted);
+
+            font-size: 10px;
+            font-weight: 700;
+
+            line-height: 1.65;
+
+            letter-spacing: 0.7px;
+
+            text-align: center;
+        }
+
+        /*
+         * ==========================================
+         * АНИМИРОВАННЫЙ ИНДИКАТОР
+         * ==========================================
+         */
+
+        .loading-spinner {
+            position: relative;
+
+            display: flex;
+
+            align-items: center;
+            justify-content: center;
+
+            width: 65px;
+            height: 65px;
+
+            border: 3px solid var(--accent-soft);
+
+            border-top-color: var(--accent);
+            border-right-color: var(--accent-dark);
+
+            border-radius: 50%;
+
+            animation:
+                    spinner-rotate 1.2s linear infinite;
+
+            box-shadow:
+                    0 0 24px var(--accent-soft);
+        }
+
+        .loading-spinner::before {
+            content: "";
+
+            position: absolute;
+
+            inset: 9px;
+
+            border: 2px solid rgba(255,255,255,0.07);
+
+            border-bottom-color: var(--accent);
+            border-left-color: var(--accent-dark);
+
+            border-radius: 50%;
+
+            animation:
+                    spinner-reverse 1.8s linear infinite;
+        }
+
+        .loading-spinner::after {
+            content: "";
+
+            position: absolute;
+
+            width: 5px;
+            height: 5px;
+
+            border-radius: 50%;
+
+            background: var(--accent);
+
+            box-shadow:
+                    0 0 12px var(--accent);
+        }
+
+        /*
+         * ==========================================
+         * ПРОГРЕСС
+         * ==========================================
+         */
+
+        .progress-section {
+            display: flex;
+
+            flex-direction: column;
+
+            gap: 10px;
+
+            width: 100%;
+
+            margin-top: 1px;
+        }
+
+        .progress-header {
+            display: flex;
+
+            justify-content: space-between;
+            align-items: center;
+
+            gap: 12px;
+
+            color: var(--text-muted);
+
+            font-size: 8px;
+            font-weight: 800;
+
+            letter-spacing: 1.2px;
+        }
+
+        .progress-track {
+            position: relative;
+
+            width: 100%;
+            height: 5px;
+
+            overflow: hidden;
+
+            background: rgba(255,255,255,0.075);
+
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+
+            background:
+                    linear-gradient(
+                            90deg,
+                            var(--accent-dark),
+                            var(--accent)
+                    );
+
+            box-shadow:
+                    0 0 13px var(--accent-soft);
+
+            transition:
+                    width 220ms ease;
+        }
+
+        .progress-percentage {
+            color: var(--accent);
+
+            font-size: 9px;
+            font-weight: 900;
+
+            letter-spacing: 1px;
+        }
+
+        /*
+         * ==========================================
+         * СТАТУС
+         * ==========================================
+         */
+
+        .loading-status {
+            min-height: 11px;
+
+            color: var(--text-dark);
+
+            font-size: 8px;
+            font-weight: 800;
+
+            letter-spacing: 2px;
+
+            text-align: center;
+        }
+
+        /*
+         * ==========================================
+         * НИЖНЯЯ НАДПИСЬ
+         * ==========================================
+         */
+
+        .loading-footer {
+            position: absolute;
+            z-index: 3;
+
+            left: 0;
+            right: 0;
+            bottom: 28px;
+
+            color: var(--text-dark);
+
+            font-size: 8px;
+            font-weight: 900;
+
+            letter-spacing: 3px;
+
+            text-align: center;
+
+            opacity: 0.65;
+        }
+
+        /*
+         * ==========================================
+         * ГОТОВНОСТЬ
+         * ==========================================
+         */
+
+        body[data-ready="true"] .loading-spinner {
+            animation-duration: 2.6s;
+
+            border-color: var(--accent);
+        }
+
+        body[data-ready="true"] .progress-fill {
+            filter: brightness(1.2);
+        }
+
+        /*
+         * ==========================================
+         * АНИМАЦИИ
+         * ==========================================
+         */
+
+        @keyframes spinner-rotate {
+
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes spinner-reverse {
+
+            from {
+                transform: rotate(360deg);
+            }
+
+            to {
+                transform: rotate(0deg);
+            }
+        }
+
+        @keyframes panel-appear {
+
+            from {
+                opacity: 0;
+                transform: translateY(13px) scale(0.985);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes atmosphere {
+
+            from {
+                transform: translate3d(-1%, 0, 0) scale(1);
+                opacity: 0.65;
+            }
+
+            to {
+                transform: translate3d(1%, -2%, 0) scale(1.04);
+                opacity: 1;
+            }
+        }
+
+        /*
+         * ==========================================
+         * АДАПТАЦИЯ
+         * ==========================================
+         */
+
+        @media (max-width: 520px) {
+
+            .loading-content {
+                padding: 31px 22px 27px;
+                gap: 18px;
+            }
+
+            .loading-title {
+                font-size: 17px;
+            }
+
+            .loading-subtitle {
+                font-size: 9px;
+            }
+
+            .loading-spinner {
+                width: 54px;
+                height: 54px;
+            }
+        }
+
+        @media (max-height: 450px) {
+
+            .loading-content {
+                gap: 13px;
+                padding: 18px 25px;
+            }
+
+            .loading-spinner {
+                width: 42px;
+                height: 42px;
+            }
+
+            .loading-footer {
+                bottom: 12px;
+            }
+        }
+
+    </style>
+</head>
+
+<body data-theme="overworld" data-progress="0" data-ready="false">
+
+<div class="loading-screen">
+
+    <div class="landscape"></div>
+
+    <main class="loading-content">
+
+        <div
+                class="dimension-label"
+                id="loading-dimension"
+        >
+            ВЕРХНИЙ МИР
+        </div>
+
+        <div
+                class="loading-title"
+                id="loading-title"
+        >
+            Создание мира
+        </div>
+
+        <div class="loading-spinner"></div>
+
+        <div
+                class="loading-subtitle"
+                id="loading-subtitle"
+        >
+            Подготавливаем ландшафт и загружаем территорию
+        </div>
+
+        <div class="progress-section">
+
+            <div class="progress-header">
+
+                <span id="loading-progress-text">
+                    ЗАГРУЖЕНО ЧАНКОВ: 0 / 25
+                </span>
+
+                <span
+                        class="progress-percentage"
+                        id="loading-progress-percentage"
+                >
+                    0%
+                </span>
+
+            </div>
+
+            <div class="progress-track">
+
+                <div
+                        class="progress-fill"
+                        id="loading-progress-fill"
+                ></div>
+
+            </div>
+
+        </div>
+
+        <div
+                class="loading-status"
+                id="loading-status"
+        >
+            ПОЛУЧЕНИЕ ДАННЫХ ТЕРРИТОРИИ
+        </div>
+
+    </main>
+
+    <footer
+            class="loading-footer"
+            id="loading-footer"
+    >
+        ONE BLOCK+ · OVERWORLD
+    </footer>
+
+</div>
+
+</body>
+</html>
