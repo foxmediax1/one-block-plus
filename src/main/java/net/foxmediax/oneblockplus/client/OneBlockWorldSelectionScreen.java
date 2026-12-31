@@ -59,7 +59,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
     private void oneblockplus$layoutElements() {
 
         SelectWorldScreenAccessor accessor =
-                (SelectWorldScreenAccessor) this;
+                (SelectWorldScreenAccessor) (Object) this;
 
         int footerTop = oneblockplus$getFooterTop();
 
