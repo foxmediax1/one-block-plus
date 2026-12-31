@@ -33,32 +33,68 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
                 0x76081008
         );
 
+        int marginX = clamp(
+                width / 80,
+                8,
+                14
+        );
+
+        int top = clamp(
+                height / 10,
+                24,
+                42
+        );
+
+        int bottom = clamp(
+                height / 14,
+                20,
+                36
+        );
+
+        int panelWidth =
+                Math.max(1, width - marginX * 2);
+
+        int panelHeight =
+                Math.max(1, height - top - bottom);
+
         graphics.fill(
-                10,
-                40,
-                width - 10,
-                height - 35,
+                marginX,
+                top,
+                marginX + panelWidth,
+                top + panelHeight,
                 0x68101D11
         );
 
         graphics.outline(
-                10,
-                40,
-                width - 20,
-                height - 75,
+                marginX,
+                top,
+                panelWidth,
+                panelHeight,
                 0x925E7945
         );
 
         OneBlockMenuPainter.drawPixelCorners(
                 graphics,
-                10,
-                40,
-                width - 20,
-                height - 75
+                marginX,
+                top,
+                panelWidth,
+                panelHeight
         );
 
         OneBlockMenuPainter.drawWorldSelectionChrome(
                 graphics
+        );
+    }
+
+    private static int clamp(
+            int value,
+            int min,
+            int max
+    ) {
+
+        return Math.max(
+                min,
+                Math.min(max, value)
         );
     }
 }
