@@ -11,11 +11,7 @@
 		"CinematicSurfaceCacheCaptureMixin",
 		"CinematicDrySettlementMixin",
 		"CinematicBeaconLightningMixin",
-		"CinematicBedrockImpactSeedMixin",
-
-		"CinematicDryNoiseGeneratorMixin",
-		"CinematicWorldBuildSessionAccessor",
-		"CinematicWorldWaterPreparationMixin"
+		"CinematicBedrockImpactSeedMixin"
 	],
 	"client": [
 		"CreateWorldScreenMixin",
@@ -28,11 +24,15 @@
 		"CinematicCameraShakeMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
+		"CinematicCameraWaterCleanupMixin",
 		"CinematicLoadingScreenMixin",
 		"CinematicLoadingChatMixin",
 
-		"OneBlockMenuScreenMixin",
-		"OneBlockMenuWidgetMixin"
+		"SelectWorldScreenAccessor",
+		"OneBlockMenuScreenRouterMixin",
+		"OneBlockVanillaScreenStyleMixin",
+		"OneBlockMenuWidgetMixin",
+		"OneBlockCreateWorldStyleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
