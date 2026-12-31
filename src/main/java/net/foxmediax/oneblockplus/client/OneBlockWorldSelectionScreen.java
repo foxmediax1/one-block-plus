@@ -24,26 +24,27 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
 
     private static final int PANEL_Y = 78;
 
-    private static final int FOOTER_PANEL_HEIGHT = 70;
     private static final int FOOTER_BOTTOM_MARGIN = 8;
+
+    private static final int FOOTER_HORIZONTAL_PADDING = 16;
+    private static final int FOOTER_VERTICAL_PADDING = 10;
 
     public OneBlockWorldSelectionScreen(Screen parent) {
         super(parent);
     }
 
     /*
-     * Первоначальное создание стандартных элементов Minecraft.
+     * ==============================================
+     * ИНИЦИАЛИЗАЦИЯ
+     * ==============================================
      */
+
     @Override
     protected void init() {
         super.init();
         oneblockplus$layoutElements();
     }
 
-    /*
-     * Повторная расстановка элементов при изменении
-     * размера окна или GUI Scale.
-     */
     @Override
     protected void repositionElements() {
         super.repositionElements();
@@ -52,7 +53,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
 
     /*
      * ==============================================
-     * РАСПОЛОЖЕНИЕ СТАНДАРТНЫХ ЭЛЕМЕНТОВ
+     * РАСПОЛОЖЕНИЕ ЭЛЕМЕНТОВ
      * ==============================================
      */
 
@@ -61,55 +62,39 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
         SelectWorldScreenAccessor accessor =
                 (SelectWorldScreenAccessor) (Object) this;
 
-        int footerTop = oneblockplus$getFooterTop();
-
-        int panelBottom =
-                footerTop - 10;
-
         /*
-         * Поле поиска.
+         * Убираем стандартное поле поиска.
          *
-         * Теперь оно располагается точно по центру
-         * верхней панели.
+         * Сам объект оставляем, чтобы не нарушать
+         * внутреннюю работу SelectWorldScreen.
          */
         EditBox searchBox =
                 accessor.oneblockplus$getSearchBox();
 
         if (searchBox != null) {
-
-            int searchWidth =
-                    Math.min(
-                            260,
-                            Math.max(
-                                    120,
-                                    width - MARGIN * 2 - 260
-                            )
-                    );
-
-            int searchHeight =
-                    20;
-
-            int searchX =
-                    (width - searchWidth) / 2;
-
-            int searchY =
-                    HEADER_Y
-                            + (HEADER_HEIGHT - searchHeight) / 2;
-
-            searchBox.setRectangle(
-                    searchWidth,
-                    searchHeight,
-                    searchX,
-                    searchY
-            );
+            searchBox.visible = false;
+            searchBox.active = false;
+            searchBox.setFocused(false);
         }
 
         /*
-         * Список сохранённых миров.
-         *
-         * Освобождаем ему отдельную область между
-         * заголовком панели и нижними кнопками.
+         * Сначала расставляем кнопки.
+         * Затем вычисляем точные границы рамки.
          */
+        oneblockplus$layoutButtons();
+
+        int[] footerBounds =
+                oneblockplus$getFooterBounds();
+
+        int panelBottom =
+                footerBounds[1] - 10;
+
+        /*
+         * ==========================================
+         * СПИСОК МИРОВ
+         * ==========================================
+         */
+
         WorldSelectionList list =
                 accessor.oneblockplus$getWorldList();
 
@@ -146,25 +131,15 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
                     listY
             );
         }
-
-        /*
-         * Кнопки оригинального SelectWorldScreen.
-         *
-         * Сами обработчики нажатий не меняются.
-         * Меняется только положение кнопок.
-         */
-        oneblockplus$layoutButtons();
     }
 
-    private int oneblockplus$getFooterTop() {
+    /*
+     * ==============================================
+     * РАСПОЛОЖЕНИЕ КНОПОК
+     * ==============================================
+     */
 
-        return Math.max(
-                PANEL_Y + 110,
-                height - FOOTER_PANEL_HEIGHT - FOOTER_BOTTOM_MARGIN
-        );
-    }
-
-    private void oneblockplus$layoutButtons() {
+    private List<Button> oneblockplus$getActionButtons() {
 
         List<Button> buttons =
                 new ArrayList<>();
@@ -176,27 +151,31 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
             }
         }
 
-        if (buttons.size() < 2) {
-            return;
-        }
-
-        /*
-         * Сортируем кнопки по исходному расположению.
-         *
-         * В стандартном экране Minecraft первые две
-         * кнопки находятся в верхнем ряду, остальные —
-         * в нижнем.
-         */
         buttons.sort(
                 Comparator
                         .comparingInt(Button::getY)
                         .thenComparingInt(Button::getX)
         );
 
+        return buttons;
+    }
+
+    private void oneblockplus$layoutButtons() {
+
+        List<Button> buttons =
+                oneblockplus$getActionButtons();
+
+        if (buttons.size() < 2) {
+            return;
+        }
+
         int topRowCount =
                 Math.min(
                         2,
-                        Math.max(1, buttons.size() - 4)
+                        Math.max(
+                                1,
+                                buttons.size() - 4
+                        )
                 );
 
         List<Button> topRow =
@@ -213,14 +192,11 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
 
         /*
          * Верхний ряд:
-         * Играть в выбранном мире / Создать новый мир.
+         * Играть / Создать новый мир.
          */
-        int topRowY =
-                Math.max(8, height - 66);
-
         oneblockplus$layoutButtonRow(
                 topRow,
-                topRowY,
+                height - 66,
                 12
         );
 
@@ -228,12 +204,9 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
          * Нижний ряд:
          * Настроить / Удалить / Пересоздать / Назад.
          */
-        int bottomRowY =
-                Math.max(8, height - 38);
-
         oneblockplus$layoutButtonRow(
                 bottomRow,
-                bottomRowY,
+                height - 38,
                 8
         );
     }
@@ -251,9 +224,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
         int totalWidth = 0;
 
         for (Button button : buttons) {
-
-            totalWidth +=
-                    button.getWidth();
+            totalWidth += button.getWidth();
         }
 
         totalWidth +=
@@ -273,15 +244,105 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
             button.setX(x);
             button.setY(y);
 
-            x +=
-                    button.getWidth()
-                            + gap;
+            x += button.getWidth() + gap;
         }
     }
 
     /*
      * ==============================================
-     * ОТРИСОВКА
+     * ГРАНИЦЫ НИЖНЕЙ РАМКИ
+     * ==============================================
+     */
+
+    private int[] oneblockplus$getFooterBounds() {
+
+        List<Button> buttons =
+                oneblockplus$getActionButtons();
+
+        if (buttons.isEmpty()) {
+
+            return new int[]{
+                    MARGIN,
+                    height - 78,
+                    width - MARGIN,
+                    height - FOOTER_BOTTOM_MARGIN
+            };
+        }
+
+        int left = width;
+        int top = height;
+        int right = 0;
+        int bottom = 0;
+
+        /*
+         * Находим реальные границы обоих рядов кнопок.
+         */
+        for (Button button : buttons) {
+
+            left =
+                    Math.min(
+                            left,
+                            button.getX()
+                    );
+
+            top =
+                    Math.min(
+                            top,
+                            button.getY()
+                    );
+
+            right =
+                    Math.max(
+                            right,
+                            button.getX() + button.getWidth()
+                    );
+
+            bottom =
+                    Math.max(
+                            bottom,
+                            button.getY() + button.getHeight()
+                    );
+        }
+
+        /*
+         * Добавляем небольшие отступы,
+         * чтобы рамка не соприкасалась с кнопками.
+         */
+        left =
+                Math.max(
+                        MARGIN,
+                        left - FOOTER_HORIZONTAL_PADDING
+                );
+
+        right =
+                Math.min(
+                        width - MARGIN,
+                        right + FOOTER_HORIZONTAL_PADDING
+                );
+
+        top =
+                Math.max(
+                        PANEL_Y + 110,
+                        top - FOOTER_VERTICAL_PADDING
+                );
+
+        bottom =
+                Math.min(
+                        height - FOOTER_BOTTOM_MARGIN,
+                        bottom + FOOTER_VERTICAL_PADDING
+                );
+
+        return new int[]{
+                left,
+                top,
+                right,
+                bottom
+        };
+    }
+
+    /*
+     * ==============================================
+     * ОТРИСОВКА ЭКРАНА
      * ==============================================
      */
 
@@ -300,7 +361,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
         );
 
         /*
-         * Общая цветовая тонировка фона.
+         * Общее затемнение.
          */
         graphics.fill(
                 0,
@@ -341,22 +402,34 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
         );
 
         /*
-         * Логотип.
+         * Блок земли с травой вместо пиктограммы.
          */
-        OneBlockMenuPainter.drawPixelLogo(
+        int logoX =
+                MARGIN + 16;
+
+        int logoY =
+                HEADER_Y + 14;
+
+        int logoSize =
+                28;
+
+        OneBlockMenuPainter.drawVoxelBlock(
                 graphics,
-                MARGIN + 16,
-                HEADER_Y + 18,
-                6
+                logoX,
+                logoY,
+                logoSize
         );
 
         /*
          * Заголовок раздела.
          */
+        int textX =
+                logoX + logoSize + 12;
+
         graphics.text(
                 font,
                 Component.literal("МИРЫ"),
-                MARGIN + 48,
+                textX,
                 HEADER_Y + 13,
                 0xFFE8EFD9,
                 true
@@ -365,7 +438,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
         graphics.text(
                 font,
                 Component.literal("Архив сохранений One Block+"),
-                MARGIN + 48,
+                textX,
                 HEADER_Y + 29,
                 0xFFA4B98A,
                 false
@@ -398,11 +471,11 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
                         width - MARGIN * 2
                 );
 
-        int footerTop =
-                oneblockplus$getFooterTop();
+        int[] footerBounds =
+                oneblockplus$getFooterBounds();
 
         int panelBottom =
-                footerTop - 10;
+                footerBounds[1] - 10;
 
         int panelHeight =
                 Math.max(
@@ -492,56 +565,56 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
 
         /*
          * ==========================================
-         * НИЖНЯЯ ПАНЕЛЬ КНОПОК
+         * НИЖНЯЯ РАМКА
          * ==========================================
          */
 
-        int footerY =
-                footerTop;
+        int footerLeft =
+                footerBounds[0];
+
+        int footerTop =
+                footerBounds[1];
+
+        int footerRight =
+                footerBounds[2];
 
         int footerBottom =
-                height - FOOTER_BOTTOM_MARGIN;
+                footerBounds[3];
+
+        int footerWidth =
+                Math.max(
+                        1,
+                        footerRight - footerLeft
+                );
 
         int footerHeight =
                 Math.max(
                         1,
-                        footerBottom - footerY
+                        footerBottom - footerTop
                 );
 
         graphics.fill(
-                MARGIN,
-                footerY,
-                width - MARGIN,
+                footerLeft,
+                footerTop,
+                footerRight,
                 footerBottom,
                 0xE50A160F
         );
 
         graphics.outline(
-                MARGIN,
-                footerY,
-                panelWidth,
+                footerLeft,
+                footerTop,
+                footerWidth,
                 footerHeight,
                 0xFF627F48
         );
 
         OneBlockMenuPainter.drawPixelCorners(
                 graphics,
-                MARGIN,
-                footerY,
-                panelWidth,
+                footerLeft,
+                footerTop,
+                footerWidth,
                 footerHeight
-        );
-
-        /*
-         * Подпись слева в нижней панели.
-         */
-        graphics.text(
-                font,
-                Component.literal("ВЫБЕРИ МИР И ПРОДОЛЖИ"),
-                MARGIN + 14,
-                height - 18,
-                0xFF9BAA86,
-                false
         );
     }
 }
