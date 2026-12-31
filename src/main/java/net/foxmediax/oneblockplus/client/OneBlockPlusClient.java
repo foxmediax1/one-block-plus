@@ -75,7 +75,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                              * автоматического закрытия.
                              *
                              * Сразу переключаем его на отдельный
-                             * экран загрузки.
+                             * экран загрузки кат-сцены.
                              */
                             if (!(client.screen
                                     instanceof CinematicLoadingScreen)) {
@@ -202,6 +202,22 @@ public final class OneBlockPlusClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
 
             /*
+             * --------------------------------------------------
+             * ЗАГРУЗКА ТЕРРИТОРИИ ИЗМЕРЕНИЙ
+             * --------------------------------------------------
+             *
+             * Определяем вход в новый мир или переход
+             * между измерениями.
+             *
+             * Кинематографическое измерение и приветственный
+             * экран обрабатываются отдельными системами.
+             */
+
+            DimensionLoadingScreen.handleClientTick(
+                    client
+            );
+
+            /*
              * Обновление клиентской камеры.
              */
             CinematicCameraController.tick(client);
@@ -237,7 +253,7 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
             /*
              * --------------------------------------------------
-             * ЗАКРЫТИЕ ЭКРАНА ЗАГРУЗКИ
+             * ЗАКРЫТИЕ ЭКРАНА ЗАГРУЗКИ КАТ-СЦЕНЫ
              * --------------------------------------------------
              *
              * Закрываем загрузку только после фактического
