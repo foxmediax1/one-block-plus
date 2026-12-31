@@ -2,10 +2,10 @@ package net.foxmediax.oneblockplus.mixin;
 
 import net.foxmediax.oneblockplus.client.OneBlockWorldSelectionScreen;
 
-import net.minecraft.client.gui.components.StringWidget;
-import net.minecraft.client.gui.layouts.FrameLayout;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -21,44 +21,19 @@ public abstract class OneBlockWorldSelectionTitleMixin {
     @Final
     private Screen screen;
 
-    @Shadow
-    @Final
-    private FrameLayout headerFrame;
-
-    /*
-     * После каждого перерасчёта расположения
-     * перемещаем стандартный заголовок за экран.
-     */
     @Inject(
-            method = "arrangeElements()V",
-            at = @At("TAIL")
+            method = "addTitleHeader(Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/Font;)V",
+            at = @At("HEAD"),
+            cancellable = true
     )
-    private void oneblockplus$moveWorldTitleOutside(
+    private void oneblockplus$removeVanillaWorldTitle(
+            Component component,
+            Font font,
             CallbackInfo ci
     ) {
 
-        /*
-         * Остальные экраны не затрагиваем.
-         */
-        if (!(screen instanceof OneBlockWorldSelectionScreen)) {
-            return;
+        if (screen instanceof OneBlockWorldSelectionScreen) {
+            ci.cancel();
         }
-
-        /*
-         * Ищем текстовый виджет стандартного заголовка.
-         * Поле поиска имеет большую высоту, поэтому
-         * под это условие не попадает.
-         */
-        headerFrame.visitChildren(element -> {
-
-            if (element instanceof StringWidget
-                    && element.getHeight() <= 14) {
-
-                element.setPosition(
-                        screen.width + 256,
-                        element.getY()
-                );
-            }
-        });
     }
 }
