@@ -16,6 +16,8 @@ public final class MainSetupManager {
 
                     "gamerule minecraft:command_block_output false",
                     "gamerule minecraft:log_admin_commands false",
+                    "gamerule minecraft:send_command_feedback false",
+
                     "gamerule minecraft:universal_anger true",
                     "gamerule minecraft:forgive_dead_players true",
 
@@ -128,6 +130,10 @@ public final class MainSetupManager {
 
         /*
          * Восстанавливаем сохранённые настройки мира.
+         *
+         * Для нового мира commandFeedbackEnabled = false.
+         * Если администратор ранее включил обратную связь,
+         * сохранённое значение будет восстановлено.
          */
         try {
 
