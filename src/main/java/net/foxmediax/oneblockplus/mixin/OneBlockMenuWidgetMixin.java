@@ -1,7 +1,6 @@
 package net.foxmediax.oneblockplus.mixin;
 
 import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
-import net.foxmediax.oneblockplus.client.OneBlockSliderRenderer;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
@@ -30,17 +29,17 @@ public abstract class OneBlockMenuWidgetMixin {
         AbstractWidget widget =
                 (AbstractWidget) (Object) this;
 
+        /*
+         * Ползунки отрисовываются отдельно.
+         * Не добавляем к ним вторую рамку.
+         */
+        if (widget instanceof AbstractSliderButton) {
+            return;
+        }
+
         OneBlockMenuPainter.renderWidgetFrame(
                 widget,
                 graphics
         );
-
-        if (widget instanceof AbstractSliderButton slider) {
-
-            OneBlockSliderRenderer.render(
-                    slider,
-                    graphics
-            );
-        }
     }
 }
