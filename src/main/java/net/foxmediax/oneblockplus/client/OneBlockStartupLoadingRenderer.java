@@ -660,7 +660,7 @@ public final class OneBlockStartupLoadingRenderer {
 
         int blockY =
                 panelY + Math.round(116.0F * scale)
-                        + Math.round(Math.sin(now / 520.0) * 4.0);
+                        + (int) Math.round(Math.sin(now / 520.0) * 4.0);
 
         drawVoxelBlock(
                 graphics,
@@ -754,7 +754,7 @@ public final class OneBlockStartupLoadingRenderer {
 
         int blockY =
                 panelY + Math.max(66, Math.round(76.0F * scale))
-                        + Math.round(Math.sin(now / 520.0) * 3.0);
+                        + (int) Math.round(Math.sin(now / 520.0) * 3.0);
 
         drawVoxelBlock(
                 graphics,
