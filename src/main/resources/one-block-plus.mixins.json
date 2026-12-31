@@ -15,12 +15,20 @@
 		"CinematicWorldWaterPreparationMixin",
 		"CinematicBeaconLightningMixin",
 		"CinematicBedrockImpactSeedMixin",
-		"CinematicApocalypseRecoveryMixin"
+		"CinematicApocalypseRecoveryMixin",
+		"CinematicSafeHeightLookupMixin",
+		"CinematicBedrockSurfaceCoverageMixin",
+		"CinematicWideWorldCorruptionSessionAccessor",
+		"CinematicWideWorldCorruptionChunkAccessor"
 	],
 	"client": [
 		"CreateWorldScreenMixin",
 		"WorldCreationUiStateMixin",
 		"WorldSelectionListWorldIconMixin",
+		"OneBlockWorldEntryCardMixin",
+		"OneBlockMainMenuCompactMixin",
+		"OneBlockSaveProgressMixin",
+		"OneBlockSliderValueAccessor",
 		"CinematicNarrationHudMixin",
 		"CinematicCameraFovMixin",
 		"CinematicCameraAnchorMixin",
