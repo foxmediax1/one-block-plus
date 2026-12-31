@@ -33,7 +33,8 @@
 		"OneBlockVanillaScreenStyleMixin",
 		"OneBlockMenuWidgetMixin",
 		"OneBlockCreateWorldStyleMixin",
-		"OneBlockUiAnimationMixin"
+		"OneBlockUiAnimationMixin",
+		"OneBlockLoadingOverlayMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
