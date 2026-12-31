@@ -497,7 +497,7 @@ public final class OneBlockMainMenuScreen extends Screen {
                 false
         );
 
-        String version = "ONE BLOCK+";
+        String version = "Версия сборки: v4.0";
 
         graphics.text(
                 font,
