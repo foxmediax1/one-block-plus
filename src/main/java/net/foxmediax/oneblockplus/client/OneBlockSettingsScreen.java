@@ -1,6 +1,5 @@
 package net.foxmediax.oneblockplus.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.AccessibilityOptionsScreen;
@@ -10,9 +9,6 @@ import net.minecraft.client.gui.screens.options.SoundOptionsScreen;
 import net.minecraft.client.gui.screens.options.VideoSettingsScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +25,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
     private record SettingEntry(
             String translationKey,
-            Item icon,
+            OneBlockMenuButton.Icon icon,
             Runnable action
     ) {
     }
@@ -81,17 +77,13 @@ public final class OneBlockSettingsScreen extends Screen {
 
         for (int i = 0; i < entries.size(); i++) {
 
-            SettingEntry entry =
-                    entries.get(i);
+            SettingEntry entry = entries.get(i);
 
             int row = i / columns;
             int column = i % columns;
 
-            int x = startX
-                    + column * (buttonWidth + gapX);
-
-            int y = startY
-                    + row * (buttonHeight + gapY);
+            int x = startX + column * (buttonWidth + gapX);
+            int y = startY + row * (buttonHeight + gapY);
 
             addRenderableWidget(new OneBlockMenuButton(
                     x,
@@ -99,7 +91,7 @@ public final class OneBlockSettingsScreen extends Screen {
                     buttonWidth,
                     buttonHeight,
                     Component.translatable(entry.translationKey()),
-                    new ItemStack(entry.icon()),
+                    entry.icon(),
                     false,
                     entry.action()
             ));
@@ -115,7 +107,7 @@ public final class OneBlockSettingsScreen extends Screen {
                 backWidth,
                 34,
                 Component.translatable("one-block-plus.ui.settings.back"),
-                new ItemStack(Items.ARROW),
+                OneBlockMenuButton.Icon.BACK,
                 true,
                 this::onClose
         ));
@@ -127,7 +119,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.video",
-                Items.SPYGLASS,
+                OneBlockMenuButton.Icon.VIDEO,
                 () -> minecraft.setScreen(
                         new VideoSettingsScreen(
                                 this,
@@ -139,7 +131,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.sound",
-                Items.NOTE_BLOCK,
+                OneBlockMenuButton.Icon.SOUND,
                 () -> minecraft.setScreen(
                         new SoundOptionsScreen(
                                 this,
@@ -150,7 +142,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.controls",
-                Items.LEVER,
+                OneBlockMenuButton.Icon.CONTROLS,
                 () -> minecraft.setScreen(
                         new KeyBindsScreen(
                                 this,
@@ -161,7 +153,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.language",
-                Items.WRITABLE_BOOK,
+                OneBlockMenuButton.Icon.LANGUAGE,
                 () -> minecraft.setScreen(
                         new LanguageSelectScreen(
                                 this,
@@ -173,7 +165,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.accessibility",
-                Items.TORCH,
+                OneBlockMenuButton.Icon.ACCESSIBILITY,
                 () -> minecraft.setScreen(
                         new AccessibilityOptionsScreen(
                                 this,
@@ -184,7 +176,7 @@ public final class OneBlockSettingsScreen extends Screen {
 
         entries.add(new SettingEntry(
                 "one-block-plus.ui.settings.chat",
-                Items.PAPER,
+                OneBlockMenuButton.Icon.CHAT,
                 () -> minecraft.setScreen(
                         new ChatOptionsScreen(
                                 this,
