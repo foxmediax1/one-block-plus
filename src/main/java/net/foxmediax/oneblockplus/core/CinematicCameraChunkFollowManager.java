@@ -3,14 +3,16 @@ package net.foxmediax.oneblockplus.core;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
+
+import java.util.Set;
 
 public final class CinematicCameraChunkFollowManager {
 
@@ -19,12 +21,6 @@ public final class CinematicCameraChunkFollowManager {
     private CinematicCameraChunkFollowManager() {
     }
 
-    /**
-     * Регистрирует синхронизацию позиции игрока с камерой.
-     *
-     * Обработчик регистрируется после обработчика камеры,
-     * чтобы получать её уже обновлённую позицию.
-     */
     public static void register() {
 
         if (registered) {
@@ -42,116 +38,108 @@ public final class CinematicCameraChunkFollowManager {
         );
     }
 
-    /**
-     * Серверный цикл.
-     *
-     * Поддерживает игрока непосредственно под камерой,
-     * чтобы область симуляции чанков следовала за ней.
-     */
-    private static void tick(
-            MinecraftServer server
-    ) {
+    private static void tick(MinecraftServer server) {
 
         for (ServerPlayer player :
                 server.getPlayerList().getPlayers()) {
 
-            /*
-             * Работаем только в измерении кат-сцены.
-             */
             if (!player.level().dimension().equals(
                     CinematicDimensionManager.DIMENSION_KEY
             )) {
                 continue;
             }
 
-            /*
-             * Получаем сущность, на которую сейчас смотрит
-             * клиентская камера игрока.
-             */
             Entity camera = player.getCamera();
 
             if (camera == null
                     || camera == player
-                    || camera.isRemoved()) {
+                    || camera.isRemoved()
+                    || !(camera instanceof Display.BlockDisplay)) {
                 continue;
             }
 
-            /*
-             * Используем только нашу кинематографическую
-             * камеру, созданную как BlockDisplay.
-             */
-            if (!(camera instanceof Display.BlockDisplay)) {
-                continue;
-            }
-
-            /*
-             * Не перемещаем игрока за камерой,
-             * если сущности уже находятся в разных измерениях.
-             */
             if (camera.level() != player.level()) {
                 continue;
             }
 
+            ServerLevel level =
+                    (ServerLevel) player.level();
+
             Vec3 cameraPosition =
                     camera.position();
 
-            /*
-             * Координата игрока должна находиться ниже
-             * камеры на высоту его глаз.
-             *
-             * Это сохраняет правильное положение тела
-             * относительно точки обзора.
-             */
-            double playerX =
+            double targetX =
                     cameraPosition.x;
 
-            double playerY =
-                    cameraPosition.y
-                            - player.getEyeHeight();
+            double targetY =
+                    cameraPosition.y - player.getEyeHeight();
 
-            double playerZ =
+            double targetZ =
                     cameraPosition.z;
 
+            int cameraChunkX =
+                    Math.floorDiv(
+                            (int) Math.floor(targetX),
+                            16
+                    );
+
+            int cameraChunkZ =
+                    Math.floorDiv(
+                            (int) Math.floor(targetZ),
+                            16
+                    );
+
+            int playerChunkX =
+                    Math.floorDiv(
+                            player.blockPosition().getX(),
+                            16
+                    );
+
+            int playerChunkZ =
+                    Math.floorDiv(
+                            player.blockPosition().getZ(),
+                            16
+                    );
+
             /*
-             * Проверяем, нужно ли обновлять позицию.
+             * Когда камера переходит в другой чанк,
+             * используем серверный телепорт.
+             *
+             * Он обновляет позицию игрока и позволяет
+             * серверу переместить область отслеживания чанков.
              */
-            double dx =
-                    player.getX() - playerX;
+            boolean chunkChanged =
+                    cameraChunkX != playerChunkX
+                            || cameraChunkZ != playerChunkZ;
 
-            double dy =
-                    player.getY() - playerY;
+            if (chunkChanged) {
 
-            double dz =
-                    player.getZ() - playerZ;
+                player.teleportTo(
+                        level,
+                        targetX,
+                        targetY,
+                        targetZ,
+                        Set.of(),
+                        camera.getYRot(),
+                        camera.getXRot(),
+                        true
+                );
 
-            double distanceSquared =
-                    dx * dx
-                            + dy * dy
-                            + dz * dz;
+            } else {
 
-            if (distanceSquared < 0.000001D) {
-                continue;
+                /*
+                 * В пределах того же чанка достаточно
+                 * обновлять позицию без нового телепорта.
+                 */
+                player.absSnapTo(
+                        targetX,
+                        targetY,
+                        targetZ,
+                        camera.getYRot(),
+                        camera.getXRot()
+                );
             }
 
-            /*
-             * Перемещаем невидимого игрока непосредственно
-             * вслед за камерой.
-             *
-             * absSnapTo используется также при завершении
-             * существующей сессии камеры.
-             */
-            player.absSnapTo(
-                    playerX,
-                    playerY,
-                    playerZ,
-                    camera.getYRot(),
-                    camera.getXRot()
-            );
-
-            /*
-             * Игрок не должен сохранять инерцию
-             * собственного движения.
-             */
             player.setDeltaMovement(
                     Vec3.ZERO
             );
