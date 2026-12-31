@@ -26,7 +26,6 @@
 		"CinematicSceneOrchestrationMixin",
 		"CinematicCameraShakeMixin",
 		"CinematicNarrationDimensionBindMixin",
-		"CinematicCameraChunkFollowMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
 		"CinematicCameraWaterCleanupMixin",
