@@ -1,12 +1,11 @@
 package net.foxmediax.oneblockplus.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 
 public final class OneBlockUiAnimations {
 
-    private static final long SCREEN_APPEAR_DURATION = 560L;
+    private static final long SCREEN_APPEAR_DURATION = 680L;
 
     private static Screen activeScreen;
     private static long screenStartTime;
@@ -18,15 +17,11 @@ public final class OneBlockUiAnimations {
         return System.nanoTime() / 1_000_000L;
     }
 
-    /**
-     * Прогресс появления текущего экрана.
-     */
     public static float progress(Screen screen) {
 
         long now = nowMillis();
 
         if (screen != activeScreen) {
-
             activeScreen = screen;
             screenStartTime = now;
         }
@@ -38,9 +33,6 @@ public final class OneBlockUiAnimations {
         return easeOutCubic(progress);
     }
 
-    /**
-     * Плавное появление экранов One Block+.
-     */
     public static void renderScreenTransition(
             Screen screen,
             GuiGraphicsExtractor graphics
@@ -50,50 +42,121 @@ public final class OneBlockUiAnimations {
             return;
         }
 
-        float progress = progress(screen);
+        float screenProgress =
+                progress(screen);
 
-        int width =
-                Minecraft.getInstance()
-                        .getWindow()
-                        .getGuiScaledWidth();
+        int width = screen.width;
+        int height = screen.height;
 
-        int height =
-                Minecraft.getInstance()
-                        .getWindow()
-                        .getGuiScaledHeight();
-
-        /*
-         * Плавное исчезновение тёмной маски.
-         */
-        int overlayAlpha =
-                Math.round((1.0F - progress) * 145.0F);
-
-        if (overlayAlpha > 0) {
-
-            graphics.fill(
-                    0,
-                    0,
-                    width,
-                    height,
-                    overlayAlpha << 24
-            );
+        if (width <= 0 || height <= 0) {
+            return;
         }
 
-        /*
-         * Небольшие плавающие пиксели.
-         */
-        drawAmbientPixels(
-                graphics,
-                width,
-                height
-        );
+        long now = nowMillis();
+
+        if (screenProgress < 0.999F) {
+
+            int tileSize = 48;
+
+            int columns =
+                    (width + tileSize - 1) / tileSize;
+
+            int rows =
+                    (height + tileSize - 1) / tileSize;
+
+            for (int row = 0; row < rows; row++) {
+
+                for (int column = 0; column < columns; column++) {
+
+                    float horizontal =
+                            column / (float) Math.max(1, columns - 1);
+
+                    float vertical =
+                            row / (float) Math.max(1, rows - 1);
+
+                    float delay =
+                            (horizontal * 0.48F + vertical * 0.52F)
+                                    * 0.16F;
+
+                    float localProgress =
+                            clamp(
+                                    (screenProgress - delay)
+                                            / (1.0F - delay)
+                            );
+
+                    float cover =
+                            1.0F - easeOutCubic(localProgress);
+
+                    int alpha =
+                            Math.round(220.0F * cover);
+
+                    if (alpha <= 1) {
+                        continue;
+                    }
+
+                    int x =
+                            column * tileSize;
+
+                    int y =
+                            row * tileSize;
+
+                    int right =
+                            Math.min(width, x + tileSize);
+
+                    int bottom =
+                            Math.min(height, y + tileSize);
+
+                    int darkBlock =
+                            (alpha << 24) | 0x000B160A;
+
+                    int grass =
+                            (Math.round(alpha * 0.9F) << 24)
+                                    | 0x006D9147;
+
+                    int dirt =
+                            (Math.round(alpha * 0.75F) << 24)
+                                    | 0x005D422E;
+
+                    graphics.fill(
+                            x,
+                            y,
+                            right,
+                            bottom,
+                            darkBlock
+                    );
+
+                    graphics.fill(
+                            x,
+                            y,
+                            right,
+                            Math.min(bottom, y + 4),
+                            grass
+                    );
+
+                    graphics.fill(
+                            x,
+                            Math.max(y, bottom - 3),
+                            right,
+                            bottom,
+                            dirt
+                    );
+                }
+            }
+        }
+
+        if (screenProgress > 0.18F
+                && screenProgress < 0.98F) {
+
+            drawFallingLeaves(
+                    graphics,
+                    width,
+                    height,
+                    now,
+                    screenProgress
+            );
+        }
     }
 
-    /**
-     * Проверяет, должен ли экран использовать анимации One Block+.
-     *
-     * Специальные экраны приветствия и кат-сцены исключены.
-     */
     private static boolean isAnimatedScreen(Screen screen) {
 
         if (screen == null) {
@@ -105,7 +168,8 @@ public final class OneBlockUiAnimations {
 
         if (name.equals("WelcomeScreen")
                 || name.equals("CinematicLoadingScreen")
-                || name.equals("OneBlockStartupLoadingScreen")) {
+                || name.equals("OneBlockStartupLoadingScreen")
+                || name.equals("LoadingOverlay")) {
 
             return false;
         }
@@ -119,60 +183,82 @@ public final class OneBlockUiAnimations {
             return true;
         }
 
-        return OneBlockMenuPainter.shouldStyleVanillaPage(screen)
-                || OneBlockMenuPainter.shouldStyleVanillaWidgets(screen)
+        return OneBlockMenuBackground.shouldRenderVanillaBackground(screen)
                 || name.endsWith("OptionsScreen")
                 || name.endsWith("SettingsScreen")
                 || name.endsWith("ControlsScreen")
                 || name.endsWith("CustomizationScreen");
     }
 
-    /**
-     * Декоративные пиксели на фоне.
-     */
-    private static void drawAmbientPixels(
+    private static void drawFallingLeaves(
             GuiGraphicsExtractor graphics,
             int width,
-            int height
+            int height,
+            long now,
+            float screenProgress
     ) {
 
-        long time = nowMillis();
+        float visibility =
+                clamp(
+                        Math.min(
+                                screenProgress / 0.25F,
+                                (1.0F - screenProgress) / 0.30F
+                        )
+                );
 
-        int usableWidth = Math.max(1, width - 32);
-        int usableHeight = Math.max(1, height - 64);
+        int usableWidth =
+                Math.max(1, width + 32);
 
-        for (int i = 0; i < 10; i++) {
+        int usableHeight =
+                Math.max(1, height + 16);
 
-            int x = 16 + Math.floorMod(
-                    (int) (i * 83L + time / 37L),
-                    usableWidth
-            );
+        for (int i = 0; i < 7; i++) {
 
-            int y = 24 + Math.floorMod(
-                    (int) (i * 47L + time / 61L),
-                    usableHeight
-            );
+            int x =
+                    Math.floorMod(
+                            (int) (i * 137L + now / 34L),
+                            usableWidth
+                    ) - 16;
 
-            float pulse =
-                    (float) (
-                            0.5
-                                    + 0.5 * Math.sin(
-                                    time / 420.0 + i
-                            )
-                    );
+            int y =
+                    Math.floorMod(
+                            (int) (i * 67L + now / 52L),
+                            usableHeight
+                    ) - 8;
 
-            int alpha =
-                    8 + Math.round(pulse * 17.0F);
+            float sway =
+                    (float) Math.sin(now / 170.0 + i * 1.7);
+
+            x += Math.round(sway * 5.0F);
 
             int color =
-                    (alpha << 24) | 0x009DBB72;
+                    switch (i % 4) {
+                        case 0 -> 0xFF91B569;
+                        case 1 -> 0xFFB9C97B;
+                        case 2 -> 0xFFD58EAC;
+                        default -> 0xFFE0B66B;
+                    };
+
+            int visibleColor =
+                    multiplyAlpha(
+                            color,
+                            visibility * 0.8F
+                    );
 
             graphics.fill(
                     x,
                     y,
-                    x + 2,
+                    x + 3,
                     y + 2,
-                    color
+                    visibleColor
+            );
+
+            graphics.fill(
+                    x + 1,
+                    y + 2,
+                    x + 3,
+                    y + 4,
+                    visibleColor
             );
         }
     }
@@ -193,9 +279,6 @@ public final class OneBlockUiAnimations {
         );
     }
 
-    /**
-     * Изменяет прозрачность цвета.
-     */
     public static int multiplyAlpha(
             int color,
             float multiplier
@@ -214,16 +297,14 @@ public final class OneBlockUiAnimations {
                 | (newAlpha << 24);
     }
 
-    /**
-     * Смешивает два ARGB-цвета.
-     */
     public static int blend(
             int from,
             int to,
             float amount
     ) {
 
-        float t = clamp(amount);
+        float t =
+                clamp(amount);
 
         int a1 = (from >>> 24) & 0xFF;
         int r1 = (from >>> 16) & 0xFF;
