@@ -20,10 +20,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CinematicCameraRotationStabilizerMixin {
 
     @Unique
-    private static final float oneblockplus$MAX_YAW_STEP = 4.5F;
+    private static final float oneblockplus$TICK_DELTA =
+            0.05F;
 
     @Unique
-    private static final float oneblockplus$MAX_PITCH_STEP = 3.5F;
+    private static final float oneblockplus$YAW_SMOOTH_TIME =
+            0.30F;
+
+    @Unique
+    private static final float oneblockplus$PITCH_SMOOTH_TIME =
+            0.24F;
 
     @Unique
     private static int oneblockplus$trackedCameraId = -1;
@@ -36,6 +42,12 @@ public abstract class CinematicCameraRotationStabilizerMixin {
 
     @Unique
     private static float oneblockplus$smoothedPitch;
+
+    @Unique
+    private static float oneblockplus$yawVelocity;
+
+    @Unique
+    private static float oneblockplus$pitchVelocity;
 
     @Inject(
             method = "tick(Lnet/minecraft/client/Minecraft;)V",
@@ -53,7 +65,12 @@ public abstract class CinematicCameraRotationStabilizerMixin {
         )) {
 
             oneblockplus$trackedCameraId = -1;
+
             oneblockplus$rotationInitialized = false;
+
+            oneblockplus$yawVelocity = 0.0F;
+
+            oneblockplus$pitchVelocity = 0.0F;
         }
     }
 
@@ -71,6 +88,7 @@ public abstract class CinematicCameraRotationStabilizerMixin {
                 || !client.level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+
             return;
         }
 
@@ -85,7 +103,7 @@ public abstract class CinematicCameraRotationStabilizerMixin {
                 camera.getId();
 
         /*
-         * Инициализируем сглаживание при смене камеры.
+         * Сбрасываем состояние при смене камеры.
          */
         if (!oneblockplus$rotationInitialized
                 || oneblockplus$trackedCameraId != entityId) {
@@ -97,6 +115,10 @@ public abstract class CinematicCameraRotationStabilizerMixin {
 
             oneblockplus$smoothedPitch =
                     camera.getXRot();
+
+            oneblockplus$yawVelocity = 0.0F;
+
+            oneblockplus$pitchVelocity = 0.0F;
 
             oneblockplus$rotationInitialized = true;
 
@@ -110,40 +132,44 @@ public abstract class CinematicCameraRotationStabilizerMixin {
                 camera.getXRot();
 
         /*
-         * Поворот по кратчайшей дуге,
-         * без разворота на 360 градусов.
+         * Yaw переводится на кратчайшую дугу.
+         * Это предотвращает ненужный оборот на 360 градусов.
          */
-        float yawDifference =
-                oneblockplus$wrapDegrees(
+        float correctedYaw =
+                oneblockplus$smoothedYaw
+                        + oneblockplus$wrapDegrees(
                         desiredYaw - oneblockplus$smoothedYaw
                 );
 
-        float yawStep =
-                Math.clamp(
-                        yawDifference,
-                        -oneblockplus$MAX_YAW_STEP,
-                        oneblockplus$MAX_YAW_STEP
-                );
-
-        float pitchDifference =
-                desiredPitch - oneblockplus$smoothedPitch;
-
-        float pitchStep =
-                Math.clamp(
-                        pitchDifference,
-                        -oneblockplus$MAX_PITCH_STEP,
-                        oneblockplus$MAX_PITCH_STEP
-                );
-
+        /*
+         * Плавное сглаживание горизонтального поворота.
+         */
         camera.yRotO =
                 oneblockplus$smoothedYaw;
 
+        oneblockplus$smoothedYaw =
+                oneblockplus$smoothDamp(
+                        oneblockplus$smoothedYaw,
+                        correctedYaw,
+                        oneblockplus$yawVelocity,
+                        oneblockplus$YAW_SMOOTH_TIME,
+                        true
+                );
+
+        /*
+         * Плавное сглаживание вертикального поворота.
+         */
         camera.xRotO =
                 oneblockplus$smoothedPitch;
 
-        oneblockplus$smoothedYaw += yawStep;
-
-        oneblockplus$smoothedPitch += pitchStep;
+        oneblockplus$smoothedPitch =
+                oneblockplus$smoothDamp(
+                        oneblockplus$smoothedPitch,
+                        desiredPitch,
+                        oneblockplus$pitchVelocity,
+                        oneblockplus$PITCH_SMOOTH_TIME,
+                        false
+                );
 
         oneblockplus$smoothedPitch =
                 Math.clamp(
@@ -161,8 +187,86 @@ public abstract class CinematicCameraRotationStabilizerMixin {
         );
     }
 
+    /**
+     * Критически затухающее сглаживание.
+     *
+     * В отличие от фиксированного ограничения угла,
+     * камера плавно замедляется при приближении к цели.
+     */
     @Unique
-    private static float oneblockplus$wrapDegrees(float angle) {
+    private static float oneblockplus$smoothDamp(
+            float current,
+            float target,
+            float velocity,
+            float smoothTime,
+            boolean yaw
+    ) {
+
+        smoothTime =
+                Math.max(
+                        0.0001F,
+                        smoothTime
+                );
+
+        float omega =
+                2.0F / smoothTime;
+
+        float x =
+                omega * oneblockplus$TICK_DELTA;
+
+        float exp =
+                1.0F / (
+                        1.0F
+                                + x
+                                + 0.48F * x * x
+                                + 0.235F * x * x * x
+                );
+
+        float change =
+                current - target;
+
+        float temp =
+                (velocity + omega * change)
+                        * oneblockplus$TICK_DELTA;
+
+        float newVelocity =
+                (velocity - omega * temp) * exp;
+
+        float output =
+                target + (change + temp) * exp;
+
+        /*
+         * Не допускаем перелёта через целевой угол.
+         */
+        boolean overshooting =
+                (target - current > 0.0F)
+                        == (output > target);
+
+        if (overshooting) {
+
+            output = target;
+
+            newVelocity = 0.0F;
+        }
+
+        if (yaw) {
+
+            oneblockplus$yawVelocity =
+                    newVelocity;
+
+        } else {
+
+            oneblockplus$pitchVelocity =
+                    newVelocity;
+        }
+
+        return output;
+    }
+
+    @Unique
+    private static float oneblockplus$wrapDegrees(
+            float angle
+    ) {
 
         angle %= 360.0F;
 
