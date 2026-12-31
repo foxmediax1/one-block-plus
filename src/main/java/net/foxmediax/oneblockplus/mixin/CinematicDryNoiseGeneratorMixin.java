@@ -5,6 +5,7 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Aquifer;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -20,7 +21,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.Optional;
 import java.util.function.Supplier;
 
 @Mixin(NoiseBasedChunkGenerator.class)
@@ -55,13 +55,11 @@ public abstract class CinematicDryNoiseGeneratorMixin {
             Holder<NoiseGeneratorSettings> originalSettings,
             CallbackInfo ci
     ) {
-
         if (!oneblockplus$isCinematicDryBiome(biomeSource)) {
             return;
         }
 
-        NoiseGeneratorSettings original =
-                this.settings.value();
+        NoiseGeneratorSettings original = this.settings.value();
 
         /*
          * Сохраняем исходную форму рельефа,
@@ -84,11 +82,10 @@ public abstract class CinematicDryNoiseGeneratorMixin {
                         original.useLegacyRandomSource()
                 );
 
-        this.settings =
-                Holder.direct(drySettings);
+        this.settings = Holder.direct(drySettings);
 
         /*
-         * Дополнительно принудительно возвращаем воздух
+         * Принудительно возвращаем воздух
          * для глобального источника жидкости Aquifer.
          */
         this.globalFluidPicker =
@@ -103,15 +100,30 @@ public abstract class CinematicDryNoiseGeneratorMixin {
     private static boolean oneblockplus$isCinematicDryBiome(
             BiomeSource biomeSource
     ) {
+        /*
+         * Кинематографическое измерение использует FixedBiomeSource.
+         *
+         * Не вызываем possibleBiomes(): во время загрузки реестров
+         * этот вызов может преждевременно разрешить незагруженные
+         * параметры MultiNoiseBiomeSource.
+         */
+        if (!(biomeSource instanceof FixedBiomeSource fixedBiomeSource)) {
+            return false;
+        }
 
-        return biomeSource.possibleBiomes()
-                .stream()
-                .map(Holder::unwrapKey)
-                .flatMap(Optional::stream)
-                .anyMatch(key ->
-                        key.identifier().equals(
-                                OneBlockPlus.id("cinematic_dry_plains")
-                        )
-                );
+        /*
+         * Получаем Holder конкретного биома напрямую.
+         * unwrapKey() читает ключ ссылки и не требует
+         * разрешать значение самого биома.
+         */
+        Holder<Biome> biomeHolder =
+                ((CinematicFixedBiomeSourceAccessor) (Object) fixedBiomeSource)
+                        .oneblockplus$getBiome();
+
+        return biomeHolder.unwrapKey()
+                .map(key -> key.identifier().equals(
+                        OneBlockPlus.id("cinematic_dry_plains")
+                ))
+                .orElse(false);
     }
 }
