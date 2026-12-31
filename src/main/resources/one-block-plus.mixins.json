@@ -30,6 +30,8 @@
 		"OneBlockMainMenuCompactMixin",
 		"OneBlockSaveProgressMixin",
 		"OneBlockSliderValueAccessor",
+		"OneBlockSliderRenderMixin",
+		"OneBlockOptionSliderRenderMixin",
 		"CinematicNarrationHudMixin",
 		"CinematicCameraFovMixin",
 		"CinematicCameraAnchorMixin",
