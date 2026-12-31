@@ -13,7 +13,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-import org.spongepowered.asm.mixin.gen.Invoker;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -28,6 +30,21 @@ public abstract class CinematicWorldWaterPreparationMixin {
                     new IdentityHashMap<>()
             );
 
+    @Unique
+    private static volatile Field ONEBLOCKPLUS$LEVEL_FIELD;
+
+    @Unique
+    private static volatile Method ONEBLOCKPLUS$PREPARE_SURFACE_METHOD;
+
+    /*
+     * ==============================================
+     * ПЕРЕХВАТ ПОДГОТОВКИ ПОВЕРХНОСТИ
+     * ==============================================
+     *
+     * Не разрешаем строить деревню, пока предварительная
+     * очистка загруженных чанков от воды не завершится.
+     */
+
     @Redirect(
             method = "loadChunks",
             at = @At(
@@ -41,17 +58,16 @@ public abstract class CinematicWorldWaterPreparationMixin {
 
         /*
          * loadChunks вызывается каждый серверный тик.
-         * Не создаём несколько одинаковых сессий очистки.
+         * Не допускаем повторной регистрации одной сессии.
          */
         if (!ONEBLOCKPLUS$WAITING_SESSIONS.add(session)) {
             return;
         }
 
-        ServerLevel level =
-                ((CinematicWorldBuildSessionAccessor) session)
-                        .oneblockplus$getLevel();
-
         try {
+
+            ServerLevel level =
+                    oneblockplus$getSessionLevel(session);
 
             CinematicDryWorldPreparationManager.prepareBeforeSettlement(
                     level,
@@ -59,7 +75,9 @@ public abstract class CinematicWorldWaterPreparationMixin {
 
                         ONEBLOCKPLUS$WAITING_SESSIONS.remove(session);
 
-                        oneblockplus$invokePrepareSurface(session);
+                        oneblockplus$continueSurfacePreparation(
+                                session
+                        );
                     }
             );
 
@@ -68,20 +86,149 @@ public abstract class CinematicWorldWaterPreparationMixin {
             ONEBLOCKPLUS$WAITING_SESSIONS.remove(session);
 
             OneBlockPlus.LOGGER.error(
-                    "Could not prepare the cinematic world without water. Continuing with the original surface preparation.",
+                    "Could not start cinematic dry-world preparation. Continuing with original surface preparation.",
                     exception
             );
 
-            oneblockplus$invokePrepareSurface(session);
+            oneblockplus$continueSurfacePreparation(
+                    session
+            );
         }
     }
 
-    @Invoker("prepareSurface")
-    private static void oneblockplus$invokePrepareSurface(
-            @Coerce Object session
+    /*
+     * ==============================================
+     * ПОЛУЧЕНИЕ УРОВНЯ ИЗ BUILD SESSION
+     * ==============================================
+     */
+
+    @Unique
+    private static ServerLevel oneblockplus$getSessionLevel(
+            Object session
     ) {
-        throw new AssertionError(
-                "Mixin invoker was not transformed."
-        );
+
+        try {
+
+            Field field =
+                    ONEBLOCKPLUS$LEVEL_FIELD;
+
+            if (field == null) {
+
+                synchronized (CinematicWorldWaterPreparationMixin.class) {
+
+                    field =
+                            ONEBLOCKPLUS$LEVEL_FIELD;
+
+                    if (field == null) {
+
+                        field =
+                                session.getClass()
+                                        .getDeclaredField("level");
+
+                        field.setAccessible(true);
+
+                        ONEBLOCKPLUS$LEVEL_FIELD =
+                                field;
+                    }
+                }
+            }
+
+            Object value =
+                    field.get(session);
+
+            if (!(value instanceof ServerLevel level)) {
+
+                throw new IllegalStateException(
+                        "Cinematic BuildSession.level is not a ServerLevel."
+                );
+            }
+
+            return level;
+
+        } catch (ReflectiveOperationException exception) {
+
+            throw new IllegalStateException(
+                    "Could not read the level from CinematicWorldBuildManager.BuildSession.",
+                    exception
+            );
+        }
+    }
+
+    /*
+     * ==============================================
+     * ПРОДОЛЖЕНИЕ ПОДГОТОВКИ ПОВЕРХНОСТИ
+     * ==============================================
+     */
+
+    @Unique
+    private static void oneblockplus$continueSurfacePreparation(
+            Object session
+    ) {
+
+        try {
+
+            Method method =
+                    ONEBLOCKPLUS$PREPARE_SURFACE_METHOD;
+
+            if (method == null) {
+
+                synchronized (CinematicWorldWaterPreparationMixin.class) {
+
+                    method =
+                            ONEBLOCKPLUS$PREPARE_SURFACE_METHOD;
+
+                    if (method == null) {
+
+                        method =
+                                CinematicWorldBuildManager.class
+                                        .getDeclaredMethod(
+                                                "prepareSurface",
+                                                session.getClass()
+                                        );
+
+                        method.setAccessible(true);
+
+                        ONEBLOCKPLUS$PREPARE_SURFACE_METHOD =
+                                method;
+                    }
+                }
+            }
+
+            /*
+             * Метод приватный и статический.
+             * Передаём ему исходную BuildSession.
+             */
+            method.invoke(
+                    null,
+                    session
+            );
+
+        } catch (InvocationTargetException exception) {
+
+            Throwable cause =
+                    exception.getCause();
+
+            OneBlockPlus.LOGGER.error(
+                    "Cinematic surface preparation failed.",
+                    cause
+            );
+
+            throw new IllegalStateException(
+                    "Cinematic surface preparation failed.",
+                    cause
+            );
+
+        } catch (ReflectiveOperationException exception) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Could not invoke CinematicWorldBuildManager.prepareSurface.",
+                    exception
+            );
+
+            throw new IllegalStateException(
+                    "Could not continue cinematic surface preparation.",
+                    exception
+            );
+        }
     }
 }
