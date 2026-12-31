@@ -1,15 +1,23 @@
 package net.foxmediax.oneblockplus.core;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public final class OneBlockMapResetManager {
 
@@ -19,6 +27,23 @@ public final class OneBlockMapResetManager {
 
     private static final float SPAWN_YAW = 90.0F;
     private static final float SPAWN_PITCH = 50.0F;
+
+    /*
+     * 20 тиков занимает финальное белое раскрытие.
+     * 30 тиков дают небольшой запас на синхронизацию.
+     */
+    private static final int POST_INTRO_REVEAL_TICKS = 30;
+
+    private static final String MODE_OBJECTIVE =
+            "oneblockplus-mode";
+
+    private static final String MODE_PLAYER =
+            "#mode";
+
+    private static final Map<UUID, PendingStart> PENDING_STARTS =
+            new HashMap<>();
+
+    private static boolean tickRegistered;
 
     private static final List<String> RESET_COMMANDS =
             List.of(
@@ -53,8 +78,11 @@ public final class OneBlockMapResetManager {
                     "scoreboard players set @a ija-a4-left-game 0",
                     "scoreboard players set @a ija-a4-first-join-since-reload 1",
 
-                    // Включаем игровой режим One Block+.
-                    "scoreboard players set #mode oneblockplus-mode 1",
+                    /*
+                     * Режим остаётся на паузе.
+                     * Его запуск выполнится после финального раскрытия.
+                     */
+                    "scoreboard players set #mode oneblockplus-mode 0",
 
                     // Возвращаем начало дня и обычную скорость времени.
                     "time rate 1",
@@ -73,9 +101,79 @@ public final class OneBlockMapResetManager {
     private OneBlockMapResetManager() {
     }
 
+    private static final class PendingStart {
+
+        private final ServerLevel level;
+
+        private int remainingTicks;
+
+        private PendingStart(
+                ServerLevel level,
+                int remainingTicks
+        ) {
+
+            this.level = level;
+
+            this.remainingTicks = remainingTicks;
+        }
+    }
+
     /**
-     * Полностью начинает обычный режим One Block+
-     * заново после успешного завершения вступительной кат-сцены.
+     * Регистрирует обработчик отложенного запуска.
+     */
+    private static void ensureTickRegistered() {
+
+        if (tickRegistered) {
+            return;
+        }
+
+        ServerTickEvents.END_SERVER_TICK.register(
+                OneBlockMapResetManager::tickPendingStarts
+        );
+
+        tickRegistered = true;
+    }
+
+    /**
+     * При первом приветствии переводит режим на паузу.
+     *
+     * Это предотвращает запуск игровых механизмов,
+     * пока игрок проходит приветствие и кат-сцену.
+     */
+    public static void pauseForIntro(
+            ServerPlayer player
+    ) {
+
+        if (!(player.level() instanceof ServerLevel level)
+                || !level.dimension().equals(Level.OVERWORLD)) {
+
+            return;
+        }
+
+        ensureTickRegistered();
+
+        OneBlockState state =
+                OneBlockState.get(level);
+
+        state.setModeStatus(
+                OneBlockState.MODE_PAUSED
+        );
+
+        setModeScore(
+                level,
+                0
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "One Block+ paused until the intro sequence is completed."
+        );
+    }
+
+    /**
+     * Полностью сбрасывает карту после вступительной кат-сцены.
+     *
+     * Игрок пока остаётся в наблюдателе.
+     * Запуск режима и переход в выживание произойдут отдельно.
      */
     public static void resetAfterCinematic(
             ServerPlayer player
@@ -91,6 +189,8 @@ public final class OneBlockMapResetManager {
             return;
         }
 
+        ensureTickRegistered();
+
         /*
          * Сбрасываем сохранённое Java-состояние.
          *
@@ -101,20 +201,26 @@ public final class OneBlockMapResetManager {
                 OneBlockState.get(level);
 
         state.setBlockCounter(0);
+
         state.setTotalBlocksMined(0);
 
         state.setCooldownTicks(0);
 
         state.setUpgradeSecondsLeft(0);
+
         state.setUpgradeSecondClock(0);
 
         state.setPersistentBarrierTicks(0);
+
         state.setMonsterPartyCountdown(0);
 
         state.setEndPortalEffects(0);
 
+        /*
+         * Пока белый переход не завершён, режим выключен.
+         */
         state.setModeStatus(
-                OneBlockState.MODE_RUNNING
+                OneBlockState.MODE_PAUSED
         );
 
         state.setJavaEngineEnabled(true);
@@ -159,10 +265,27 @@ public final class OneBlockMapResetManager {
         }
 
         /*
-         * Возвращаем игрока к новому стартовому блоку.
+         * Синхронизируем scoreboard с сохранённым состоянием.
+         */
+        setModeScore(
+                level,
+                0
+        );
+
+        /*
+         * Восстанавливаем выбранную настройку обратной связи.
+         */
+        runCommand(
+                level,
+                "gamerule minecraft:send_command_feedback "
+                        + state.isCommandFeedbackEnabled()
+        );
+
+        /*
+         * Показываем стартовый блок, но пока не разрешаем играть.
          */
         player.setGameMode(
-                net.minecraft.world.level.GameType.SURVIVAL
+                GameType.SPECTATOR
         );
 
         player.teleportTo(
@@ -178,8 +301,160 @@ public final class OneBlockMapResetManager {
 
         player.setDeltaMovement(Vec3.ZERO);
 
-        OneBlockPlus.LOGGER.info(
-                "One Block+ map restarted after the cinematic intro. Counter, phase state and world time reset."
+        /*
+         * Только после окончания белого раскрытия
+         * разрешим запуск обычного режима.
+         */
+        PENDING_STARTS.put(
+                player.getUUID(),
+                new PendingStart(
+                        level,
+                        POST_INTRO_REVEAL_TICKS
+                )
         );
+
+        OneBlockPlus.LOGGER.info(
+                "One Block+ world reset completed. Waiting {} ticks before starting the game.",
+                POST_INTRO_REVEAL_TICKS
+        );
+    }
+
+    /**
+     * Отсчитывает время финального перехода.
+     */
+    private static void tickPendingStarts(
+            MinecraftServer server
+    ) {
+
+        Iterator<Map.Entry<UUID, PendingStart>> iterator =
+                PENDING_STARTS.entrySet().iterator();
+
+        while (iterator.hasNext()) {
+
+            Map.Entry<UUID, PendingStart> entry =
+                    iterator.next();
+
+            UUID playerId =
+                    entry.getKey();
+
+            PendingStart pending =
+                    entry.getValue();
+
+            pending.remainingTicks--;
+
+            if (pending.remainingTicks > 0) {
+                continue;
+            }
+
+            ServerLevel level =
+                    pending.level;
+
+            OneBlockState state =
+                    OneBlockState.get(level);
+
+            /*
+             * Не перезаписываем остановленный администратором режим.
+             */
+            if (state.getModeStatus()
+                    == OneBlockState.MODE_PAUSED) {
+
+                state.setModeStatus(
+                        OneBlockState.MODE_RUNNING
+                );
+
+                setModeScore(
+                        level,
+                        1
+                );
+            }
+
+            ServerPlayer player =
+                    server.getPlayerList()
+                            .getPlayer(playerId);
+
+            /*
+             * Игрок получает выживание только после завершения перехода.
+             */
+            if (player != null
+                    && player.level() == level) {
+
+                player.setGameMode(
+                        GameType.SURVIVAL
+                );
+
+                player.setDeltaMovement(Vec3.ZERO);
+            }
+
+            OneBlockPlus.LOGGER.info(
+                    "One Block+ intro reveal completed. Game mode released for {}.",
+                    player == null ? playerId : player.getName().getString()
+            );
+
+            iterator.remove();
+        }
+    }
+
+    /**
+     * Обновляет scoreboard-состояние режима.
+     */
+    private static void setModeScore(
+            ServerLevel level,
+            int value
+    ) {
+
+        if (level.getScoreboard()
+                .getObjective(MODE_OBJECTIVE) == null) {
+
+            return;
+        }
+
+        runCommand(
+                level,
+                "scoreboard players set "
+                        + MODE_PLAYER
+                        + " "
+                        + MODE_OBJECTIVE
+                        + " "
+                        + value
+        );
+    }
+
+    private static void runCommand(
+            ServerLevel level,
+            String command
+    ) {
+
+        var source =
+                level.getServer()
+                        .createCommandSourceStack()
+                        .withLevel(level)
+                        .withPosition(
+                                new Vec3(
+                                        0.0D,
+                                        60.0D,
+                                        0.0D
+                                )
+                        )
+                        .withPermission(
+                                PermissionSet.ALL_PERMISSIONS
+                        );
+
+        try {
+
+            level.getServer()
+                    .getCommands()
+                    .performPrefixedCommand(
+                            source,
+                            command
+                    );
+
+        } catch (RuntimeException exception) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Failed to execute One Block+ command: {}",
+                    command,
+                    exception
+            );
+        }
     }
 }
