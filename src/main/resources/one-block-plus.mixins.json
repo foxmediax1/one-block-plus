@@ -53,6 +53,8 @@
 		"OneBlockVanillaScreenStyleMixin",
 		"OneBlockMenuWidgetMixin",
 		"OneBlockCreateWorldStyleMixin",
+		"OneBlockCreateWorldTabButtonMixin",
+		"OneBlockOptionButtonRenderMixin",
 		"OneBlockUiAnimationMixin",
 		"OneBlockLoadingOverlayMixin",
 		"OneBlockMenuBackgroundMixin",
