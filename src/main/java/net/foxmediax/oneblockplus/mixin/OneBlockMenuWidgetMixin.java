@@ -1,6 +1,6 @@
 package net.foxmediax.oneblockplus.mixin;
 
-import net.foxmediax.oneblockplus.client.OneBlockMenuTheme;
+import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -17,7 +17,7 @@ public abstract class OneBlockMenuWidgetMixin {
             method = "extractRenderState",
             at = @At("TAIL")
     )
-    private void oneblockplus$renderWidgetFrame(
+    private void oneblockplus$drawOneBlockWidgetFrame(
             GuiGraphicsExtractor graphics,
             int mouseX,
             int mouseY,
@@ -25,7 +25,7 @@ public abstract class OneBlockMenuWidgetMixin {
             CallbackInfo ci
     ) {
 
-        OneBlockMenuTheme.renderWidgetFrame(
+        OneBlockMenuPainter.renderWidgetFrame(
                 (AbstractWidget) (Object) this,
                 graphics
         );
