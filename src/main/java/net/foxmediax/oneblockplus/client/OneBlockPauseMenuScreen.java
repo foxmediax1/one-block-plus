@@ -1,11 +1,8 @@
 package net.foxmediax.oneblockplus.client;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 public final class OneBlockPauseMenuScreen extends Screen {
 
@@ -29,6 +26,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
 
         int buttonWidth = panelWidth - 44;
         int buttonHeight = 38;
+
         int x = panelX + 22;
         int y = panelY + 66;
         int gap = 10;
@@ -39,7 +37,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.pause.resume"),
-                new ItemStack(Items.OAK_DOOR),
+                OneBlockMenuButton.Icon.RESUME,
                 true,
                 () -> minecraft.setScreen(null)
         ));
@@ -52,7 +50,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.menu.settings"),
-                new ItemStack(Items.REDSTONE_LAMP),
+                OneBlockMenuButton.Icon.SETTINGS,
                 false,
                 () -> minecraft.setScreen(
                         new OneBlockSettingsScreen(this, true)
@@ -67,7 +65,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 buttonWidth,
                 buttonHeight,
                 Component.translatable("one-block-plus.ui.pause.save_quit"),
-                new ItemStack(Items.OAK_SIGN),
+                OneBlockMenuButton.Icon.SAVE,
                 false,
                 minecraft::disconnectWithSavingScreen
         ));
