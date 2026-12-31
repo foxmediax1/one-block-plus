@@ -437,7 +437,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
 
         graphics.text(
                 font,
-                Component.literal("Архив сохранений One Block+"),
+                Component.literal("Архив сохранений"),
                 textX,
                 HEADER_Y + 29,
                 0xFFA4B98A,
@@ -448,7 +448,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
          * Название проекта справа.
          */
         String edition =
-                "ONE BLOCK+";
+                "";
 
         graphics.text(
                 font,
@@ -512,7 +512,7 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
          */
         graphics.text(
                 font,
-                Component.literal("СОХРАНЁННЫЕ МИРЫ"),
+                Component.literal("Сохранённые миры:"),
                 MARGIN + 16,
                 PANEL_Y + 7,
                 0xFFB9CC9D,
