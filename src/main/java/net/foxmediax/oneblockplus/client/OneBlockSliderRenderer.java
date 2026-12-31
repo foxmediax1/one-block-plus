@@ -13,28 +13,41 @@ public final class OneBlockSliderRenderer {
     private OneBlockSliderRenderer() {
     }
 
+    /**
+     * Проверяет, нужно ли заменять ванильную отрисовку.
+     */
+    public static boolean shouldReplaceVanillaRendering(
+            AbstractSliderButton slider
+    ) {
+
+        if (slider == null || !slider.visible) {
+            return false;
+        }
+
+        Screen screen =
+                Minecraft.getInstance().screen;
+
+        return OneBlockMenuPainter.shouldStyleVanillaWidgets(screen)
+                && slider.getWidth() >= 50
+                && slider.getHeight() >= 18;
+    }
+
+    /**
+     * Полная фирменная отрисовка ползунка.
+     *
+     * Стандартный фон Minecraft здесь не используется.
+     */
     public static void render(
             AbstractSliderButton slider,
             GuiGraphicsExtractor graphics
     ) {
 
+        if (!shouldReplaceVanillaRendering(slider)) {
+            return;
+        }
+
         Minecraft client =
                 Minecraft.getInstance();
-
-        Screen screen =
-                client.screen;
-
-        /*
-         * Оформление применяется только к меню
-         * и страницам настроек, но не к игровому HUD.
-         */
-        if (!OneBlockMenuPainter.shouldStyleVanillaWidgets(screen)) {
-            return;
-        }
-
-        if (!slider.visible) {
-            return;
-        }
 
         double rawValue =
                 ((OneBlockSliderValueAccessor) slider)
@@ -58,52 +71,84 @@ public final class OneBlockSliderRenderer {
         int height =
                 slider.getHeight();
 
-        if (width < 50 || height < 16) {
-            return;
-        }
+        float alpha =
+                slider.getAlpha();
 
         boolean active =
                 slider.isActive();
 
-        boolean focused =
+        boolean highlighted =
                 slider.isHoveredOrFocused();
 
         long now =
                 OneBlockUiAnimations.nowMillis();
 
         float pulse =
-                focused
+                highlighted
                         ? (float) (
                         0.5D
-                                + 0.5D * Math.sin(now / 160.0D)
+                                + 0.5D * Math.sin(now / 145.0D)
                 )
                         : 0.0F;
 
+        /*
+         * ==========================================
+         * ЦВЕТА
+         * ==========================================
+         */
+
+        int background =
+                active
+                        ? 0xF00D190F
+                        : 0xDD101710;
+
         int border =
                 !active
-                        ? 0xFF344232
-                        : focused
+                        ? 0xFF354331
+                        : highlighted
                         ? OneBlockUiAnimations.blend(
-                        0xFF7C9C59,
+                        0xFF789956,
                         0xFFD8EBA9,
                         pulse
                 )
                         : 0xFF526B3C;
 
-        int background =
+        int accent =
                 !active
-                        ? 0xDD101710
-                        : 0xEF0D190F;
+                        ? 0xFF59684D
+                        : highlighted
+                        ? OneBlockUiAnimations.blend(
+                        0xFF94B968,
+                        0xFFD7F0AA,
+                        pulse
+                )
+                        : 0xFF91B568;
+
+        int textColor =
+                active
+                        ? 0xFFE7EFD9
+                        : 0xFF82907A;
 
         /*
-         * Полностью заменяем стандартную подложку.
+         * ==========================================
+         * ВНЕШНЯЯ ПАНЕЛЬ
+         * ==========================================
          */
+
+        graphics.fill(
+                x + 1,
+                y + 2,
+                x + width + 1,
+                y + height + 2,
+                color(0x70000000, alpha)
+        );
+
         graphics.fill(
                 x,
                 y,
                 x + width,
                 y + height,
-                background
+                color(background, alpha)
         );
 
         graphics.outline(
@@ -111,133 +156,277 @@ public final class OneBlockSliderRenderer {
                 y,
                 width,
                 height,
-                border
+                color(border, alpha)
         );
 
         /*
-         * Название параметра.
+         * Левая декоративная полоса.
          */
+        graphics.fill(
+                x + 1,
+                y + 4,
+                x + 4,
+                y + height - 4,
+                color(accent, alpha)
+        );
+
+        /*
+         * Верхний световой кант.
+         */
+        graphics.fill(
+                x + 5,
+                y + 1,
+                x + width - 2,
+                y + 2,
+                color(
+                        highlighted
+                                ? 0xFF829F61
+                                : 0xFF354A31,
+                        alpha
+                )
+        );
+
+        /*
+         * ==========================================
+         * НАЗВАНИЕ ПАРАМЕТРА
+         * ==========================================
+         *
+         * Используем исходное сообщение Minecraft.
+         * Оно уже содержит актуальное значение настройки.
+         *
+         * Отдельный процент справа не рисуем, чтобы
+         * избежать дублирования текста.
+         */
+
         Component message =
                 slider.getMessage();
 
         graphics.text(
                 client.font,
                 message,
-                x + 10,
-                y + 3,
-                active ? 0xFFE6EDD9 : 0xFF788571,
-                false
+                x + 12,
+                y + 6,
+                color(textColor, alpha),
+                true
         );
 
         /*
-         * Процент справа.
+         * ==========================================
+         * ДОРОЖКА ПОЛЗУНКА
+         * ==========================================
          */
-        String percentage =
-                Math.round(value * 100.0D) + "%";
 
-        graphics.text(
-                client.font,
-                Component.literal(percentage),
-                x + width - client.font.width(percentage) - 10,
-                y + 3,
-                active ? 0xFFB8CE98 : 0xFF65715F,
-                false
-        );
-
-        /*
-         * Дорожка.
-         */
         int trackX =
-                x + 10;
+                x + 12;
 
         int trackWidth =
-                width - 20;
+                width - 24;
+
+        int trackHeight =
+                4;
 
         int trackY =
-                y + height - 7;
+                y + height - 11;
 
+        if (trackWidth < 12) {
+            return;
+        }
+
+        /*
+         * Неактивная часть дорожки.
+         */
         graphics.fill(
                 trackX,
                 trackY,
                 trackX + trackWidth,
-                trackY + 3,
-                0xFF293629
+                trackY + trackHeight,
+                color(0xFF263528, alpha)
         );
 
-        int filledWidth =
-                (int) Math.round(trackWidth * value);
-
-        int accent =
-                active
-                        ? 0xFF91B568
-                        : 0xFF56664B;
-
-        if (filledWidth > 0) {
-
-            graphics.fill(
-                    trackX,
-                    trackY,
-                    trackX + filledWidth,
-                    trackY + 3,
-                    accent
-            );
-        }
+        /*
+         * Тонкая внутренняя линия.
+         */
+        graphics.fill(
+                trackX,
+                trackY,
+                trackX + trackWidth,
+                trackY + 1,
+                color(0xFF40523A, alpha)
+        );
 
         /*
-         * Движущийся световой штрих.
+         * Положение бегунка.
          */
-        if (active && focused && filledWidth > 8) {
+        int knobWidth = 10;
 
-            int shineWidth =
-                    Math.min(14, filledWidth);
+        int minCenter =
+                trackX + knobWidth / 2;
 
-            int shineX =
-                    trackX
-                            + Math.floorMod(
-                            (int) (now / 9L),
-                            Math.max(1, filledWidth - shineWidth + 1)
-                    );
+        int maxCenter =
+                trackX + trackWidth - knobWidth / 2;
 
-            graphics.fill(
-                    shineX,
-                    trackY,
-                    shineX + shineWidth,
-                    trackY + 3,
-                    0xFFCEEAA4
-            );
-        }
-
-        /*
-         * Ползунок-рукоятка.
-         */
         int knobCenter =
-                trackX + filledWidth;
+                minCenter
+                        + (int) Math.round(
+                        (maxCenter - minCenter) * value
+                );
+
+        /*
+         * Заполненная часть.
+         */
+        graphics.fill(
+                trackX,
+                trackY + 1,
+                knobCenter,
+                trackY + trackHeight,
+                color(accent, alpha)
+        );
+
+        /*
+         * ==========================================
+         * ДВИЖУЩИЙСЯ СВЕТОВОЙ АКЦЕНТ
+         * ==========================================
+         */
+
+        if (active && highlighted) {
+
+            int filledWidth =
+                    knobCenter - trackX;
+
+            if (filledWidth > 18) {
+
+                int shineWidth =
+                        Math.min(12, filledWidth);
+
+                int shineX =
+                        trackX
+                                + Math.floorMod(
+                                (int) (now / 10L),
+                                Math.max(
+                                        1,
+                                        filledWidth - shineWidth
+                                )
+                        );
+
+                graphics.fill(
+                        shineX,
+                        trackY + 1,
+                        shineX + shineWidth,
+                        trackY + trackHeight,
+                        color(0xFFD5EBA9, alpha)
+                );
+            }
+        }
+
+        /*
+         * ==========================================
+         * БЕГУНОК
+         * ==========================================
+         */
+
+        int knobHeight = 15;
 
         int knobY =
-                trackY - 4;
+                trackY - (knobHeight - trackHeight) / 2;
 
+        /*
+         * Мягкая тень.
+         */
+        graphics.fill(
+                knobCenter - 6,
+                knobY + 2,
+                knobCenter + 6,
+                knobY + knobHeight + 2,
+                color(0x65000000, alpha)
+        );
+
+        /*
+         * Внешний корпус.
+         */
+        graphics.fill(
+                knobCenter - 5,
+                knobY,
+                knobCenter + 5,
+                knobY + knobHeight,
+                color(
+                        active
+                                ? 0xFF526D3D
+                                : 0xFF4A5545,
+                        alpha
+                )
+        );
+
+        /*
+         * Светлая внутренняя поверхность.
+         */
         graphics.fill(
                 knobCenter - 3,
-                knobY,
-                knobCenter + 4,
-                knobY + 11,
-                active ? 0xFFE0EDC3 : 0xFF65715F
+                knobY + 2,
+                knobCenter + 3,
+                knobY + knobHeight - 2,
+                color(
+                        active
+                                ? 0xFFDCEBC4
+                                : 0xFF86927A,
+                        alpha
+                )
         );
 
-        graphics.outline(
-                knobCenter - 3,
-                knobY,
-                7,
-                11,
-                active ? 0xFF405333 : 0xFF394238
-        );
-
+        /*
+         * Центральная световая полоса.
+         */
         graphics.fill(
                 knobCenter - 1,
-                knobY + 2,
-                knobCenter + 2,
                 knobY + 4,
-                active ? 0xFFFFFFFF : 0xFF99A18E
+                knobCenter + 2,
+                knobY + knobHeight - 4,
+                color(
+                        active
+                                ? 0xFFFFFFFF
+                                : 0xFFABB49F,
+                        alpha
+                )
+        );
+
+        /*
+         * Контур бегунка.
+         */
+        graphics.outline(
+                knobCenter - 5,
+                knobY,
+                10,
+                knobHeight,
+                color(
+                        active
+                                ? 0xFF344A2B
+                                : 0xFF394238,
+                        alpha
+                )
+        );
+
+        /*
+         * Дополнительный световой акцент при наведении.
+         */
+        if (highlighted && active) {
+
+            graphics.fill(
+                    knobCenter - 1,
+                    knobY - 2,
+                    knobCenter + 2,
+                    knobY,
+                    color(0xFFE0F3B9, alpha)
+            );
+        }
+    }
+
+    private static int color(
+            int color,
+            float alpha
+    ) {
+
+        return OneBlockUiAnimations.multiplyAlpha(
+                color,
+                alpha
         );
     }
 }
