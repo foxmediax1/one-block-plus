@@ -123,14 +123,10 @@ public final class OneBlockPauseMenuScreen extends Screen {
             float partialTick
     ) {
 
-        extractBlurredBackground(graphics);
-
-        graphics.fill(
-                0,
-                0,
-                width,
-                height,
-                0xA9081209
+        OneBlockMenuBackground.render(
+                this,
+                graphics,
+                OneBlockMenuBackground.Scene.DUSK_FOREST
         );
 
         long now =
