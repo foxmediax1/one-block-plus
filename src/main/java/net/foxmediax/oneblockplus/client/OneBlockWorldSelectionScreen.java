@@ -1,5 +1,6 @@
 package net.foxmediax.oneblockplus.client;
 
+import net.foxmediax.oneblockplus.mixin.OneBlockWorldSelectionTitleMixin;
 import net.foxmediax.oneblockplus.mixin.SelectWorldScreenAccessor;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -31,6 +32,9 @@ public final class OneBlockWorldSelectionScreen extends SelectWorldScreen {
 
     public OneBlockWorldSelectionScreen(Screen parent) {
         super(parent);
+
+        ((OneBlockWorldSelectionTitleMixin) (Object) this)
+                .oneblockplus$setTitle(Component.empty());
     }
 
     /*
