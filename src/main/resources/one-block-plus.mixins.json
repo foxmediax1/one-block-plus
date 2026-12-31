@@ -10,6 +10,9 @@
 		"CinematicSurfaceBeaconMixin",
 		"CinematicSurfaceCacheCaptureMixin",
 		"CinematicDrySettlementMixin",
+		"CinematicDryNoiseGeneratorMixin",
+		"CinematicWorldBuildSessionAccessor",
+		"CinematicWorldWaterPreparationMixin",
 		"CinematicBeaconLightningMixin",
 		"CinematicBedrockImpactSeedMixin"
 	],
