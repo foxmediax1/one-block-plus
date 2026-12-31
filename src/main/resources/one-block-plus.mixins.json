@@ -19,7 +19,8 @@
 		"CinematicSafeHeightLookupMixin",
 		"CinematicBedrockSurfaceCoverageMixin",
 		"CinematicWideWorldCorruptionSessionAccessor",
-		"CinematicWideWorldCorruptionChunkAccessor"
+		"CinematicWideWorldCorruptionChunkAccessor",
+		"OneBlockWelcomeModeGateMixin"
 	],
 	"client": [
 		"CreateWorldScreenMixin",
@@ -38,6 +39,7 @@
 		"CinematicCameraAnchorMixin",
 		"CinematicCameraBlackoutRouteMixin",
 		"CinematicCameraRotationStabilizerMixin",
+		"CinematicCameraDestructionWaitMixin",
 		"CinematicSceneOrchestrationMixin",
 		"CinematicCameraShakeMixin",
 		"CinematicNarrationDimensionBindMixin",
@@ -54,7 +56,6 @@
 		"OneBlockMenuWidgetMixin",
 		"OneBlockCreateWorldStyleMixin",
 		"OneBlockCreateWorldTabButtonMixin",
-		"OneBlockOptionButtonRenderMixin",
 		"OneBlockUiAnimationMixin",
 		"OneBlockLoadingOverlayMixin",
 		"OneBlockMenuBackgroundMixin",
