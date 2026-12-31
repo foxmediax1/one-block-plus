@@ -14,7 +14,8 @@
 		"CinematicDryNoiseGeneratorMixin",
 		"CinematicWorldWaterPreparationMixin",
 		"CinematicBeaconLightningMixin",
-		"CinematicBedrockImpactSeedMixin"
+		"CinematicBedrockImpactSeedMixin",
+		"CinematicApocalypseRecoveryMixin"
 	],
 	"client": [
 		"CreateWorldScreenMixin",
@@ -23,15 +24,16 @@
 		"CinematicNarrationHudMixin",
 		"CinematicCameraFovMixin",
 		"CinematicSceneOrchestrationMixin",
-		"CinematicCameraFocusMixin",
 		"CinematicCameraShakeMixin",
+		"CinematicCameraLookAtMixin",
+		"CinematicNarrationDimensionBindMixin",
 		"CinematicCameraChunkFollowMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
 		"CinematicCameraWaterCleanupMixin",
 		"CinematicLoadingScreenMixin",
 		"CinematicLoadingChatMixin",
-
+		"DimensionLoadingScreenMixin",
 		"SelectWorldScreenAccessor",
 		"OneBlockMenuScreenRouterMixin",
 		"OneBlockVanillaScreenStyleMixin",
