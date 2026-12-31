@@ -53,7 +53,9 @@
 		"OneBlockUiAnimationMixin",
 		"OneBlockLoadingOverlayMixin",
 		"OneBlockMenuBackgroundMixin",
-		"OneBlockWorldSelectionTitleMixin"
+		"OneBlockWorldSelectionTitleMixin",
+		"OneBlockMultiplayerLayoutMixin",
+		"OneBlockMultiplayerChromeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
