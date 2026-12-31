@@ -34,7 +34,7 @@ public final class CinematicFastWorldShatterManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    private static final int DESTRUCTION_RADIUS = 3000;
+    private static final int DESTRUCTION_RADIUS = 1000;
 
     private static final long DESTRUCTION_RADIUS_SQUARED =
             (long) DESTRUCTION_RADIUS * DESTRUCTION_RADIUS;
@@ -70,10 +70,6 @@ public final class CinematicFastWorldShatterManager {
     private static final long MAX_NANOS_PER_TICK =
             12_000_000L;
 
-    /*
-     * Сохраняем платформу маяка 17x17 блоков.
-     * Земля ниже платформы не сохраняется.
-     */
     private static final int BEACON_KEEP_RADIUS = 8;
 
     private static final List<ChunkCoordinate> ORDERED_CHUNKS =
@@ -235,7 +231,7 @@ public final class CinematicFastWorldShatterManager {
         registered = true;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic 3000-block world shatter manager registered."
+                "Cinematic 1000-block world shatter manager registered."
         );
     }
 
@@ -264,10 +260,14 @@ public final class CinematicFastWorldShatterManager {
             return;
         }
 
-        var position = chunk.getPos();
+        var position =
+                chunk.getPos();
 
-        int chunkX = position.x();
-        int chunkZ = position.z();
+        int chunkX =
+                position.x();
+
+        int chunkZ =
+                position.z();
 
         if (!chunkIntersectsRadius(chunkX, chunkZ)) {
             return;
@@ -454,20 +454,23 @@ public final class CinematicFastWorldShatterManager {
             return;
         }
 
-        /*
-         * Сохраняем исходную поверхность до её удаления.
-         */
         CinematicWorldSurfaceCache.captureChunk(
                 level,
                 chunk.x(),
                 chunk.z()
         );
 
-        int minX = chunk.x() * 16;
-        int minZ = chunk.z() * 16;
+        int minX =
+                chunk.x() * 16;
 
-        int minY = level.getMinY();
-        int maxWorldY = level.getMaxY() - 1;
+        int minZ =
+                chunk.z() * 16;
+
+        int minY =
+                level.getMinY();
+
+        int maxWorldY =
+                level.getMaxY() - 1;
 
         int beaconPlatformY =
                 CinematicSurfaceBeaconManager.getPlatformY(level);
@@ -479,14 +482,21 @@ public final class CinematicFastWorldShatterManager {
 
             for (int z = minZ; z < minZ + 16; z++) {
 
-                long dx = x - CENTER_X;
-                long dz = z - CENTER_Z;
+                long dx =
+                        x - CENTER_X;
+
+                long dz =
+                        z - CENTER_Z;
 
                 if (dx * dx + dz * dz
                         > DESTRUCTION_RADIUS_SQUARED) {
                     continue;
                 }
 
+                /*
+                 * Благодаря CinematicSafeHeightLookupMixin
+                 * запрос не запускает синхронную загрузку чанка.
+                 */
                 int currentTopY =
                         level.getHeight(
                                 Heightmap.Types.WORLD_SURFACE,
@@ -513,12 +523,6 @@ public final class CinematicFastWorldShatterManager {
                                 maxWorldY
                         );
 
-                /*
-                 * Под маяком удаляем весь остаточный рельеф.
-                 *
-                 * Оставляем блоки на высоте основания маяка
-                 * и выше, чтобы сама конструкция сохранилась.
-                 */
                 boolean beaconColumn =
                         protectBeacon
                                 && Math.abs(x - CENTER_X)
@@ -635,11 +639,8 @@ public final class CinematicFastWorldShatterManager {
                 );
 
         /*
-         * Удаляем жителей, животных, зомби и прочие
-         * временные сущности.
-         *
-         * BlockDisplay сохраняются, потому что на них
-         * может быть установлена кинематографическая камера.
+         * Удаляем всех временных существ,
+         * но оставляем игрока и кинематографическую камеру.
          */
         List<Entity> entities =
                 level.getEntitiesOfClass(
@@ -672,8 +673,11 @@ public final class CinematicFastWorldShatterManager {
             int chunkZ
     ) {
 
-        int minX = chunkX * 16;
-        int minZ = chunkZ * 16;
+        int minX =
+                chunkX * 16;
+
+        int minZ =
+                chunkZ * 16;
 
         int nearestX =
                 Math.max(
@@ -687,8 +691,11 @@ public final class CinematicFastWorldShatterManager {
                         Math.min(CENTER_Z, minZ + 15)
                 );
 
-        long dx = nearestX - CENTER_X;
-        long dz = nearestZ - CENTER_Z;
+        long dx =
+                nearestX - CENTER_X;
+
+        long dz =
+                nearestZ - CENTER_Z;
 
         return dx * dx + dz * dz
                 <= DESTRUCTION_RADIUS_SQUARED;
