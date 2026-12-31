@@ -67,6 +67,12 @@ public final class OneBlockMenuPainter {
                 || WIDGET_SCREENS.contains(name);
     }
 
+    /*
+     * ==============================================
+     * СТАНДАРТНЫЕ СТРАНИЦЫ
+     * ==============================================
+     */
+
     public static void drawPageChrome(
             Screen screen,
             GuiGraphicsExtractor graphics
@@ -86,7 +92,10 @@ public final class OneBlockMenuPainter {
                 minecraft.getWindow().getGuiScaledHeight();
 
         int panelWidth =
-                Math.min(194, Math.max(120, width - 16));
+                Math.min(
+                        194,
+                        Math.max(120, width - 16)
+                );
 
         long now =
                 OneBlockUiAnimations.nowMillis();
@@ -172,6 +181,12 @@ public final class OneBlockMenuPainter {
         );
     }
 
+    /*
+     * ==============================================
+     * ЭКРАН ВЫБОРА МИРОВ
+     * ==============================================
+     */
+
     public static void drawWorldSelectionChrome(
             GuiGraphicsExtractor graphics
     ) {
@@ -185,10 +200,16 @@ public final class OneBlockMenuPainter {
         int height =
                 minecraft.getWindow().getGuiScaledHeight();
 
+        int headerWidth =
+                Math.min(
+                        210,
+                        Math.max(120, width - 16)
+                );
+
         graphics.fill(
                 8,
                 7,
-                218,
+                8 + headerWidth,
                 34,
                 PANEL
         );
@@ -196,7 +217,7 @@ public final class OneBlockMenuPainter {
         graphics.outline(
                 8,
                 7,
-                210,
+                headerWidth,
                 27,
                 BORDER
         );
@@ -241,17 +262,21 @@ public final class OneBlockMenuPainter {
             Component message
     ) {
 
+        if (width <= 16 || height <= 8) {
+            return;
+        }
+
+        int footerY =
+                Math.max(2, height - 23);
+
         graphics.fill(
                 8,
-                height - 23,
+                footerY,
                 width - 8,
-                height - 22,
+                footerY + 1,
                 0x765E7945
         );
 
-        /*
-         * Медленно движущийся световой пиксель.
-         */
         int travel =
                 Math.max(1, width - 16);
 
@@ -263,9 +288,9 @@ public final class OneBlockMenuPainter {
 
         graphics.fill(
                 accentX,
-                height - 23,
+                footerY,
                 Math.min(accentX + 11, width - 8),
-                height - 22,
+                footerY + 1,
                 0xB49EBF72
         );
 
@@ -273,7 +298,7 @@ public final class OneBlockMenuPainter {
                 Minecraft.getInstance().font,
                 message,
                 10,
-                height - 15,
+                Math.min(height - 9, footerY + 8),
                 0xFF9BAA86,
                 false
         );
@@ -306,6 +331,12 @@ public final class OneBlockMenuPainter {
                     Component.translatable("one-block-plus.ui.settings");
         };
     }
+
+    /*
+     * ==============================================
+     * ЛОГОТИП И ПИКСЕЛЬНЫЕ БЛОКИ
+     * ==============================================
+     */
 
     public static void drawPixelLogo(
             GuiGraphicsExtractor graphics,
@@ -460,6 +491,10 @@ public final class OneBlockMenuPainter {
             int height
     ) {
 
+        if (width < 8 || height < 8) {
+            return;
+        }
+
         long now =
                 OneBlockUiAnimations.nowMillis();
 
@@ -476,10 +511,24 @@ public final class OneBlockMenuPainter {
                         pulse * 0.35F
                 );
 
-        int size = 8;
+        int size =
+                Math.min(8, Math.min(width / 3, height / 3));
 
-        graphics.fill(x, y, x + size, y + 2, color);
-        graphics.fill(x, y, x + 2, y + size, color);
+        graphics.fill(
+                x,
+                y,
+                x + size,
+                y + 2,
+                color
+        );
+
+        graphics.fill(
+                x,
+                y,
+                x + 2,
+                y + size,
+                color
+        );
 
         graphics.fill(
                 x + width - size,
@@ -530,9 +579,12 @@ public final class OneBlockMenuPainter {
         );
     }
 
-    /**
-     * Анимированная рамка стандартных виджетов Minecraft.
+    /*
+     * ==============================================
+     * АНИМАЦИЯ СТАНДАРТНЫХ ВИДЖЕТОВ
+     * ==============================================
      */
+
     public static void renderWidgetFrame(
             AbstractWidget widget,
             GuiGraphicsExtractor graphics
@@ -546,8 +598,11 @@ public final class OneBlockMenuPainter {
             return;
         }
 
-        int x = widget.getX();
-        int y = widget.getY();
+        int x =
+                widget.getX();
+
+        int y =
+                widget.getY();
 
         int right =
                 x + widget.getWidth();
