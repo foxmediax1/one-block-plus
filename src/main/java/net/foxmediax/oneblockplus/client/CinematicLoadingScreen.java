@@ -6,6 +6,8 @@ import com.sighs.apricityui.screen.ApricityScreen;
 
 import net.minecraft.client.Minecraft;
 
+import net.foxmediax.oneblockplus.core.CinematicFinalWaterCleanupManager;
+
 public final class CinematicLoadingScreen extends ApricityScreen {
 
     private static final String HTML_PATH =
@@ -52,13 +54,18 @@ public final class CinematicLoadingScreen extends ApricityScreen {
             ),
 
             new LoadingStage(
-                    "Очистка мира",
-                    "УДАЛЕНИЕ ВОДЫ И СЛУЖЕБНЫХ БЛОКОВ"
+                    "Завершение строительства",
+                    "ПРОВЕРКА ПОСТРОЕК И ОКРУЖЕНИЯ"
             ),
 
             new LoadingStage(
-                    "Подготовка сцены",
-                    "ИНИЦИАЛИЗАЦИЯ КИНЕМАТОГРАФИЧЕСКОЙ КАМЕРЫ"
+                    "Подготовка камеры",
+                    "ПРОВЕРКА КИНЕМАТОГРАФИЧЕСКОЙ СЦЕНЫ"
+            ),
+
+            new LoadingStage(
+                    "Полное удаление воды",
+                    "ОЧИСТКА ВСЕХ ЗАГРУЖЕННЫХ ЧАНКОВ В РАДИУСЕ 3000 БЛОКОВ"
             )
     };
 
@@ -75,7 +82,6 @@ public final class CinematicLoadingScreen extends ApricityScreen {
     private int lastDisplayedStage = -1;
 
     public CinematicLoadingScreen() {
-
         this(false);
     }
 
@@ -95,6 +101,11 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
         this.cinematicPreparation =
                 cinematicPreparation;
+
+        if (cinematicPreparation) {
+
+            CinematicFinalWaterCleanupManager.resetForNextRun();
+        }
     }
 
     /*
@@ -138,7 +149,39 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
         lastDisplayedStage = -1;
 
+        CinematicFinalWaterCleanupManager.resetForNextRun();
+
         updateLoadingState();
+    }
+
+    /*
+     * ==============================================
+     * ОПРЕДЕЛЕНИЕ ТЕКУЩЕГО ЭТАПА
+     * ==============================================
+     */
+
+    private int getCurrentStageIndex() {
+
+        /*
+         * Девятый этап не зависит от таймера.
+         *
+         * Он появляется только при реальной очистке воды
+         * либо после её завершения.
+         */
+        if (CinematicFinalWaterCleanupManager.isRunning()
+                || CinematicFinalWaterCleanupManager.isComplete()) {
+
+            return CINEMATIC_STAGES.length - 1;
+        }
+
+        /*
+         * Первые восемь этапов показывают подготовку
+         * измерения, территории, деревни и камеры.
+         */
+        return Math.min(
+                preparationTicks / TICKS_PER_STAGE,
+                CINEMATIC_STAGES.length - 2
+        );
     }
 
     /*
@@ -176,10 +219,7 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         preparationTicks++;
 
         int stageIndex =
-                Math.min(
-                        preparationTicks / TICKS_PER_STAGE,
-                        CINEMATIC_STAGES.length - 1
-                );
+                getCurrentStageIndex();
 
         boolean stageChanged =
                 stageIndex != lastDisplayedStage;
@@ -189,10 +229,10 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         }
 
         /*
-         * Повторяем синхронизацию с HTML,
-         * если документ ещё не был активен при первом обновлении.
+         * Синхронизируем документ при смене этапа
+         * и периодически обновляем процент очистки.
          */
-        if (stageChanged || preparationTicks % 10 == 0) {
+        if (stageChanged || preparationTicks % 5 == 0) {
             updateLoadingState();
         }
     }
@@ -249,10 +289,7 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         }
 
         int stageIndex =
-                Math.min(
-                        preparationTicks / TICKS_PER_STAGE,
-                        CINEMATIC_STAGES.length - 1
-                );
+                getCurrentStageIndex();
 
         LoadingStage stage =
                 CINEMATIC_STAGES[stageIndex];
@@ -267,12 +304,27 @@ public final class CinematicLoadingScreen extends ApricityScreen {
                 stage.subtitle()
         );
 
-        setText(
-                stageLabel,
+        String stageText =
                 "ЭТАП "
                         + (stageIndex + 1)
                         + " / "
-                        + CINEMATIC_STAGES.length
+                        + CINEMATIC_STAGES.length;
+
+        if (stageIndex == CINEMATIC_STAGES.length - 1) {
+
+            int progress =
+                    Math.round(
+                            CinematicFinalWaterCleanupManager.getProgress()
+                                    * 100.0F
+                    );
+
+            stageText +=
+                    " · " + progress + "%";
+        }
+
+        setText(
+                stageLabel,
+                stageText
         );
 
         document.body.setAttribute(
@@ -283,6 +335,13 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         document.body.setAttribute(
                 "data-stage",
                 String.valueOf(stageIndex + 1)
+        );
+
+        document.body.setAttribute(
+                "data-progress",
+                String.valueOf(
+                        CinematicFinalWaterCleanupManager.getProgress()
+                )
         );
     }
 
