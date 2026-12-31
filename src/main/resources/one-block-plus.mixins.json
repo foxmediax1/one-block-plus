@@ -32,6 +32,7 @@
 		"OneBlockSliderValueAccessor",
 		"OneBlockSliderRenderMixin",
 		"OneBlockOptionSliderRenderMixin",
+		"OneBlockOptionButtonRenderMixin",
 		"CinematicNarrationHudMixin",
 		"CinematicCameraFovMixin",
 		"CinematicCameraAnchorMixin",
