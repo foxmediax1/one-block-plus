@@ -23,6 +23,15 @@ public final class OneBlockSettingsScreen extends Screen {
     private int panelWidth;
     private int panelHeight;
 
+    private int sidePadding;
+    private int buttonHeight;
+    private int buttonGapX;
+    private int buttonGapY;
+    private int backHeight;
+
+    private float verticalScale;
+    private float horizontalScale;
+
     private record SettingEntry(
             String translationKey,
             OneBlockMenuButton.Icon icon,
@@ -48,37 +57,97 @@ public final class OneBlockSettingsScreen extends Screen {
                 createEntries();
 
         int columns =
-                width >= 600 ? 2 : 1;
+                width >= 600 && height >= 320 ? 2 : 1;
 
         int rows =
                 (int) Math.ceil(entries.size() / (double) columns);
 
-        panelWidth =
-                Math.min(610, width - 32);
+        float baseHeight =
+                111.0F
+                        + rows * 38.0F
+                        + Math.max(0, rows - 1) * 10.0F
+                        + 48.0F;
 
-        int buttonHeight = 38;
-        int gapX = 12;
-        int gapY = 10;
-
-        int buttonWidth = columns == 2
-                ? (panelWidth - 56) / 2
-                : panelWidth - 44;
-
-        panelHeight = 111
-                + rows * buttonHeight
-                + Math.max(0, rows - 1) * gapY
-                + 48;
-
-        panelHeight = Math.min(
-                panelHeight,
-                height - 28
+        verticalScale = clamp(
+                (height - 24.0F) / baseHeight,
+                0.42F,
+                1.0F
         );
 
-        panelX = (width - panelWidth) / 2;
-        panelY = (height - panelHeight) / 2;
+        horizontalScale = clamp(
+                (width - 24.0F) / 610.0F,
+                0.52F,
+                1.0F
+        );
 
-        int startX = panelX + 22;
-        int startY = panelY + 72;
+        panelWidth = Math.min(
+                610,
+                width - 24
+        );
+
+        sidePadding = Math.max(
+                12,
+                Math.round(22.0F * horizontalScale)
+        );
+
+        buttonHeight = Math.max(
+                22,
+                Math.round(38.0F * verticalScale)
+        );
+
+        buttonGapX = Math.max(
+                6,
+                Math.round(12.0F * horizontalScale)
+        );
+
+        buttonGapY = Math.max(
+                4,
+                Math.round(10.0F * verticalScale)
+        );
+
+        backHeight = Math.max(
+                22,
+                Math.round(34.0F * verticalScale)
+        );
+
+        int headerHeight =
+                Math.round(111.0F * verticalScale);
+
+        int footerHeight =
+                Math.round(48.0F * verticalScale);
+
+        panelHeight =
+                headerHeight
+                        + rows * buttonHeight
+                        + Math.max(0, rows - 1) * buttonGapY
+                        + footerHeight;
+
+        panelX =
+                (width - panelWidth) / 2;
+
+        panelY = Math.max(
+                8,
+                (height - panelHeight) / 2
+        );
+
+        int buttonWidth;
+
+        if (columns == 2) {
+
+            buttonWidth =
+                    (panelWidth - sidePadding * 2 - buttonGapX) / 2;
+
+        } else {
+
+            buttonWidth =
+                    panelWidth - sidePadding * 2;
+        }
+
+        int startX =
+                panelX + sidePadding;
+
+        int startY =
+                panelY + Math.round(72.0F * verticalScale);
 
         for (int i = 0; i < entries.size(); i++) {
 
@@ -89,10 +158,10 @@ public final class OneBlockSettingsScreen extends Screen {
             int column = i % columns;
 
             int x = startX
-                    + column * (buttonWidth + gapX);
+                    + column * (buttonWidth + buttonGapX);
 
             int y = startY
-                    + row * (buttonHeight + gapY);
+                    + row * (buttonHeight + buttonGapY);
 
             addRenderableWidget(new OneBlockMenuButton(
                     x,
@@ -107,19 +176,24 @@ public final class OneBlockSettingsScreen extends Screen {
         }
 
         int backWidth =
-                Math.min(230, panelWidth - 44);
+                Math.min(
+                        Math.round(230.0F * horizontalScale),
+                        panelWidth - sidePadding * 2
+                );
 
         int backX =
                 (width - backWidth) / 2;
 
         int backY =
-                panelY + panelHeight - 43;
+                panelY
+                        + panelHeight
+                        - Math.round(43.0F * verticalScale);
 
         addRenderableWidget(new OneBlockMenuButton(
                 backX,
                 backY,
                 backWidth,
-                34,
+                backHeight,
                 Component.translatable("one-block-plus.ui.settings.back"),
                 OneBlockMenuButton.Icon.BACK,
                 true,
@@ -265,18 +339,21 @@ public final class OneBlockSettingsScreen extends Screen {
                 panelHeight
         );
 
+        int logoUnit =
+                Math.max(3, Math.round(5.0F * verticalScale));
+
         OneBlockMenuPainter.drawPixelLogo(
                 graphics,
-                panelX + 24,
-                panelY + 22,
-                5
+                panelX + sidePadding,
+                panelY + Math.round(22.0F * verticalScale),
+                logoUnit
         );
 
         graphics.text(
                 font,
                 Component.translatable("one-block-plus.ui.settings.title"),
-                panelX + 63,
-                panelY + 24,
+                panelX + sidePadding + logoUnit * 2 + 10,
+                panelY + Math.round(24.0F * verticalScale),
                 0xFFE7EEDB,
                 true
         );
@@ -284,28 +361,28 @@ public final class OneBlockSettingsScreen extends Screen {
         graphics.text(
                 font,
                 Component.translatable("one-block-plus.ui.settings.subtitle"),
-                panelX + 25,
-                panelY + 49,
+                panelX + sidePadding,
+                panelY + Math.round(49.0F * verticalScale),
                 0xFF8DA177,
                 false
         );
 
+        int lineY =
+                panelY + Math.round(62.0F * verticalScale);
+
         graphics.fill(
-                panelX + 22,
-                panelY + 62,
-                panelX + panelWidth - 22,
-                panelY + 63,
+                panelX + sidePadding,
+                lineY,
+                panelX + panelWidth - sidePadding,
+                lineY + 1,
                 0x805B7544
         );
 
-        /*
-         * Световой импульс под заголовком.
-         */
         int lineTravel =
-                Math.max(1, panelWidth - 52);
+                Math.max(1, panelWidth - sidePadding * 2);
 
         int lineX =
-                panelX + 26
+                panelX + sidePadding
                         + Math.floorMod(
                         (int) (now / 11L),
                         lineTravel
@@ -313,10 +390,25 @@ public final class OneBlockSettingsScreen extends Screen {
 
         graphics.fill(
                 lineX,
-                panelY + 62,
-                Math.min(lineX + 16, panelX + panelWidth - 26),
-                panelY + 63,
+                lineY,
+                Math.min(
+                        lineX + 16,
+                        panelX + panelWidth - sidePadding
+                ),
+                lineY + 1,
                 0xB8B8D38B
+        );
+    }
+
+    private static float clamp(
+            float value,
+            float min,
+            float max
+    ) {
+
+        return Math.max(
+                min,
+                Math.min(max, value)
         );
     }
 
