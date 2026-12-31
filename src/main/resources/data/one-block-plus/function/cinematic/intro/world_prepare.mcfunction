@@ -12,6 +12,9 @@ gamerule minecraft:advance_weather false
 gamerule minecraft:spawn_mobs false
 gamerule minecraft:mob_griefing true
 
+# Наблюдатель должен загружать окружающие чанки.
+gamerule minecraft:spectators_generate_chunks true
+
 weather clear
 
 # Удаляем прежние служебные маркеры.
