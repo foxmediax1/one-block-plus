@@ -11,6 +11,13 @@ public final class OneBlockPauseMenuScreen extends Screen {
     private int panelWidth;
     private int panelHeight;
 
+    private int sidePadding;
+    private int buttonHeight;
+    private int buttonGap;
+
+    private float verticalScale;
+    private float horizontalScale;
+
     public OneBlockPauseMenuScreen() {
         super(Component.translatable("one-block-plus.ui.pause.title"));
     }
@@ -18,17 +25,55 @@ public final class OneBlockPauseMenuScreen extends Screen {
     @Override
     protected void init() {
 
-        panelWidth = Math.min(354, width - 32);
-        panelHeight = 252;
+        verticalScale = clamp(
+                (height - 28.0F) / 252.0F,
+                0.58F,
+                1.0F
+        );
+
+        horizontalScale = clamp(
+                (width - 24.0F) / 354.0F,
+                0.60F,
+                1.0F
+        );
+
+        panelWidth = Math.min(
+                Math.round(354.0F * horizontalScale),
+                width - 24
+        );
+
+        panelHeight = Math.round(
+                252.0F * verticalScale
+        );
 
         panelX = (width - panelWidth) / 2;
-        panelY = (height - panelHeight) / 2;
+        panelY = Math.max(
+                8,
+                (height - panelHeight) / 2
+        );
 
-        int buttonWidth = panelWidth - 44;
-        int buttonHeight = 38;
-        int x = panelX + 22;
-        int y = panelY + 66;
-        int gap = 10;
+        sidePadding = Math.max(
+                12,
+                Math.round(22.0F * horizontalScale)
+        );
+
+        buttonHeight = Math.max(
+                22,
+                Math.round(38.0F * verticalScale)
+        );
+
+        buttonGap = Math.max(
+                4,
+                Math.round(10.0F * verticalScale)
+        );
+
+        int buttonWidth =
+                panelWidth - sidePadding * 2;
+
+        int x = panelX + sidePadding;
+
+        int y = panelY
+                + Math.round(66.0F * verticalScale);
 
         addRenderableWidget(new OneBlockMenuButton(
                 x,
@@ -41,7 +86,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 () -> minecraft.setScreen(null)
         ));
 
-        y += buttonHeight + gap;
+        y += buttonHeight + buttonGap;
 
         addRenderableWidget(new OneBlockMenuButton(
                 x,
@@ -56,7 +101,7 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 )
         ));
 
-        y += buttonHeight + gap;
+        y += buttonHeight + buttonGap;
 
         addRenderableWidget(new OneBlockMenuButton(
                 x,
@@ -128,58 +173,76 @@ public final class OneBlockPauseMenuScreen extends Screen {
                 panelHeight
         );
 
+        int logoUnit =
+                Math.max(3, Math.round(5.0F * verticalScale));
+
         OneBlockMenuPainter.drawPixelLogo(
                 graphics,
-                panelX + 25,
-                panelY + 20,
-                5
+                panelX + sidePadding,
+                panelY + Math.round(20.0F * verticalScale),
+                logoUnit
         );
 
         graphics.text(
                 font,
                 Component.translatable("one-block-plus.ui.pause.title"),
-                panelX + 65,
-                panelY + 23,
+                panelX + sidePadding + logoUnit * 2 + 10,
+                panelY + Math.round(23.0F * verticalScale),
                 0xFFE7EEDB,
                 true
         );
 
+        int lineY =
+                panelY + Math.round(52.0F * verticalScale);
+
         graphics.fill(
-                panelX + 22,
-                panelY + 52,
-                panelX + panelWidth - 22,
-                panelY + 53,
+                panelX + sidePadding,
+                lineY,
+                panelX + panelWidth - sidePadding,
+                lineY + 1,
                 0x805B7544
         );
 
-        /*
-         * Анимированная линия под заголовком.
-         */
-        int lineWidth =
-                Math.max(1, panelWidth - 44);
+        int lineTravel =
+                Math.max(1, panelWidth - sidePadding * 2);
 
         int lineX =
-                panelX + 22
+                panelX + sidePadding
                         + Math.floorMod(
                         (int) (now / 12L),
-                        lineWidth
+                        lineTravel
                 );
 
         graphics.fill(
                 lineX,
-                panelY + 52,
-                Math.min(lineX + 12, panelX + panelWidth - 22),
-                panelY + 53,
+                lineY,
+                Math.min(
+                        lineX + 12,
+                        panelX + panelWidth - sidePadding
+                ),
+                lineY + 1,
                 0xC0B5D58B
         );
 
         graphics.text(
                 font,
                 Component.translatable("one-block-plus.ui.pause.subtitle"),
-                panelX + 23,
-                panelY + panelHeight - 22,
+                panelX + sidePadding,
+                panelY + panelHeight - Math.round(22.0F * verticalScale),
                 0xFF81936F,
                 false
+        );
+    }
+
+    private static float clamp(
+            float value,
+            float min,
+            float max
+    ) {
+
+        return Math.max(
+                min,
+                Math.min(max, value)
         );
     }
 
