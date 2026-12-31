@@ -16,6 +16,14 @@ import java.util.Set;
 
 public final class CinematicCameraChunkFollowManager {
 
+    /*
+     * Игроку достаточно находиться в том же или соседнем чанке
+     * относительно камеры.
+     *
+     * Перемещение выполняется только при превышении этой дистанции.
+     */
+    private static final int FOLLOW_DISTANCE_CHUNKS = 1;
+
     private static boolean registered;
 
     private CinematicCameraChunkFollowManager() {
@@ -49,7 +57,8 @@ public final class CinematicCameraChunkFollowManager {
                 continue;
             }
 
-            Entity camera = player.getCamera();
+            Entity camera =
+                    player.getCamera();
 
             if (camera == null
                     || camera == player
@@ -68,24 +77,15 @@ public final class CinematicCameraChunkFollowManager {
             Vec3 cameraPosition =
                     camera.position();
 
-            double targetX =
-                    cameraPosition.x;
-
-            double targetY =
-                    cameraPosition.y - player.getEyeHeight();
-
-            double targetZ =
-                    cameraPosition.z;
-
             int cameraChunkX =
                     Math.floorDiv(
-                            (int) Math.floor(targetX),
+                            (int) Math.floor(cameraPosition.x),
                             16
                     );
 
             int cameraChunkZ =
                     Math.floorDiv(
-                            (int) Math.floor(targetZ),
+                            (int) Math.floor(cameraPosition.z),
                             16
                     );
 
@@ -101,51 +101,57 @@ public final class CinematicCameraChunkFollowManager {
                             16
                     );
 
-            boolean chunkChanged =
-                    cameraChunkX != playerChunkX
-                            || cameraChunkZ != playerChunkZ;
+            int distanceX =
+                    Math.abs(cameraChunkX - playerChunkX);
 
-            if (chunkChanged) {
+            int distanceZ =
+                    Math.abs(cameraChunkZ - playerChunkZ);
 
-                /*
-                 * Перемещаем игрока вслед за камерой,
-                 * чтобы сервер загружал нужные чанки.
-                 */
-                player.teleportTo(
-                        level,
-                        targetX,
-                        targetY,
-                        targetZ,
-                        Set.of(),
-                        camera.getYRot(),
-                        camera.getXRot(),
-                        true
-                );
+            int chunkDistance =
+                    Math.max(distanceX, distanceZ);
 
-            } else {
-
-                /*
-                 * В пределах того же чанка
-                 * достаточно обычного перемещения.
-                 */
-                player.absSnapTo(
-                        targetX,
-                        targetY,
-                        targetZ,
-                        camera.getYRot(),
-                        camera.getXRot()
-                );
+            /*
+             * Пока камера находится в соседнем чанке,
+             * не перемещаем игрока вообще.
+             *
+             * Это исключает постоянные серверные обновления
+             * позиции игрока во время движения камеры.
+             */
+            if (chunkDistance <= FOLLOW_DISTANCE_CHUNKS) {
+                continue;
             }
+
+            double targetX =
+                    cameraPosition.x;
+
+            double targetY =
+                    cameraPosition.y - player.getEyeHeight();
+
+            double targetZ =
+                    cameraPosition.z;
+
+            /*
+             * Телепортируем игрока только при необходимости
+             * обновить область отслеживания чанков.
+             */
+            player.teleportTo(
+                    level,
+                    targetX,
+                    targetY,
+                    targetZ,
+                    Set.of(),
+                    camera.getYRot(),
+                    camera.getXRot(),
+                    true
+            );
 
             player.setDeltaMovement(
                     Vec3.ZERO
             );
 
             /*
-             * ВАЖНО:
-             * Телепорт игрока может сбросить его камеру.
-             * Восстанавливаем привязку немедленно,
-             * не позволяя контроллеру завершить кат-сцену.
+             * Телепортация может сбросить активную камеру.
+             * Восстанавливаем её, если это произошло.
              */
             if (!camera.isRemoved()
                     && camera.level() == player.level()
