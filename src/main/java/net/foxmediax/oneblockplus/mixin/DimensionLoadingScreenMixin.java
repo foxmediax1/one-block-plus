@@ -19,7 +19,6 @@ import org.spongepowered.asm.mixin.Unique;
 
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
@@ -28,28 +27,34 @@ public abstract class DimensionLoadingScreenMixin {
     @Shadow
     private LevelLoadTracker levelLoadTracker;
 
-    /*
-     * Фиксируем начальный вход до замены ClientLevel.
-     */
     @Unique
     private boolean oneblockplus$initialWorldEntry;
+
+    @Unique
+    private boolean oneblockplus$returningFromCinematic;
 
     @Inject(
             method = "startWaitingForNewLevel(Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/multiplayer/ClientLevel;Lnet/minecraft/client/gui/screens/LevelLoadingScreen$Reason;)V",
             at = @At("HEAD")
     )
-    private void oneblockplus$captureInitialWorldEntry(
+    private void oneblockplus$captureWorldTransition(
             LocalPlayer player,
             ClientLevel level,
             LevelLoadingScreen.Reason reason,
             CallbackInfo ci
     ) {
 
-        Minecraft client = Minecraft.getInstance();
+        Minecraft client =
+                Minecraft.getInstance();
 
         oneblockplus$initialWorldEntry =
                 client.level == null;
 
+        oneblockplus$returningFromCinematic =
+                client.level != null
+                        && client.level.dimension().equals(
+                        CinematicDimensionManager.DIMENSION_KEY
+                );
     }
 
     @Inject(
@@ -63,20 +68,25 @@ public abstract class DimensionLoadingScreenMixin {
             CallbackInfo ci
     ) {
 
-        Minecraft client = Minecraft.getInstance();
+        Minecraft client =
+                Minecraft.getInstance();
 
         boolean firstWorldEntry =
                 oneblockplus$initialWorldEntry;
 
+        boolean returningFromCinematic =
+                oneblockplus$returningFromCinematic;
+
         oneblockplus$initialWorldEntry = false;
+        oneblockplus$returningFromCinematic = false;
 
         if (level == null) {
             return;
         }
 
         /*
-         * Для кинематографического измерения
-         * оставляем специальный экран загрузки.
+         * Для входа в измерение катсцены сохраняем
+         * специальный экран загрузки.
          */
         if (level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
@@ -88,6 +98,17 @@ public abstract class DimensionLoadingScreenMixin {
                         new CinematicLoadingScreen()
                 );
             }
+
+            return;
+        }
+
+        /*
+         * Возвращение из катсцены в игровой мир:
+         * не показываем промежуточный экран загрузки.
+         */
+        if (returningFromCinematic) {
+
+            client.setScreen(null);
 
             return;
         }
@@ -108,14 +129,15 @@ public abstract class DimensionLoadingScreenMixin {
         }
 
         /*
-         * Не заменяем загрузку кат-сцены.
+         * Не заменяем загрузку катсцены.
          */
         if (client.screen instanceof CinematicLoadingScreen) {
             return;
         }
 
         /*
-         * Открываем экран загрузки мира.
+         * Для остальных переходов оставляем
+         * стандартный экран загрузки One Block+.
          */
         DimensionLoadingScreen.showForTransition(
                 client,
