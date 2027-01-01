@@ -362,18 +362,21 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * 02:55–03:03
-         * Падение бедрокового массива.
+         * Вращение эндерменов вокруг ядра.
+         *
+         * Камера находится значительно выше поверхности,
+         * поэтому не пересекает землю и крыши домов.
          */
         addShot(
                 frames,
                 new Vec3(
-                        ANCHOR_X - 34.0D,
-                        bedrockGroundY + 24.0D,
-                        ANCHOR_Z - 42.0D
+                        ANCHOR_X - 58.0D,
+                        bedrockGroundY + 78.0D,
+                        ANCHOR_Z - 58.0D
                 ),
                 new Vec3(
                         ANCHOR_X + 0.5D,
-                        bedrockGroundY + 28.0D,
+                        bedrockGroundY + 46.0D,
                         ANCHOR_Z + 0.5D
                 ),
                 40,
@@ -382,18 +385,18 @@ public final class CinematicVillageRoutePlanner {
 
         /*
          * 03:03–03:10
-         * Первый удар и энергетический след.
+         * Первое падение и удар бедрокового массива.
          */
         addShot(
                 frames,
                 new Vec3(
-                        ANCHOR_X + 34.0D,
-                        bedrockGroundY + 20.0D,
-                        ANCHOR_Z - 36.0D
+                        ANCHOR_X + 58.0D,
+                        bedrockGroundY + 72.0D,
+                        ANCHOR_Z + 48.0D
                 ),
                 new Vec3(
                         ANCHOR_X + 0.5D,
-                        bedrockGroundY + 3.0D,
+                        bedrockGroundY + 36.0D,
                         ANCHOR_Z + 0.5D
                 ),
                 40,
@@ -409,12 +412,12 @@ public final class CinematicVillageRoutePlanner {
                 frames,
                 new Vec3(
                         centerX + 68.0D,
-                        groundY + 27.0D,
+                        groundY + 48.0D,
                         centerZ + 6.0D
                 ),
                 new Vec3(
                         centerX,
-                        groundY + 5.0D,
+                        groundY + 28.0D,
                         centerZ
                 ),
                 40,
@@ -429,12 +432,12 @@ public final class CinematicVillageRoutePlanner {
                 frames,
                 new Vec3(
                         centerX + 55.0D,
-                        groundY + 38.0D,
+                        groundY + 55.0D,
                         centerZ + 36.0D
                 ),
                 new Vec3(
                         centerX,
-                        groundY + 12.0D,
+                        groundY + 30.0D,
                         centerZ
                 ),
                 40,
@@ -449,12 +452,12 @@ public final class CinematicVillageRoutePlanner {
                 frames,
                 new Vec3(
                         centerX + 28.0D,
-                        groundY + 22.0D,
+                        groundY + 48.0D,
                         centerZ - 30.0D
                 ),
                 new Vec3(
                         centerX,
-                        groundY + 8.0D,
+                        groundY + 22.0D,
                         centerZ
                 ),
                 40,
@@ -469,7 +472,7 @@ public final class CinematicVillageRoutePlanner {
                 frames,
                 new Vec3(
                         centerX + 64.0D,
-                        groundY + 58.0D,
+                        groundY + 68.0D,
                         centerZ + 60.0D
                 ),
                 villageCenter,
@@ -485,12 +488,12 @@ public final class CinematicVillageRoutePlanner {
                 frames,
                 new Vec3(
                         centerX + 68.0D,
-                        groundY + 27.0D,
+                        groundY + 55.0D,
                         centerZ + 6.0D
                 ),
                 new Vec3(
                         centerX,
-                        groundY + 5.0D,
+                        groundY + 32.0D,
                         centerZ
                 ),
                 40,
@@ -505,12 +508,12 @@ public final class CinematicVillageRoutePlanner {
                 frames,
                 new Vec3(
                         centerX + 55.0D,
-                        groundY + 38.0D,
+                        groundY + 55.0D,
                         centerZ + 36.0D
                 ),
                 new Vec3(
                         centerX,
-                        groundY + 12.0D,
+                        groundY + 30.0D,
                         centerZ
                 ),
                 40,
