@@ -6,8 +6,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+
+import net.minecraft.world.phys.AABB;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
@@ -36,16 +42,13 @@ public final class CinematicWideWorldCorruptionManager {
     private static final int MAX_CHUNK_Z = 32;
 
     /*
-     * Ограничение реальных изменений блоков.
-     *
-     * Один чанк содержит 256 столбцов.
-     * Волна бедрока изменяет не более 512 блоков за чанк.
+     * Один серверный тик обрабатывает не более двух загруженных
+     * чанков, чтобы не создавать слишком большие скачки нагрузки.
      */
     private static final int LOADED_CHUNKS_PER_TICK = 2;
 
     /*
      * Незагруженные чанки пропускаются без генерации.
-     * До 256 координат можно проверить за один тик.
      */
     private static final int CHUNK_SCAN_BUDGET_PER_TICK = 256;
 
@@ -81,11 +84,13 @@ public final class CinematicWideWorldCorruptionManager {
     private static final class SpreadSession {
 
         private final ServerLevel level;
+
         private final WaveType type;
 
         private int chunkIndex;
 
         private int processedChunks;
+
         private int skippedChunks;
 
         private long changedBlocks;
@@ -94,7 +99,9 @@ public final class CinematicWideWorldCorruptionManager {
                 ServerLevel level,
                 WaveType type
         ) {
+
             this.level = level;
+
             this.type = type;
         }
     }
@@ -179,6 +186,7 @@ public final class CinematicWideWorldCorruptionManager {
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+
             OneBlockPlus.LOGGER.warn(
                     "Wide corruption cancelled: wrong dimension."
             );
@@ -219,6 +227,7 @@ public final class CinematicWideWorldCorruptionManager {
     private static void tick(MinecraftServer server) {
 
         processSessions(BEDROCK_SESSIONS);
+
         processSessions(SCULK_SESSIONS);
     }
 
@@ -241,11 +250,14 @@ public final class CinematicWideWorldCorruptionManager {
                     iterator.next().getValue();
 
             if (session.level.players().isEmpty()) {
+
                 iterator.remove();
+
                 continue;
             }
 
             int processedThisTick = 0;
+
             int scannedThisTick = 0;
 
             while (session.chunkIndex < ORDERED_CHUNKS.size()
@@ -266,15 +278,15 @@ public final class CinematicWideWorldCorruptionManager {
                         chunk.x(),
                         chunk.z()
                 )) {
+
                     session.skippedChunks++;
+
                     continue;
                 }
 
                 /*
-                 * Если исходные высоты ещё не были сохранены,
-                 * сохраняем их до замены поверхности.
-                 *
-                 * Ранее сохранённые значения не перезаписываются.
+                 * Сохраняем исходную поверхность до её изменения.
+                 * Повторное сохранение не перезаписывает старые значения.
                  */
                 CinematicWorldSurfaceCache.captureChunk(
                         session.level,
@@ -288,6 +300,7 @@ public final class CinematicWideWorldCorruptionManager {
                 );
 
                 session.processedChunks++;
+
                 processedThisTick++;
             }
 
@@ -307,10 +320,11 @@ public final class CinematicWideWorldCorruptionManager {
     }
 
     /**
-     * Наносит бедрок или скалк на один загруженный чанк.
+     * Наносит бедрок на все блоки от исходной поверхности
+     * до верхней части каждой постройки или дерева.
      *
-     * Используется высота OCEAN_FLOOR, поэтому блоки
-     * размещаются на твёрдом дне, а вода остаётся сверху.
+     * Используется исходный кеш высот, поэтому результат
+     * не зависит от того, успела ли измениться Heightmap.
      */
     private static void spreadChunk(
             SpreadSession session,
@@ -326,9 +340,177 @@ public final class CinematicWideWorldCorruptionManager {
         int minZ =
                 chunk.z() * 16;
 
+        if (session.type == WaveType.BEDROCK) {
+
+            spreadBedrockSurface(
+                    session,
+                    minX,
+                    minZ
+            );
+
+            removeLivingEntities(
+                    level,
+                    minX,
+                    minZ
+            );
+
+            return;
+        }
+
+        spreadSculkSurface(
+                session,
+                minX,
+                minZ
+        );
+    }
+
+    /**
+     * Полное вертикальное покрытие бедроком.
+     */
+    private static void spreadBedrockSurface(
+            SpreadSession session,
+            int minX,
+            int minZ
+    ) {
+
+        ServerLevel level =
+                session.level;
+
+        int minY =
+                level.getMinY();
+
+        int maxWorldY =
+                level.getMaxY() - 1;
+
+        BlockPos.MutableBlockPos position =
+                new BlockPos.MutableBlockPos();
+
+        var bedrock =
+                Blocks.BEDROCK.defaultBlockState();
+
         for (int x = minX; x < minX + 16; x++) {
 
             for (int z = minZ; z < minZ + 16; z++) {
+
+                int groundHeight =
+                        CinematicWorldSurfaceCache.getGroundSurfaceY(
+                                level,
+                                x,
+                                z
+                        );
+
+                int highestHeight =
+                        CinematicWorldSurfaceCache.getHighestBlockY(
+                                level,
+                                x,
+                                z
+                        );
+
+                int bottomY =
+                        Math.max(
+                                minY,
+                                groundHeight - 1
+                        );
+
+                int topY =
+                        Math.min(
+                                maxWorldY,
+                                highestHeight - 1
+                        );
+
+                if (topY < bottomY) {
+                    continue;
+                }
+
+                /*
+                 * Не просто ставим два слоя на поверхности,
+                 * а заменяем всю вертикальную колонку.
+                 */
+                for (int y = bottomY; y <= topY; y++) {
+
+                    position.set(
+                            x,
+                            y,
+                            z
+                    );
+
+                    if (level.getBlockState(position)
+                            .is(Blocks.BEDROCK)) {
+
+                        continue;
+                    }
+
+                    if (level.setBlock(
+                            position,
+                            bedrock,
+                            2
+                    )) {
+
+                        session.changedBlocks++;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Оставшиеся жители, животные и монстры удаляются
+     * из обработанного бедроком чанка.
+     */
+    private static void removeLivingEntities(
+            ServerLevel level,
+            int minX,
+            int minZ
+    ) {
+
+        AABB chunkBounds =
+                new AABB(
+                        minX,
+                        level.getMinY(),
+                        minZ,
+                        minX + 16.0D,
+                        level.getMaxY(),
+                        minZ + 16.0D
+                );
+
+        List<LivingEntity> entities =
+                level.getEntitiesOfClass(
+                        LivingEntity.class,
+                        chunkBounds,
+                        entity ->
+                                !(entity instanceof Player)
+                                        && !entity.isRemoved()
+                );
+
+        for (LivingEntity entity : entities) {
+
+            entity.kill(level);
+
+            if (entity.isAlive()) {
+                entity.discard();
+            }
+        }
+    }
+
+    /**
+     * Волна скалка сохраняет прежнюю логику.
+     */
+    private static void spreadSculkSurface(
+            SpreadSession session,
+            int minX,
+            int minZ
+    ) {
+
+        ServerLevel level =
+                session.level;
+
+        for (int x = minX; x < minX + 16; x++) {
+
+            for (int z = minZ; z < minZ + 16; z++) {
+
+                if (!isSculkVein(x, z)) {
+                    continue;
+                }
 
                 int groundSurfaceY =
                         CinematicWorldSurfaceCache.getGroundSurfaceY(
@@ -340,63 +522,25 @@ public final class CinematicWideWorldCorruptionManager {
                 int topY =
                         groundSurfaceY - 1;
 
-                if (topY - 1 <= level.getMinY()
+                if (topY <= level.getMinY()
                         || topY >= level.getMaxY()) {
+
                     continue;
                 }
 
-                if (session.type == WaveType.BEDROCK) {
+                boolean changed =
+                        level.setBlock(
+                                new BlockPos(
+                                        x,
+                                        topY,
+                                        z
+                                ),
+                                Blocks.SCULK.defaultBlockState(),
+                                2
+                        );
 
-                    boolean lowerChanged =
-                            level.setBlock(
-                                    new BlockPos(
-                                            x,
-                                            topY - 1,
-                                            z
-                                    ),
-                                    Blocks.BEDROCK.defaultBlockState(),
-                                    2
-                            );
-
-                    boolean upperChanged =
-                            level.setBlock(
-                                    new BlockPos(
-                                            x,
-                                            topY,
-                                            z
-                                    ),
-                                    Blocks.BEDROCK.defaultBlockState(),
-                                    2
-                            );
-
-                    if (lowerChanged) {
-                        session.changedBlocks++;
-                    }
-
-                    if (upperChanged) {
-                        session.changedBlocks++;
-                    }
-
-                } else {
-
-                    if (!isSculkVein(x, z)) {
-                        continue;
-                    }
-
-                    boolean changed =
-                            level.setBlock(
-                                    new BlockPos(
-                                            x,
-                                            topY,
-                                            z
-                                    ),
-                                    Blocks.SCULK.defaultBlockState(),
-                                    2
-                            );
-
-                    if (changed) {
-                        session.changedBlocks++;
-                    }
+                if (changed) {
+                    session.changedBlocks++;
                 }
             }
         }
@@ -428,11 +572,17 @@ public final class CinematicWideWorldCorruptionManager {
     }
 
     public static boolean isBedrockRunning(ServerLevel level) {
-        return BEDROCK_SESSIONS.containsKey(level.dimension());
+
+        return BEDROCK_SESSIONS.containsKey(
+                level.dimension()
+        );
     }
 
     public static boolean isSculkRunning(ServerLevel level) {
-        return SCULK_SESSIONS.containsKey(level.dimension());
+
+        return SCULK_SESSIONS.containsKey(
+                level.dimension()
+        );
     }
 
     public static void stopBedrock(ServerLevel level) {
