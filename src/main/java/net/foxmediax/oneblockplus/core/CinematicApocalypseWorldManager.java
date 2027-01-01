@@ -46,6 +46,8 @@ public final class CinematicApocalypseWorldManager {
         private Stage stage =
                 Stage.WAIT_DESTRUCTION;
 
+        private boolean villageSurfaceCleanupStarted;
+
         private ApocalypseSession(ServerLevel level) {
             this.level = level;
         }
@@ -251,7 +253,7 @@ public final class CinematicApocalypseWorldManager {
                 Stage.SHATTERING;
 
         /*
-         * Запускаем полное разрушение загруженной территории.
+         * Сначала запускаем общее расщепление мира.
          */
         CinematicFastWorldShatterManager.start(level);
 
@@ -263,7 +265,8 @@ public final class CinematicApocalypseWorldManager {
     }
 
     /**
-     * Ждёт завершения очистки всего видимого мира.
+     * Ждёт завершения общего разрушения и дополнительной
+     * очистки поверхности деревни.
      */
     private static boolean tickShattering(
             ApocalypseSession session
@@ -272,7 +275,32 @@ public final class CinematicApocalypseWorldManager {
         ServerLevel level =
                 session.level;
 
+        /*
+         * Не запускаем следующую стадию,
+         * пока общий менеджер не закончит работу.
+         */
         if (CinematicFastWorldShatterManager.isRunning(level)) {
+            return false;
+        }
+
+        /*
+         * После общего расщепления отдельно проверяем площадку,
+         * на которой была построена деревня.
+         */
+        if (!session.villageSurfaceCleanupStarted) {
+
+            session.villageSurfaceCleanupStarted = true;
+
+            CinematicVillageSurfaceCleanupManager.start(level);
+
+            OneBlockPlus.LOGGER.info(
+                    "General shattering completed. Starting final village foundation cleanup."
+            );
+
+            return false;
+        }
+
+        if (CinematicVillageSurfaceCleanupManager.isRunning(level)) {
             return false;
         }
 
@@ -285,7 +313,7 @@ public final class CinematicApocalypseWorldManager {
         voidReady = true;
 
         OneBlockPlus.LOGGER.info(
-                "Cinematic world completely cleared. The camera can descend into the void."
+                "Cinematic world and village foundation completely cleared. The camera can descend into the void."
         );
 
         return true;
@@ -293,9 +321,6 @@ public final class CinematicApocalypseWorldManager {
 
     /**
      * Проверяет, должна ли камера ждать завершения разрушения.
-     *
-     * Во время распространения бедрока и полного расщепления
-     * камера не должна завершать сессию.
      */
     public static boolean mustWaitForWorldClear(
             ServerLevel level
@@ -317,6 +342,8 @@ public final class CinematicApocalypseWorldManager {
 
         ServerLevel level =
                 session.level;
+
+        CinematicVillageSurfaceCleanupManager.stop(level);
 
         CinematicFastWorldShatterManager.stop(level);
 
@@ -360,8 +387,7 @@ public final class CinematicApocalypseWorldManager {
          * Нельзя отменять очистку, пока бедрок распространяется
          * или пока выполняется расщепление поверхности.
          *
-         * В этом случае завершение будет отложено до тех пор,
-         * пока tickShattering() не подтвердит полную очистку.
+         * Завершение будет отложено до полной очистки деревни.
          */
         if (session != null
                 && session.stage != Stage.WAIT_DESTRUCTION) {
@@ -381,6 +407,8 @@ public final class CinematicApocalypseWorldManager {
             stopSession(session);
 
         } else {
+
+            CinematicVillageSurfaceCleanupManager.stop(level);
 
             CinematicFastWorldShatterManager.stop(level);
 
