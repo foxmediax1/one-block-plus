@@ -311,11 +311,14 @@ public final class CinematicBedrockClusterManager {
                 48
         );
 
+        /*
+         * Звуки появления бедрокового скопления.
+         */
         playSound(
                 level,
                 spawnPosition,
                 "minecraft:entity.ender_dragon.growl",
-                3.0F,
+                8.0F,
                 0.55F
         );
 
@@ -323,7 +326,23 @@ public final class CinematicBedrockClusterManager {
                 level,
                 spawnPosition,
                 "minecraft:entity.lightning_bolt.thunder",
-                2.0F,
+                7.0F,
+                0.7F
+        );
+
+        playSound(
+                level,
+                spawnPosition,
+                "minecraft:block.respawn_anchor.charge",
+                8.0F,
+                0.55F
+        );
+
+        playSound(
+                level,
+                spawnPosition,
+                "minecraft:block.beacon.activate",
+                6.0F,
                 0.7F
         );
 
@@ -334,10 +353,13 @@ public final class CinematicBedrockClusterManager {
         CinematicBedrockSkyfallManager.start(level);
 
         /*
-         * Разрушители домов переходят в фазу
-         * круговой телепортации над поселением.
+         * ВАЖНО:
+         * здесь больше не запускается EndermanOrbitManager.
+         *
+         * К моменту вызова этого метода эндермены
+         * уже завершили схождение. Повторный запуск
+         * создавал бы новую группу эндерменов.
          */
-        CinematicEndermanOrbitManager.start(level);
 
         OneBlockPlus.LOGGER.info(
                 "Spherical cinematic bedrock cluster spawned. Pieces: {}.",
