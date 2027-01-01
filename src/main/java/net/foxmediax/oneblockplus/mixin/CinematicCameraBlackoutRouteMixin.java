@@ -27,7 +27,7 @@ public abstract class CinematicCameraBlackoutRouteMixin {
     private static final int oneblockplus$DISASTER_START_TICK = 2300;
 
     @Unique
-    private static final int oneblockplus$BLACKOUT_MOVE_DURATION =
+    private static final int oneblockplus$BLACKOUT_DURATION =
             oneblockplus$DISASTER_START_TICK
                     - oneblockplus$BLACKOUT_START_TICK;
 
@@ -39,7 +39,7 @@ public abstract class CinematicCameraBlackoutRouteMixin {
             at = @At("RETURN"),
             cancellable = true
     )
-    private static void oneblockplus$retargetCameraDuringBlackout(
+    private static void oneblockplus$holdCameraDuringBlackout(
             ServerLevel level,
             List<CinematicCameraController.Keyframe> originalPath,
             CallbackInfoReturnable<List<CinematicCameraController.Keyframe>> cir
@@ -66,7 +66,7 @@ public abstract class CinematicCameraBlackoutRouteMixin {
          * Разделяем маршрут на три части:
          *
          * 1. До затемнения.
-         * 2. Переход камеры, пока экран чёрный.
+         * 2. Период полного затемнения.
          * 3. Маршрут после появления нападения.
          */
         for (CinematicCameraController.Keyframe frame : source) {
@@ -99,47 +99,28 @@ public abstract class CinematicCameraBlackoutRouteMixin {
         /*
          * Проверяем ожидаемые границы.
          *
-         * Если другой маршрут изменит длительность сцен,
+         * Если длительность маршрута изменилась,
          * безопаснее оставить первоначальный маршрут.
          */
-        if (prefixEndTick != oneblockplus$BLACKOUT_START_TICK
+        if (prefix.isEmpty()
+                || prefixEndTick != oneblockplus$BLACKOUT_START_TICK
                 || suffixStartTick != oneblockplus$DISASTER_START_TICK
                 || suffix.isEmpty()) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Camera blackout retarget skipped: route boundaries do not match."
+                    "Camera blackout adjustment skipped: route boundaries do not match."
             );
 
             return;
         }
 
         /*
-         * Находим первую положительную точку маршрута
-         * после окончания затемнения.
-         *
-         * Это настоящая позиция и настоящая точка взгляда
-         * кадра нападения из текущего маршрута.
+         * Последний кадр перед затемнением.
+         * Его позиция и направление взгляда сохраняются
+         * на протяжении всего чёрного экрана.
          */
-        CinematicCameraController.Keyframe attackTarget = null;
-
-        for (CinematicCameraController.Keyframe frame : suffix) {
-
-            if (frame.durationTicks() > 0) {
-
-                attackTarget = frame;
-
-                break;
-            }
-        }
-
-        if (attackTarget == null) {
-
-            OneBlockPlus.LOGGER.warn(
-                    "Camera blackout retarget skipped: attack keyframe is missing."
-            );
-
-            return;
-        }
+        CinematicCameraController.Keyframe lastVisibleFrame =
+                prefix.getLast();
 
         List<CinematicCameraController.Keyframe> adjusted =
                 new ArrayList<>();
@@ -147,20 +128,20 @@ public abstract class CinematicCameraBlackoutRouteMixin {
         adjusted.addAll(prefix);
 
         /*
-         * Перемещаем камеру к кадру нападения
-         * за все 380 тиков затемнения.
+         * Вместо перелёта камера неподвижно удерживает
+         * последнюю позицию до завершения затемнения.
          */
         adjusted.add(
                 new CinematicCameraController.Keyframe(
-                        attackTarget.position(),
-                        attackTarget.lookAt(),
-                        oneblockplus$BLACKOUT_MOVE_DURATION
+                        lastVisibleFrame.position(),
+                        lastVisibleFrame.lookAt(),
+                        oneblockplus$BLACKOUT_DURATION
                 )
         );
 
         /*
-         * Продолжаем исходный маршрут,
-         * сохраняя все последующие кадры.
+         * После окончания затемнения продолжаем
+         * исходный маршрут без изменения последующих кадров.
          */
         adjusted.addAll(suffix);
 
@@ -174,7 +155,7 @@ public abstract class CinematicCameraBlackoutRouteMixin {
         if (newDuration != oneblockplus$EXPECTED_DURATION) {
 
             OneBlockPlus.LOGGER.error(
-                    "Camera route retarget rejected: expected {} ticks, got {}.",
+                    "Camera route adjustment rejected: expected {} ticks, got {}.",
                     oneblockplus$EXPECTED_DURATION,
                     newDuration
             );
@@ -187,8 +168,8 @@ public abstract class CinematicCameraBlackoutRouteMixin {
         );
 
         OneBlockPlus.LOGGER.info(
-                "Camera attack shot moved into blackout. Transition: {} ticks. Total route: {} ticks.",
-                oneblockplus$BLACKOUT_MOVE_DURATION,
+                "Camera held stationary during blackout. Duration: {} ticks. Total route: {} ticks.",
+                oneblockplus$BLACKOUT_DURATION,
                 newDuration
         );
     }
