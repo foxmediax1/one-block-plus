@@ -15,12 +15,21 @@ $place template minecraft:village/$(style)/houses/$(style)_medium_house_1 ~-20 ~
 
 $place template minecraft:village/$(style)/houses/$(style)_small_house_2 ~4 ~1 ~-38
 
-# Вместо отсутствующего medium_house_2.
 $place template minecraft:village/$(style)/houses/$(style)_small_house_5 ~40 ~1 ~-16 counterclockwise_90
 
 $place template minecraft:village/$(style)/houses/$(style)_small_house_3 ~-43 ~1 ~-44 180
 
 $place template minecraft:village/$(style)/houses/$(style)_small_house_4 ~-43 ~1 ~4 clockwise_90
+
+# ==================================================
+# НОВЫЕ ДОМА В РАНЕЕ ПУСТЫХ УЧАСТКАХ
+# ==================================================
+
+$place template minecraft:village/$(style)/houses/$(style)_small_house_5 ~-10 ~1 ~-31 clockwise_90
+
+$place template minecraft:village/$(style)/houses/$(style)_small_house_2 ~14 ~1 ~42 180
+
+$place template minecraft:village/$(style)/houses/$(style)_small_house_1 ~54 ~1 ~10 counterclockwise_90
 
 # ==================================================
 # ПРОФЕССИОНАЛЬНЫЕ ПОСТРОЙКИ
@@ -53,7 +62,7 @@ $fill ~0 ~ ~-42 ~0 ~ ~40 $(road)
 $fill ~-40 ~ ~0 ~56 ~ ~0 $(road)
 
 # ==================================================
-# ОТВЕТВЛЕНИЯ К ДОМАМ
+# ОТВЕТВЛЕНИЯ К СТАРЫМ ДОМАМ
 # ==================================================
 
 $fill ~-36 ~ ~-24 ~0 ~ ~-24 $(road)
@@ -95,6 +104,19 @@ $fill ~-44 ~ ~20 ~-44 ~ ~35 $(road)
 $fill ~0 ~ ~35 ~-8 ~ ~35 $(road)
 
 $fill ~-8 ~ ~35 ~-8 ~ ~37 $(road)
+
+# ==================================================
+# ДОРОЖКИ К НОВЫМ ДОМАМ
+# ==================================================
+
+# Дом в северо-западной части.
+$fill ~-10 ~ ~-30 ~-10 ~ ~-25 $(road)
+
+# Дом в южной части.
+$fill ~14 ~ ~28 ~14 ~ ~38 $(road)
+
+# Дом в восточной части.
+$fill ~48 ~ ~10 ~51 ~ ~10 $(road)
 
 # ==================================================
 # ЦЕНТРАЛЬНАЯ ПЛОЩАДЬ
