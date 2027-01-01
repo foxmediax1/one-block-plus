@@ -663,7 +663,7 @@ public final class CinematicCameraController {
                 ),
 
                 // 15. Длительное удержание одиночного блока.
-// Камера остаётся на месте до финальной вспышки.
+                // Камера остаётся на месте до финальной вспышки.
                 new Keyframe(
                         new Vec3(
                                 52.0D,
@@ -995,19 +995,10 @@ public final class CinematicCameraController {
         removeCameraEntity(camera);
 
         /*
-         * После окончания движения камеры освобождаем территорию.
+         * Полностью завершаем сессию и возвращаем игрока
+         * в исходный мир. Метод обрабатывает и F7, и вступление.
          */
-        CinematicWorldBuildManager.finish(
-                (ServerLevel) camera.level()
-        );
-
-        /*
-         * Если сцена была запущена из приветственного окна,
-         * возвращаем игрока в основной мир.
-         *
-         * При обычном запуске через F7 этот метод ничего не меняет.
-         */
-        CinematicDimensionManager.finishWelcomeIntro(
+        CinematicDimensionManager.finishCinematicSession(
                 player
         );
 
