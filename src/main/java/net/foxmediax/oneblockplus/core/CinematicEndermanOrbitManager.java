@@ -13,6 +13,7 @@ import net.minecraft.resources.ResourceKey;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.permissions.PermissionSet;
 
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -30,6 +31,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -85,11 +87,8 @@ public final class CinematicEndermanOrbitManager {
             > CONVERGENCE_COMPLETE = new HashSet<>();
 
     /*
-     * CinematicBedrockClusterManager.start() вызывает
-     * этот менеджер повторно после создания скопления.
-     *
-     * Пропускаем именно этот повторный запуск,
-     * чтобы эндермены не появлялись второй раз.
+     * Совместимость с возможным повторным вызовом
+     * менеджера из других частей кат-сцены.
      */
     private static final Set<
             ResourceKey<Level>
@@ -158,14 +157,10 @@ public final class CinematicEndermanOrbitManager {
         ResourceKey<Level> dimension =
                 level.dimension();
 
-        /*
-         * Скрываем повторный запуск,
-         * который делает менеджер бедрокового скопления.
-         */
         if (SKIP_NEXT_START.remove(dimension)) {
 
             OneBlockPlus.LOGGER.debug(
-                    "Enderman orbit restart skipped after convergence."
+                    "Enderman orbit restart skipped."
             );
 
             return;
@@ -304,6 +299,25 @@ public final class CinematicEndermanOrbitManager {
                         center
                 );
 
+        /*
+         * Начальный звук вращения.
+         */
+        playSound(
+                level,
+                center,
+                "minecraft:entity.breeze.wind_burst",
+                7.0F,
+                0.55F
+        );
+
+        playSound(
+                level,
+                center,
+                "minecraft:entity.warden.sonic_charge",
+                5.0F,
+                0.65F
+        );
+
         OneBlockPlus.LOGGER.info(
                 "Cinematic Enderman convergence started. Endermen: {}, orbit duration: {} ticks, convergence duration: {} ticks.",
                 session.endermen.size(),
@@ -432,6 +446,48 @@ public final class CinematicEndermanOrbitManager {
 
         double eased =
                 smoothStep(progress);
+
+        /*
+         * Звук усиливается в начале финального схождения.
+         */
+        if (convergenceAge == 1) {
+
+            Vec3 soundPosition =
+                    new Vec3(
+                            CENTER_X + 0.5D,
+                            session.convergenceY,
+                            CENTER_Z + 0.5D
+                    );
+
+            playSound(
+                    session.level,
+                    soundPosition,
+                    "minecraft:entity.warden.sonic_charge",
+                    8.0F,
+                    0.75F
+            );
+        }
+
+        /*
+         * Дополнительный мощный звук в середине схождения.
+         */
+        if (convergenceAge == CONVERGENCE_DURATION_TICKS / 2) {
+
+            Vec3 soundPosition =
+                    new Vec3(
+                            CENTER_X + 0.5D,
+                            session.convergenceY,
+                            CENTER_Z + 0.5D
+                    );
+
+            playSound(
+                    session.level,
+                    soundPosition,
+                    "minecraft:entity.breeze.wind_burst",
+                    8.0F,
+                    1.0F
+            );
+        }
 
         double angularSpeed =
                 lerp(
@@ -746,8 +802,7 @@ public final class CinematicEndermanOrbitManager {
         );
 
         /*
-         * AAA Particles:
-         * большая синяя вспышка при схождении.
+         * Большая синяя вспышка при схождении.
          */
         CinematicAAAParticlesManager.playBlueExplosion(
                 session.level,
@@ -790,6 +845,43 @@ public final class CinematicEndermanOrbitManager {
                 spreadZ,
                 speed
         );
+    }
+
+    private static void playSound(
+            ServerLevel level,
+            Vec3 position,
+            String sound,
+            float volume,
+            float pitch
+    ) {
+
+        String command =
+                String.format(
+                        Locale.ROOT,
+                        "playsound %s master @a %.2f %.2f %.2f %.2f %.2f",
+                        sound,
+                        position.x,
+                        position.y,
+                        position.z,
+                        volume,
+                        pitch
+                );
+
+        var source =
+                level.getServer()
+                        .createCommandSourceStack()
+                        .withLevel(level)
+                        .withPosition(position)
+                        .withPermission(
+                                PermissionSet.ALL_PERMISSIONS
+                        );
+
+        level.getServer()
+                .getCommands()
+                .performPrefixedCommand(
+                        source,
+                        command
+                );
     }
 
     private static void removeEndermen(
@@ -841,8 +933,8 @@ public final class CinematicEndermanOrbitManager {
     }
 
     /**
-     * Пропускает повторный запуск из
-     * CinematicBedrockClusterManager.start().
+     * Пропускает повторный запуск,
+     * если его запрашивает другой менеджер.
      */
     public static void skipNextStart(
             ServerLevel level
