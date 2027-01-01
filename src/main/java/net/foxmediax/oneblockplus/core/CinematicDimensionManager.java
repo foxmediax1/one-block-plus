@@ -613,6 +613,113 @@ public final class CinematicDimensionManager {
     }
 
     /**
+     * Завершает любую сессию камеры и возвращает игрока
+     * в сохранённый мир.
+     *
+     * В отличие от finishWelcomeIntro(), этот метод работает
+     * и для обычного тестового запуска через F7.
+     */
+    public static boolean finishCinematicSession(
+            ServerPlayer player
+    ) {
+
+        UUID playerId =
+                player.getUUID();
+
+        boolean welcomeIntro =
+                WELCOME_INTRO_PLAYERS.remove(playerId);
+
+        PENDING.remove(playerId);
+
+        ReturnPoint returnPoint =
+                RETURN_POINTS.remove(playerId);
+
+        ServerLevel currentLevel =
+                player.level();
+
+        MinecraftServer server =
+                currentLevel.getServer();
+
+        /*
+         * Останавливаем временные системы измерения.
+         */
+        if (currentLevel.dimension().equals(DIMENSION_KEY)) {
+
+            cleanupCinematicWorld(
+                    currentLevel
+            );
+        }
+
+        /*
+         * Запасной вариант, если сохранённая точка возврата
+         * по какой-либо причине отсутствует.
+         */
+        if (returnPoint == null) {
+
+            ServerLevel destination =
+                    server.overworld();
+
+            BlockPos spawn =
+                    destination.getRespawnData().pos();
+
+            returnPoint = new ReturnPoint(
+                    destination,
+                    new Vec3(
+                            spawn.getX() + 0.5D,
+                            spawn.getY() + 1.0D,
+                            spawn.getZ() + 0.5D
+                    ),
+                    0.0F,
+                    0.0F,
+                    GameType.SURVIVAL
+            );
+        }
+
+        /*
+         * Отключаем привязку камеры перед сменой измерения.
+         */
+        player.setCamera(null);
+
+        player.setGameMode(
+                returnPoint.gameType()
+        );
+
+        player.teleportTo(
+                returnPoint.level(),
+                returnPoint.position().x,
+                returnPoint.position().y,
+                returnPoint.position().z,
+                Set.of(),
+                returnPoint.yaw(),
+                returnPoint.pitch(),
+                true
+        );
+
+        player.setDeltaMovement(Vec3.ZERO);
+
+        /*
+         * Только автоматическое вступление должно
+         * запускать завершение приветственного сценария.
+         *
+         * При F7 игрок просто возвращается в исходный мир.
+         */
+        if (welcomeIntro) {
+
+            WelcomeManager.completeAfterCinematic(
+                    player
+            );
+        }
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic session finished for {}. Welcome intro: {}.",
+                player.getName().getString(),
+                welcomeIntro
+        );
+
+        return true;
+    }
+
+    /**
      * Отменяет автоматическую кат-сцену
      * и возвращает игрока к приветственному окну.
      */
@@ -737,12 +844,20 @@ public final class CinematicDimensionManager {
     /**
      * Очищает временные сущности и эффекты кат-сцены.
      */
-    /**
-     * Очищает временные сущности и эффекты кат-сцены.
-     */
     private static void cleanupCinematicWorld(
             ServerLevel level
     ) {
+
+        /*
+         * Останавливаем последовательность бедрокового ядра,
+         * включая орбиту эндерменов и падающие эффекты.
+         */
+        CinematicBedrockSequenceManager.stop(level);
+
+        /*
+         * Останавливаем системы апокалипсиса.
+         */
+        CinematicApocalypseWorldManager.stop(level);
 
         /*
          * Останавливаем разрушение мира.
