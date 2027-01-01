@@ -91,10 +91,6 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
         super(HTML_PATH);
 
-        /*
-         * Сервер продолжает работать,
-         * пока игрок находится на экране загрузки.
-         */
         setPauseGame(false);
 
         setShowDefaultBackground(false);
@@ -123,6 +119,8 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         }
 
         client.execute(() -> {
+
+            CinematicLoadingAudioController.mute(client);
 
             if (client.screen instanceof CinematicLoadingScreen screen) {
 
@@ -162,22 +160,12 @@ public final class CinematicLoadingScreen extends ApricityScreen {
 
     private int getCurrentStageIndex() {
 
-        /*
-         * Девятый этап не зависит от таймера.
-         *
-         * Он появляется только при реальной очистке воды
-         * либо после её завершения.
-         */
         if (CinematicFinalWaterCleanupManager.isRunning()
                 || CinematicFinalWaterCleanupManager.isComplete()) {
 
             return CINEMATIC_STAGES.length - 1;
         }
 
-        /*
-         * Первые восемь этапов показывают подготовку
-         * измерения, территории, деревни и камеры.
-         */
         return Math.min(
                 preparationTicks / TICKS_PER_STAGE,
                 CINEMATIC_STAGES.length - 2
@@ -200,14 +188,15 @@ public final class CinematicLoadingScreen extends ApricityScreen {
         }
 
         /*
-         * Камера уже запущена.
-         * Закрываем загрузочный экран, чтобы он
-         * не перекрывал вступительную сцену.
+         * Как только сервер действительно запустил камеру,
+         * возвращаем звук и закрываем экран загрузки.
          */
         if (CinematicCameraController.isActive()) {
 
             Minecraft client =
                     Minecraft.getInstance();
+
+            CinematicLoadingAudioController.restore(client);
 
             if (client.screen == this) {
                 client.setScreen(null);
@@ -228,10 +217,6 @@ public final class CinematicLoadingScreen extends ApricityScreen {
             lastDisplayedStage = stageIndex;
         }
 
-        /*
-         * Синхронизируем документ при смене этапа
-         * и периодически обновляем процент очистки.
-         */
         if (stageChanged || preparationTicks % 5 == 0) {
             updateLoadingState();
         }
