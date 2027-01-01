@@ -11,18 +11,29 @@ import net.minecraft.world.level.Level;
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 
 public final class CinematicBedrockSequenceManager {
 
     private static final int FIRST_IMPACT_TICK = 100;
+
     private static final int SESSION_FINISH_TICK = 104;
 
     private static final Map<
             ResourceKey<Level>,
             SequenceSession
             > SESSIONS = new HashMap<>();
+
+    /*
+     * Измерения, в которых скопление уже создано,
+     * но пока удерживается в воздухе.
+     */
+    private static final Set<
+            ResourceKey<Level>
+            > HOLDING_CLUSTERS = new HashSet<>();
 
     private static boolean registered;
 
@@ -33,7 +44,7 @@ public final class CinematicBedrockSequenceManager {
 
         private final ServerLevel level;
 
-        private boolean clusterSpawned;
+        private boolean clusterReleased;
 
         private int clusterAge;
 
@@ -42,11 +53,16 @@ public final class CinematicBedrockSequenceManager {
         }
     }
 
+    /**
+     * Запускает вращение эндерменов и одновременно
+     * создаёт неподвижное бедроковое скопление.
+     */
     public static void start(ServerLevel level) {
 
         if (!level.dimension().equals(
                 CinematicDimensionManager.DIMENSION_KEY
         )) {
+
             return;
         }
 
@@ -59,9 +75,27 @@ public final class CinematicBedrockSequenceManager {
         CinematicAAAParticlesManager.start(level);
 
         /*
-         * Сначала появляются только эндермены.
+         * Сначала запускаем орбиту эндерменов.
          */
         CinematicEndermanOrbitManager.start(level);
+
+        /*
+         * Бедроковое скопление создаётся уже сейчас,
+         * но пока не должно падать.
+         */
+        HOLDING_CLUSTERS.add(
+                level.dimension()
+        );
+
+        /*
+         * BedrockClusterManager.start() вызывает
+         * EndermanOrbitManager.start() повторно.
+         *
+         * Пропускаем именно этот повторный вызов.
+         */
+        CinematicEndermanOrbitManager.skipNextStart(level);
+
+        CinematicBedrockClusterManager.start(level);
 
         SESSIONS.put(
                 level.dimension(),
@@ -69,7 +103,7 @@ public final class CinematicBedrockSequenceManager {
         );
 
         OneBlockPlus.LOGGER.info(
-                "Bedrock sequence started. Waiting for Enderman convergence."
+                "Bedrock sequence started. Endermen orbit and the bedrock cluster is held in the sky."
         );
     }
 
@@ -116,9 +150,10 @@ public final class CinematicBedrockSequenceManager {
             }
 
             /*
-             * Ждём полного схождения эндерменов.
+             * Первая стадия:
+             * ждём завершения схождения эндерменов.
              */
-            if (!session.clusterSpawned) {
+            if (!session.clusterReleased) {
 
                 if (!CinematicEndermanOrbitManager
                         .consumeConvergenceComplete(level)) {
@@ -127,31 +162,31 @@ public final class CinematicBedrockSequenceManager {
                 }
 
                 /*
-                 * Предотвращаем повторный запуск орбиты
-                 * из BedrockClusterManager.start().
+                 * Теперь разрешаем бедроковому шару падать.
                  */
-                CinematicEndermanOrbitManager.skipNextStart(level);
+                HOLDING_CLUSTERS.remove(
+                        level.dimension()
+                );
 
-                CinematicBedrockClusterManager.start(level);
+                session.clusterReleased = true;
 
-                session.clusterSpawned = true;
                 session.clusterAge = 0;
 
                 OneBlockPlus.LOGGER.info(
-                        "All Endermen converged. Bedrock cluster created."
+                        "Endermen convergence completed. Bedrock cluster released."
                 );
 
                 continue;
             }
 
             /*
-             * Считаем время после создания скопления.
+             * Время после начала падения скопления.
              */
             session.clusterAge++;
 
             /*
              * На 100-м тике сфера касается земли.
-             * В тот же игровой тик запускается тряска камеры.
+             * Запускаем тряску камеры.
              */
             if (session.clusterAge == FIRST_IMPACT_TICK) {
 
@@ -166,9 +201,23 @@ public final class CinematicBedrockSequenceManager {
             }
 
             if (session.clusterAge >= SESSION_FINISH_TICK) {
+
                 iterator.remove();
             }
         }
+    }
+
+    /**
+     * Сообщает контроллеру скопления,
+     * что падение ещё нельзя начинать.
+     */
+    public static boolean isHoldingCluster(
+            ServerLevel level
+    ) {
+
+        return HOLDING_CLUSTERS.contains(
+                level.dimension()
+        );
     }
 
     private static void stopSession(
@@ -177,6 +226,10 @@ public final class CinematicBedrockSequenceManager {
 
         ServerLevel level =
                 session.level;
+
+        HOLDING_CLUSTERS.remove(
+                level.dimension()
+        );
 
         CinematicBedrockClusterManager.stop(level);
 
@@ -191,8 +244,14 @@ public final class CinematicBedrockSequenceManager {
 
     public static void stop(ServerLevel level) {
 
+        HOLDING_CLUSTERS.remove(
+                level.dimension()
+        );
+
         SequenceSession session =
-                SESSIONS.remove(level.dimension());
+                SESSIONS.remove(
+                        level.dimension()
+                );
 
         if (session != null) {
 
