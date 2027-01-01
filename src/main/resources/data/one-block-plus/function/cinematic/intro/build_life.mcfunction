@@ -30,23 +30,29 @@ summon minecraft:villager ~-40 ~1 ~-6 {PersistenceRequired:1b,VillagerData:{prof
 summon minecraft:villager ~1 ~1 ~-20 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:butcher",level:2,type:"minecraft:plains"}}
 
 # --------------------------------------------------
-# ЖИТЕЛИ НОВЫХ ДОМОВ
+# ЖИТЕЛИ ДОБАВЛЕННЫХ ДОМОВ
 # --------------------------------------------------
 
-# Рыбак.
-summon minecraft:villager ~-40 ~1 ~21 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:fisherman",level:2,type:"minecraft:plains"}}
+# Житель северо-западного дома.
+summon minecraft:villager ~-10 ~1 ~-25 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:cleric",level:2,type:"minecraft:plains"}}
 
-# Кузнец инструментов.
-summon minecraft:villager ~53 ~1 ~-38 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:toolsmith",level:2,type:"minecraft:plains"}}
+# Житель южного дома.
+summon minecraft:villager ~14 ~1 ~38 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
 
-# Оружейник.
-summon minecraft:villager ~54 ~1 ~35 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:weaponsmith",level:2,type:"minecraft:plains"}}
+# Житель восточного дома.
+summon minecraft:villager ~50 ~1 ~10 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:fisherman",level:2,type:"minecraft:plains"}}
 
-# Кожевник.
-summon minecraft:villager ~-40 ~1 ~40 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:leatherworker",level:2,type:"minecraft:plains"}}
+# --------------------------------------------------
+# ДОПОЛНИТЕЛЬНЫЕ ЖИТЕЛИ УЛИЦ
+# --------------------------------------------------
 
-# Конюх.
-summon minecraft:villager ~-4 ~1 ~42 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"}}
+summon minecraft:villager ~-14 ~1 ~-9 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:fletcher",level:2,type:"minecraft:plains"}}
+
+summon minecraft:villager ~24 ~1 ~-7 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:cartographer",level:2,type:"minecraft:plains"}}
+
+summon minecraft:villager ~-2 ~1 ~18 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:shepherd",level:2,type:"minecraft:plains"}}
+
+summon minecraft:villager ~41 ~1 ~20 {PersistenceRequired:1b,VillagerData:{profession:"minecraft:armorer",level:2,type:"minecraft:plains"}}
 
 # --------------------------------------------------
 # ФЕРМЕР НА ГРЯДКАХ
