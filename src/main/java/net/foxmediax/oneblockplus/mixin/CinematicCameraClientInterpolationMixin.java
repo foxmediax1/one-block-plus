@@ -1,7 +1,6 @@
 package net.foxmediax.oneblockplus.mixin;
 
 import net.minecraft.client.Minecraft;
-
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -11,6 +10,7 @@ import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -27,17 +27,6 @@ public abstract class CinematicCameraClientInterpolationMixin {
 
     @Shadow
     private static volatile long clientStartTimeNanos;
-
-    private static final double NANOS_PER_TICK =
-            50_000_000.0D;
-
-    private CinematicCameraClientInterpolationMixin() {
-    }
-
-    private record CameraSample(
-            Vec3 position
-    ) {
-    }
 
     @Inject(
             method = "tick(Lnet/minecraft/client/Minecraft;)V",
@@ -57,8 +46,7 @@ public abstract class CinematicCameraClientInterpolationMixin {
             return;
         }
 
-        Entity entity =
-                client.getCameraEntity();
+        Entity entity = client.getCameraEntity();
 
         if (!(entity instanceof Display.BlockDisplay camera)) {
             return;
@@ -67,8 +55,7 @@ public abstract class CinematicCameraClientInterpolationMixin {
         List<CinematicCameraController.Keyframe> path =
                 clientKeyframes;
 
-        long startTime =
-                clientStartTimeNanos;
+        long startTime = clientStartTimeNanos;
 
         if (path == null
                 || path.size() < 2
@@ -78,22 +65,18 @@ public abstract class CinematicCameraClientInterpolationMixin {
         }
 
         double elapsedTicks =
-                (System.nanoTime() - startTime)
-                        / NANOS_PER_TICK;
+                (System.nanoTime() - startTime) / 50_000_000.0D;
 
-        CameraSample current =
-                samplePosition(
+        Vec3 current =
+                oneblockplus$samplePosition(
                         path,
                         elapsedTicks
                 );
 
-        CameraSample previous =
-                samplePosition(
+        Vec3 previous =
+                oneblockplus$samplePosition(
                         path,
-                        Math.max(
-                                0.0D,
-                                elapsedTicks - 1.0D
-                        )
+                        Math.max(0.0D, elapsedTicks - 1.0D)
                 );
 
         if (current == null || previous == null) {
@@ -101,32 +84,27 @@ public abstract class CinematicCameraClientInterpolationMixin {
         }
 
         /*
-         * Устанавливаем предыдущую позицию явно.
-         *
-         * Рендерер интерполирует её к текущей позиции
-         * между кадрами, а не между редкими серверными пакетами.
+         * Передаём предыдущую позицию рендереру,
+         * чтобы он плавно интерполировал камеру между кадрами.
          */
-        camera.xo =
-                previous.position().x;
-
-        camera.yo =
-                previous.position().y;
-
-        camera.zo =
-                previous.position().z;
+        camera.xo = previous.x;
+        camera.yo = previous.y;
+        camera.zo = previous.z;
 
         camera.setPos(
-                current.position().x,
-                current.position().y,
-                current.position().z
+                current.x,
+                current.y,
+                current.z
         );
     }
 
     /**
-     * Повторяет кубическую интерполяцию Hermite
-     * из основного контроллера камеры.
+     * Рассчитывает положение камеры на маршруте.
+     * Использует ту же кубическую интерполяцию Hermite,
+     * что и основной контроллер.
      */
-    private static CameraSample samplePosition(
+    @Unique
+    private static Vec3 oneblockplus$samplePosition(
             List<CinematicCameraController.Keyframe> path,
             double elapsedTicks
     ) {
@@ -145,68 +123,59 @@ public abstract class CinematicCameraClientInterpolationMixin {
             CinematicCameraController.Keyframe to =
                     path.get(i);
 
-            double duration =
-                    to.durationTicks();
+            double duration = to.durationTicks();
 
             if (duration <= 0.0D) {
                 continue;
             }
 
-            double segmentEnd =
-                    segmentStart + duration;
+            double segmentEnd = segmentStart + duration;
 
             if (elapsedTicks <= segmentEnd) {
 
-                double progress =
-                        Math.clamp(
-                                (elapsedTicks - segmentStart)
-                                        / duration,
-                                0.0D,
-                                1.0D
-                        );
+                double progress = Math.clamp(
+                        (elapsedTicks - segmentStart) / duration,
+                        0.0D,
+                        1.0D
+                );
 
                 Vec3 startVelocity =
-                        calculatePositionTangent(
+                        oneblockplus$calculateClientPositionTangent(
                                 path,
                                 i - 1
                         );
 
                 Vec3 endVelocity =
-                        calculatePositionTangent(
+                        oneblockplus$calculateClientPositionTangent(
                                 path,
                                 i
                         );
 
-                Vec3 position =
-                        hermite(
-                                from.position(),
-                                to.position(),
-                                startVelocity.scale(duration),
-                                endVelocity.scale(duration),
-                                progress
-                        );
-
-                return new CameraSample(position);
+                return oneblockplus$hermitePosition(
+                        from.position(),
+                        to.position(),
+                        startVelocity.scale(duration),
+                        endVelocity.scale(duration),
+                        progress
+                );
             }
 
             segmentStart = segmentEnd;
         }
 
-        return new CameraSample(
-                path.getLast().position()
-        );
+        return path.getLast().position();
     }
 
     /**
-     * Рассчитывает временную касательную положения.
+     * Рассчитывает временную касательную положения камеры.
      */
-    private static Vec3 calculatePositionTangent(
+    @Unique
+    private static Vec3 oneblockplus$calculateClientPositionTangent(
             List<CinematicCameraController.Keyframe> path,
             int index
     ) {
 
-        int lastIndex =
-                path.size() - 1;
+        int lastIndex = path.size() - 1;
 
         if (index <= 0) {
 
@@ -255,9 +224,10 @@ public abstract class CinematicCameraClientInterpolationMixin {
     }
 
     /**
-     * Векторная кубическая интерполяция Hermite.
+     * Кубическая интерполяция Hermite для координат камеры.
      */
-    private static Vec3 hermite(
+    @Unique
+    private static Vec3 oneblockplus$hermitePosition(
             Vec3 start,
             Vec3 end,
             Vec3 startTangent,
@@ -265,29 +235,13 @@ public abstract class CinematicCameraClientInterpolationMixin {
             double t
     ) {
 
-        double t2 =
-                t * t;
+        double t2 = t * t;
+        double t3 = t2 * t;
 
-        double t3 =
-                t2 * t;
-
-        double h00 =
-                2.0D * t3
-                        - 3.0D * t2
-                        + 1.0D;
-
-        double h10 =
-                t3
-                        - 2.0D * t2
-                        + t;
-
-        double h01 =
-                -2.0D * t3
-                        + 3.0D * t2;
-
-        double h11 =
-                t3
-                        - t2;
+        double h00 = 2.0D * t3 - 3.0D * t2 + 1.0D;
+        double h10 = t3 - 2.0D * t2 + t;
+        double h01 = -2.0D * t3 + 3.0D * t2;
+        double h11 = t3 - t2;
 
         return new Vec3(
                 h00 * start.x
