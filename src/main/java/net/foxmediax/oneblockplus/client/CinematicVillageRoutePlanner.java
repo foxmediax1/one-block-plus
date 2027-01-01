@@ -190,13 +190,15 @@ public final class CinematicVillageRoutePlanner {
         /*
          * 00:08–00:18
          * Дорожки и жители.
+         *
+         * Камера приближена к центральной части деревни.
          */
         addShot(
                 frames,
                 new Vec3(
-                        centerX - 34.0D,
-                        groundY + CAMERA_CLEARANCE,
-                        centerZ - 18.0D
+                        centerX - 20.0D,
+                        groundY + 7.0D,
+                        centerZ - 7.0D
                 ),
                 roadTarget,
                 40,
@@ -210,9 +212,9 @@ public final class CinematicVillageRoutePlanner {
         addShot(
                 frames,
                 new Vec3(
-                        15.0D,
-                        groundY + 13.0D,
-                        -15.0D
+                        5.0D,
+                        groundY + 7.0D,
+                        -8.0D
                 ),
                 farmTarget,
                 40,
@@ -226,9 +228,9 @@ public final class CinematicVillageRoutePlanner {
         addShot(
                 frames,
                 new Vec3(
-                        -24.0D,
-                        groundY + 17.0D,
-                        38.0D
+                        -8.0D,
+                        groundY + 9.0D,
+                        29.0D
                 ),
                 beeTarget,
                 60,
