@@ -52,6 +52,12 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
                         if (payload.step() >= 10) {
 
+                            /*
+                             * Отключаем все звуки до окончания
+                             * подготовки мира и запуска камеры.
+                             */
+                            CinematicLoadingAudioController.mute(client);
+
                             welcomeIntroPending = true;
 
                             if (!(client.screen
@@ -66,6 +72,17 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                         }
 
                         welcomeIntroPending = false;
+
+                        /*
+                         * Сервер вернул приветствие после ошибки.
+                         * Звук необходимо восстановить.
+                         */
+                        if (!CinematicCameraController.isActive()) {
+
+                            CinematicLoadingAudioController.restore(
+                                    client
+                            );
+                        }
 
                         if (client.screen instanceof WelcomeScreen screen) {
 
@@ -82,10 +99,6 @@ public final class OneBlockPlusClient implements ClientModInitializer {
                                             payload.language()
                                     );
 
-                            /*
-                             * Не заменяем экран начальной загрузки.
-                             * Приветствие откроется после готовности территории.
-                             */
                             boolean deferred =
                                     DeferredDimensionScreenManager.deferIfLoading(
                                             client,
@@ -178,6 +191,41 @@ public final class OneBlockPlusClient implements ClientModInitializer {
 
             CinematicCameraController.tick(client);
 
+            boolean cinematicActive =
+                    CinematicCameraController.isActive();
+
+            /*
+             * Восстанавливаем звук сразу после фактического
+             * старта камеры, а не по таймеру загрузки.
+             */
+            if (cinematicActive) {
+
+                CinematicLoadingAudioController.restore(
+                        client
+                );
+
+            } else if (CinematicLoadingAudioController.isMuted()) {
+
+                boolean loadingScreenVisible =
+                        client.screen instanceof CinematicLoadingScreen;
+
+                boolean disconnected =
+                        client.player == null
+                                && client.level == null;
+
+                /*
+                 * Если загрузка была отменена или игрок
+                 * отключился, не оставляем игру без звука.
+                 */
+                if ((!loadingScreenVisible && !welcomeIntroPending)
+                        || disconnected) {
+
+                    CinematicLoadingAudioController.restore(
+                            client
+                    );
+                }
+            }
+
             /*
              * Автоматический запуск кат-сцены.
              */
@@ -204,7 +252,11 @@ public final class OneBlockPlusClient implements ClientModInitializer {
              * только после запуска камеры.
              */
             if (client.screen instanceof CinematicLoadingScreen
-                    && CinematicCameraController.isActive()) {
+                    && cinematicActive) {
+
+                CinematicLoadingAudioController.restore(
+                        client
+                );
 
                 client.setScreen(null);
 
@@ -217,13 +269,13 @@ public final class OneBlockPlusClient implements ClientModInitializer {
              * Реплики рассказчика.
              */
             CinematicNarrationHud.tick(
-                    CinematicCameraController.isActive()
+                    cinematicActive
             );
 
             /*
              * Скрытие и восстановление HUD.
              */
-            if (CinematicCameraController.isActive()) {
+            if (cinematicActive) {
 
                 if (!hudStateCaptured) {
 
