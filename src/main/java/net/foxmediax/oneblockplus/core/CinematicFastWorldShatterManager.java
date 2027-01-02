@@ -34,7 +34,11 @@ public final class CinematicFastWorldShatterManager {
     private static final int CENTER_X = -18;
     private static final int CENTER_Z = 0;
 
-    private static final int DESTRUCTION_RADIUS = 1000;
+    /*
+     * Уничтожение ограничено 3000 блоками во всех направлениях
+     * от центра (по X и Z; по Y — вся высота мира).
+     */
+    private static final int DESTRUCTION_RADIUS = 3000;
 
     private static final long DESTRUCTION_RADIUS_SQUARED =
             (long) DESTRUCTION_RADIUS * DESTRUCTION_RADIUS;
@@ -65,10 +69,10 @@ public final class CinematicFastWorldShatterManager {
 
     private static final int SCAN_CHUNKS_PER_TICK = 8192;
 
-    private static final int MAX_BLOCKS_PER_TICK = 90_000;
+    private static final int MAX_BLOCKS_PER_TICK = 60_000;
 
     private static final long MAX_NANOS_PER_TICK =
-            12_000_000L;
+            8_000_000L;
 
     private static final int BEACON_KEEP_RADIUS = 8;
 
@@ -496,26 +500,34 @@ public final class CinematicFastWorldShatterManager {
                 /*
                  * Благодаря CinematicSafeHeightLookupMixin
                  * запрос не запускает синхронную загрузку чанка.
+                 *
+                 * getHeight и getHighestBlockY уже возвращают
+                 * Y самого верхнего блока (heightmap вычитает 1),
+                 * поэтому дополнительное -1 оставляло целый слой.
                  */
                 int currentTopY =
                         level.getHeight(
                                 Heightmap.Types.WORLD_SURFACE,
                                 x,
                                 z
-                        ) - 1;
+                        );
 
                 int originalTopY =
                         CinematicWorldSurfaceCache.getHighestBlockY(
                                 level,
                                 x,
                                 z
-                        ) - 1;
+                        );
 
+                /*
+                 * +2 — небольшой запас сверху, чтобы удалить
+                 * любые блоки, появившиеся после снятия кэша.
+                 */
                 int maxY =
                         Math.max(
                                 currentTopY,
                                 originalTopY
-                        );
+                        ) + 2;
 
                 maxY =
                         Math.min(

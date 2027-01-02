@@ -388,9 +388,22 @@ public final class CinematicWideWorldCorruptionManager {
         var bedrock =
                 Blocks.BEDROCK.defaultBlockState();
 
+        boolean beaconActive =
+                CinematicSurfaceBeaconManager.isActive(level);
+
         for (int x = minX; x < minX + 16; x++) {
 
             for (int z = minZ; z < minZ + 16; z++) {
+
+                /*
+                 * Не заливаем бедроком площадку маяка,
+                 * иначе волна уничтожит только что созданную структуру.
+                 */
+                if (beaconActive
+                        && Math.abs(x + 18) <= 8
+                        && Math.abs(z) <= 8) {
+                    continue;
+                }
 
                 int groundHeight =
                         CinematicWorldSurfaceCache.getGroundSurfaceY(
@@ -406,16 +419,21 @@ public final class CinematicWideWorldCorruptionManager {
                                 z
                         );
 
+                /*
+                 * getGroundSurfaceY / getHighestBlockY возвращают
+                 * Y самого верхнего блока (heightmap уже вычел 1),
+                 * поэтому колонка должна включать и этот слой.
+                 */
                 int bottomY =
                         Math.max(
                                 minY,
-                                groundHeight - 1
+                                groundHeight
                         );
 
                 int topY =
                         Math.min(
                                 maxWorldY,
-                                highestHeight - 1
+                                highestHeight
                         );
 
                 if (topY < bottomY) {
@@ -520,7 +538,7 @@ public final class CinematicWideWorldCorruptionManager {
                         );
 
                 int topY =
-                        groundSurfaceY - 1;
+                        groundSurfaceY;
 
                 if (topY <= level.getMinY()
                         || topY >= level.getMaxY()) {

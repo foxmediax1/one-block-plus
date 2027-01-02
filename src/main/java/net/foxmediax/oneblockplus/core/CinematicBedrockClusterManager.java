@@ -4,6 +4,11 @@ import net.foxmediax.oneblockplus.core.vfx.Vfx;
 import net.foxmediax.oneblockplus.core.vfx.ShapeSpec;
 import net.foxmediax.oneblockplus.core.vfx.Easings;
 
+import com.mojang.math.Transformation;
+
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.particles.ColorParticleOption;
@@ -73,6 +78,8 @@ public final class CinematicBedrockClusterManager {
         private final double offsetY;
         private final double offsetZ;
 
+        private Vec3 convergeStart;
+
         private ClusterPiece(
                 Display.BlockDisplay entity,
                 double offsetX,
@@ -108,6 +115,11 @@ public final class CinematicBedrockClusterManager {
         private boolean impactProcessed;
         private boolean slamStarted;
         private boolean slamFinished;
+
+        private boolean converging;
+        private int convergeTicks;
+        private int convergeDuration;
+        private Vec3 convergeTarget;
 
         private ClusterSession(
                 ServerLevel level,
@@ -493,6 +505,147 @@ public final class CinematicBedrockClusterManager {
         );
     }
 
+    /**
+     * Запускает красивое схождение скопления в маяк:
+     * блоки бедрока спиралью втягиваются в его центр
+     * и уменьшаются до полного исчезновения.
+     */
+    public static boolean convergeToBeacon(
+            ServerLevel level,
+            Vec3 target,
+            int durationTicks
+    ) {
+
+        ClusterSession session =
+                SESSIONS.get(level.dimension());
+
+        if (session == null
+                || session.pieces.isEmpty()) {
+            return false;
+        }
+
+        session.converging = true;
+        session.convergeTicks = 0;
+        session.convergeDuration =
+                Math.max(1, durationTicks);
+        session.convergeTarget = target;
+
+        for (ClusterPiece piece : session.pieces) {
+            piece.convergeStart =
+                    piece.entity.position();
+        }
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic bedrock cluster is converging into the beacon."
+        );
+
+        return true;
+    }
+
+    private static boolean updateConverge(
+            ClusterSession session
+    ) {
+
+        session.convergeTicks++;
+
+        double progress =
+                Math.clamp(
+                        session.convergeTicks
+                                / (double) session.convergeDuration,
+                        0.0D,
+                        1.0D
+                );
+
+        double eased =
+                progress * progress
+                        * (3.0D - 2.0D * progress);
+
+        double scale =
+                Math.max(0.0D, 1.0D - eased);
+
+        double spin =
+                session.convergeTicks * 0.42D;
+
+        float yaw =
+                (float) Math.toDegrees(spin);
+
+        Vec3 target =
+                session.convergeTarget;
+
+        for (ClusterPiece piece : session.pieces) {
+
+            if (piece.entity.isRemoved()) {
+                continue;
+            }
+
+            Vec3 start =
+                    piece.convergeStart != null
+                            ? piece.convergeStart
+                            : piece.entity.position();
+
+            /*
+             * Спиральное смещение вокруг линии движения,
+             * затухающее по мере приближения к маяку.
+             */
+            double angle =
+                    spin + (piece.offsetX + piece.offsetZ) * 0.6D;
+
+            double radius =
+                    (1.0D - eased) * 0.9D;
+
+            double x =
+                    start.x
+                            + (target.x - start.x) * eased
+                            + Math.cos(angle) * radius;
+
+            double y =
+                    start.y
+                            + (target.y - start.y) * eased
+                            + Math.sin(angle) * radius * 0.5D;
+
+            double z =
+                    start.z
+                            + (target.z - start.z) * eased
+                            + Math.sin(angle) * radius;
+
+            piece.entity.setPos(x, y, z);
+
+            piece.entity.setYRot(yaw);
+            piece.entity.setXRot(yaw * 0.5F);
+
+            float pieceScale =
+                    (float) scale;
+
+            piece.entity.setTransformation(
+                    new Transformation(
+                            new Vector3f(),
+                            new Quaternionf(),
+                            new Vector3f(
+                                    pieceScale,
+                                    pieceScale,
+                                    pieceScale
+                            ),
+                            new Quaternionf()
+                    )
+            );
+
+            piece.entity.needsSync = true;
+        }
+
+        if (session.convergeTicks >= session.convergeDuration) {
+
+            removePieces(session);
+
+            OneBlockPlus.LOGGER.info(
+                    "Cinematic bedrock cluster fully converged into the beacon."
+            );
+
+            return true;
+        }
+
+        return false;
+    }
+
     private static void tick(MinecraftServer server) {
 
         Iterator<Map.Entry<
@@ -517,6 +670,15 @@ public final class CinematicBedrockClusterManager {
             }
 
             session.elapsedTicks++;
+
+            if (session.converging) {
+
+                if (updateConverge(session)) {
+                    iterator.remove();
+                }
+
+                continue;
+            }
 
             if (!session.impactProcessed) {
 
@@ -1182,6 +1344,15 @@ public final class CinematicBedrockClusterManager {
 
         OneBlockPlus.LOGGER.info(
                 "Cinematic bedrock cluster slammed into the ground."
+        );
+
+        /*
+         * Сразу после повторного удара скопление
+         * преобразуется в маяк, а его блоки
+         * красиво втягиваются в маяк.
+         */
+        CinematicBedrockBeaconManager.transform(
+                session.level
         );
 
         /*

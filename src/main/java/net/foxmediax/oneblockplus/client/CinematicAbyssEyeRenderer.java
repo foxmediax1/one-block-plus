@@ -12,9 +12,9 @@ public final class CinematicAbyssEyeRenderer {
     /*
      * Временные границы на общей шкале кат-сцены.
      */
-    public static final double EYE_START_TICK = 6560.0D;
-    public static final double EYE_FULL_OPEN_TICK = 6620.0D;
-    public static final double EYE_SUCTION_START_TICK = 6620.0D;
+    public static final double EYE_START_TICK = 6640.0D;
+    public static final double EYE_FULL_OPEN_TICK = 6700.0D;
+    public static final double EYE_SUCTION_START_TICK = 6700.0D;
     public static final double EYE_END_TICK = 6780.0D;
 
     private CinematicAbyssEyeRenderer() {

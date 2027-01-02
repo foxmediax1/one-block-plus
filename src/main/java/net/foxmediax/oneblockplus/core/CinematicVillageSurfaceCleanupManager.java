@@ -239,22 +239,26 @@ public final class CinematicVillageSurfaceCleanupManager {
                             continue;
                         }
 
+                        /*
+                         * getHeight и getHighestBlockY уже возвращают
+                         * Y самого верхнего блока, поэтому без -1.
+                         */
                         int currentTopY =
                                 level.getHeight(
                                         Heightmap.Types.WORLD_SURFACE,
                                         x,
                                         z
-                                ) - 1;
+                                );
 
                         int originalTopY =
                                 CinematicWorldSurfaceCache.getHighestBlockY(
                                         level,
                                         x,
                                         z
-                                ) - 1;
+                                );
 
                         /*
-                         * Берём максимальную высоту:
+                         * Берём максимальную высоту (+2 сверху):
                          * так не останутся ни исходные постройки,
                          * ни блоки, оставшиеся после бедроковой волны.
                          */
@@ -262,7 +266,7 @@ public final class CinematicVillageSurfaceCleanupManager {
                                 Math.max(
                                         currentTopY,
                                         originalTopY
-                                );
+                                ) + 2;
 
                         maxY =
                                 Math.min(

@@ -243,7 +243,13 @@ public final class CinematicApocalypseWorldManager {
                 "Bedrock infection completed. Transforming the cluster into a beacon structure."
         );
 
-        CinematicBedrockBeaconManager.transform(level);
+        /*
+         * Маяк обычно уже создан в момент повторного удара,
+         * но на случай пропуска события создаём его здесь.
+         */
+        if (!CinematicSurfaceBeaconManager.isActive(level)) {
+            CinematicBedrockBeaconManager.transform(level);
+        }
 
         CinematicBedrockSkyfallManager.stop(level);
 
@@ -253,15 +259,10 @@ public final class CinematicApocalypseWorldManager {
                 Stage.SHATTERING;
 
         /*
-         * Сначала запускаем общее расщепление мира.
+         * Единое расщепление мира ограничено 3000 блоками
+         * во всех направлениях от центра.
          */
         CinematicFastWorldShatterManager.start(level);
-
-        /*
-         * Внешняя область разрушается параллельно:
-         * она покрывает всю высоту мира по осям X, Y и Z.
-         */
-        CinematicWideWorldShatterManager.start(level);
 
         shattering = true;
 
@@ -286,10 +287,6 @@ public final class CinematicApocalypseWorldManager {
          * пока общий менеджер не закончит работу.
          */
         if (CinematicFastWorldShatterManager.isRunning(level)) {
-            return false;
-        }
-
-        if (CinematicWideWorldShatterManager.isRunning(level)) {
             return false;
         }
 
@@ -388,62 +385,63 @@ public final class CinematicApocalypseWorldManager {
         );
     }
 
-    public static void stop(ServerLevel level) {
+    /**
+     * Мгновенно останавливает уничтожение мира.
+     *
+     * Вызывается в момент, когда камера видит кратер бездны
+     * и глаз: дальнейшее разрушение больше не нужно и не должно
+     * блокировать продолжение кат-сцены.
+     */
+    public static void forceStop(ServerLevel level) {
 
         ApocalypseSession session =
-                SESSIONS.get(level.dimension());
-
-        /*
-         * Нельзя отменять очистку, пока бедрок распространяется
-         * или пока выполняется расщепление поверхности.
-         *
-         * Завершение будет отложено до полной очистки деревни.
-         */
-        if (session != null
-                && session.stage != Stage.WAIT_DESTRUCTION) {
-
-            OneBlockPlus.LOGGER.info(
-                    "Apocalypse stop deferred: waiting for world destruction to finish."
-            );
-
-            return;
-        }
-
-        session =
                 SESSIONS.remove(level.dimension());
 
         if (session != null) {
 
             stopSession(session);
 
-        } else {
-
-            CinematicVillageSurfaceCleanupManager.stop(level);
-
-            CinematicFastWorldShatterManager.stop(level);
-
-            CinematicWideWorldShatterManager.stop(level);
-
-            CinematicWorldShatterManager.stop(level);
-
-            CinematicVoidFloorManager.stop(level);
-
-            CinematicWideWorldCorruptionManager.stopBedrock(level);
-
-            CinematicWideWorldCorruptionManager.stopSculk(level);
-
-            CinematicBedrockSkyfallManager.stop(level);
-
-            CinematicEndermanOrbitManager.stop(level);
-
-            CinematicApocalypsePulseManager.stop(level);
-
-            CinematicWorldSurfaceCache.clear(level);
-
-            shattering = false;
-
-            voidReady = false;
+            return;
         }
+
+        CinematicVillageSurfaceCleanupManager.stop(level);
+
+        CinematicFastWorldShatterManager.stop(level);
+
+        CinematicWideWorldShatterManager.stop(level);
+
+        CinematicWorldShatterManager.stop(level);
+
+        CinematicVoidFloorManager.stop(level);
+
+        CinematicWideWorldCorruptionManager.stopBedrock(level);
+
+        CinematicWideWorldCorruptionManager.stopSculk(level);
+
+        CinematicBedrockSkyfallManager.stop(level);
+
+        CinematicEndermanOrbitManager.stop(level);
+
+        CinematicApocalypsePulseManager.stop(level);
+
+        CinematicBedrockClusterManager.stop(level);
+
+        CinematicBedrockBeaconManager.clear(level);
+
+        CinematicWorldSurfaceCache.clear(level);
+
+        shattering = false;
+
+        voidReady = false;
+
+        OneBlockPlus.LOGGER.info(
+                "Apocalypse sequence force-stopped."
+        );
+    }
+
+    public static void stop(ServerLevel level) {
+
+        forceStop(level);
     }
 
     public static void stopBedrock(ServerLevel level) {

@@ -662,6 +662,10 @@ public final class CinematicDimensionManager {
             return null;
         }
 
+        if (player.isPassenger()) {
+            player.stopRiding();
+        }
+
         player.setCamera(null);
 
         player.setGameMode(
@@ -877,6 +881,10 @@ public final class CinematicDimensionManager {
         /*
          * Отключаем привязку камеры перед сменой измерения.
          */
+        if (player.isPassenger()) {
+            player.stopRiding();
+        }
+
         player.setCamera(null);
 
         player.setGameMode(

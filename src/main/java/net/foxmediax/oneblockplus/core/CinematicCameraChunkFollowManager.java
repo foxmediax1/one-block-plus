@@ -71,6 +71,15 @@ public final class CinematicCameraChunkFollowManager {
                 continue;
             }
 
+            /*
+             * Игрок привязан к камере как пассажир:
+             * его позицию каждый тик обновляет rideTick,
+             * поэтому телепортации не нужны.
+             */
+            if (player.getVehicle() == camera) {
+                continue;
+            }
+
             ServerLevel level =
                     (ServerLevel) player.level();
 

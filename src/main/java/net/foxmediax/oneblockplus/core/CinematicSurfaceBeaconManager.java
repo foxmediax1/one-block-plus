@@ -249,6 +249,20 @@ public final class CinematicSurfaceBeaconManager {
         );
 
         /*
+         * Скопление бедрока, только что ударившее по поверхности,
+         * красиво втягивается в маяк и исчезает.
+         */
+        CinematicBedrockClusterManager.convergeToBeacon(
+                level,
+                new Vec3(
+                        CENTER_X + 0.5D,
+                        platformY + 5.5D,
+                        CENTER_Z + 0.5D
+                ),
+                45
+        );
+
+        /*
          * ==========================================
          * ЭФФЕКТ ПОЯВЛЕНИЯ МАЯКА
          * ==========================================
@@ -570,6 +584,11 @@ public final class CinematicSurfaceBeaconManager {
         return session == null
                 ? level.getMinY()
                 : session.platformY;
+    }
+
+    public static boolean isActive(ServerLevel level) {
+
+        return SESSIONS.containsKey(level.dimension());
     }
 
     /*

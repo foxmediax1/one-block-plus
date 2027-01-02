@@ -264,7 +264,7 @@ public final class CinematicCameraController {
 
         serverPlayer.setDeltaMovement(Vec3.ZERO);
         serverPlayer.setGameMode(GameType.SPECTATOR);
-        serverPlayer.setCamera(cameraEntity);
+        attachPlayerToCamera(serverPlayer, cameraEntity);
 
         long sessionStartTimeNanos = System.nanoTime();
 
@@ -543,7 +543,7 @@ public final class CinematicCameraController {
 
         player.setDeltaMovement(Vec3.ZERO);
         player.setGameMode(GameType.SPECTATOR);
-        player.setCamera(cameraEntity);
+        attachPlayerToCamera(player, cameraEntity);
 
         long startTimeNanos = System.nanoTime();
         List<Keyframe> immutablePath = List.copyOf(path);
@@ -617,6 +617,8 @@ public final class CinematicCameraController {
 
         player.setDeltaMovement(Vec3.ZERO);
 
+        detachPlayerFromCamera(player);
+
         player.absSnapTo(
                 position.x,
                 position.y - session.playerEyeHeight(),
@@ -653,6 +655,45 @@ public final class CinematicCameraController {
                 "Cinematic server camera finished for {}.",
                 player.getName().getString()
         );
+    }
+
+    /**
+     * Привязывает игрока к камере как пассажира.
+     *
+     * Пока игрок сидит на камере, сервер каждый тик сам
+     * переносит его в позицию камеры (Entity.rideTick).
+     * Это заменяет постоянные телепортации и убирает дёргание.
+     */
+    private static void attachPlayerToCamera(
+            ServerPlayer player,
+            Display.BlockDisplay camera
+    ) {
+
+        if (player.isPassenger()) {
+            player.stopRiding();
+        }
+
+        player.setDeltaMovement(Vec3.ZERO);
+
+        if (player.startRiding(camera, true, false)) {
+            player.setCamera(camera);
+        } else {
+            OneBlockPlus.LOGGER.warn(
+                    "Could not attach player to cinematic camera; using setCamera only."
+            );
+
+            player.setCamera(camera);
+        }
+    }
+
+    /**
+     * Отвязывает игрока от камеры перед возвратом в обычный режим.
+     */
+    private static void detachPlayerFromCamera(ServerPlayer player) {
+
+        if (player.isPassenger()) {
+            player.stopRiding();
+        }
     }
 
     private static void removeCameraEntity(Display.BlockDisplay camera) {

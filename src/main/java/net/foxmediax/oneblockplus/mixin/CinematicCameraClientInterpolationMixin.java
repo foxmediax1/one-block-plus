@@ -75,10 +75,15 @@ public abstract class CinematicCameraClientInterpolationMixin {
             previous = current;
         }
 
+        /*
+         * setPos обнуляет предыдущую позицию (xo = x), поэтому
+         * сначала задаём текущую позицию, а затем — прошлый кадр
+         * для плавной интерполяции рендера.
+         */
+        camera.setPos(current.x, current.y, current.z);
+
         camera.xo = previous.x;
         camera.yo = previous.y;
         camera.zo = previous.z;
-
-        camera.setPos(current.x, current.y, current.z);
     }
 }

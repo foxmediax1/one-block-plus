@@ -673,13 +673,13 @@ public final class CinematicWorldShatterManager {
                 }
 
                 /*
-                 * WORLD_SURFACE возвращает позицию над верхним блоком.
-                 * Поэтому очищаем до highestSurfaceY - 1.
+                 * getHighestBlockY возвращает Y верхнего блока,
+                 * поэтому очищаем включительно до highestSurfaceY.
                  */
                 int chunkClearMaxY =
                         Math.min(
                                 maxY,
-                                highestSurfaceY - 1
+                                highestSurfaceY
                         );
 
                 if (chunkClearMaxY < minY) {

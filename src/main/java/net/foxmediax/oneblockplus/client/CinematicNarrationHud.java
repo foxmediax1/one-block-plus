@@ -105,8 +105,18 @@ public final class CinematicNarrationHud {
      * во всю его ширину и засасывает камеру к себе.
      */
 
-    private static final int ABYSS_EYE_START_TICK = 6560;
-    private static final int ABYSS_SUCTION_START_TICK = 6620;
+    /*
+     * В момент, когда камера переносится к кратеру бездны,
+     * уничтожение мира мгновенно останавливается.
+     */
+    private static final int ABYSS_DESTRUCTION_STOP_TICK = 6560;
+
+    /*
+     * Глаз открывается уже после того, как камера
+     * оказалась над кратером и начала к нему приближаться.
+     */
+    private static final int ABYSS_EYE_START_TICK = 6640;
+    private static final int ABYSS_SUCTION_START_TICK = 6700;
 
     /*
      * Переход в чёрный экран после засасывания.
@@ -245,6 +255,7 @@ public final class CinematicNarrationHud {
     /*
      * Состояние кратера бездны.
      */
+    private static boolean abyssCraterStarted;
     private static boolean abyssEyeStarted;
     private static boolean abyssSuctionStarted;
 
@@ -308,6 +319,7 @@ public final class CinematicNarrationHud {
             worldShatterStarted = false;
             bedrockClusterStopped = false;
 
+            abyssCraterStarted = false;
             abyssEyeStarted = false;
             abyssSuctionStarted = false;
             voidThunderStarted = false;
@@ -618,6 +630,23 @@ public final class CinematicNarrationHud {
              * КРАТЕР БЕЗДНЫ И ДЕМОНИЧЕСКИЙ ГЛАЗ
              * ==============================================
              */
+
+            if (!abyssCraterStarted
+                    && elapsedTicks >= ABYSS_DESTRUCTION_STOP_TICK) {
+
+                abyssCraterStarted = true;
+
+                /*
+                 * Камера уже видит кратер бездны:
+                 * прекращаем разрушение мира, чтобы оно
+                 * не блокировало продолжение кат-сцены.
+                 */
+                stopWorldShatter();
+
+                OneBlockPlus.LOGGER.info(
+                        "Cinematic world destruction stopped at the abyss crater."
+                );
+            }
 
             if (!abyssEyeStarted
                     && elapsedTicks >= ABYSS_EYE_START_TICK) {
