@@ -37,6 +37,7 @@ import net.foxmediax.oneblockplus.core.CinematicWorldShatterManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockClusterManager;
 import net.foxmediax.oneblockplus.core.CinematicSculkSpreadManager;
 import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
+import net.foxmediax.oneblockplus.core.CinematicFinaleDimensionManager;
 import net.foxmediax.oneblockplus.core.CinematicUnderworldCleanupManager;
 
 import org.slf4j.Logger;
@@ -160,6 +161,8 @@ public class OneBlockPlus implements ModInitializer {
 		 */
 
 		CinematicOneBlockAnimationManager.register();
+
+		CinematicFinaleDimensionManager.register();
 
 		LOGGER.info(
 				"One Block+ initialized."

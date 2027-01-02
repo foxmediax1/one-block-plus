@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,10 +13,12 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.core.CinematicDimensionManager;
+import net.foxmediax.oneblockplus.core.CinematicFinaleDimensionManager;
 import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
 import net.foxmediax.oneblockplus.core.CinematicWorldBuildManager;
 
@@ -344,12 +347,15 @@ public final class CinematicCameraController {
 
             if (pose == null) {
 
-                if (player.level().dimension().equals(
+                ResourceKey<Level> playerDimension =
+                        player.level().dimension();
+
+                if (playerDimension.equals(
                         CinematicDimensionManager.DIMENSION_KEY
                 )) {
 
                     CameraSession finaleSession =
-                            startMainWorldFinale(player, session);
+                            startFinaleDimensionFinale(player, session);
 
                     if (finaleSession != null) {
                         entry.setValue(finaleSession);
@@ -368,6 +374,20 @@ public final class CinematicCameraController {
 
                 finishSession(player, session, finalPose);
                 iterator.remove();
+
+                /*
+                 * Финальная сцена в отдельном измерении завершена:
+                 * отключаем измерения кат-сцены, освобождая память
+                 * клиента и сервера.
+                 */
+                if (playerDimension.equals(
+                        CinematicDimensionManager.FINALE_DIMENSION_KEY
+                )) {
+
+                    CinematicDimensionManager
+                            .disableCinematicDimensions(server);
+                }
+
                 continue;
             }
 
@@ -474,27 +494,30 @@ public final class CinematicCameraController {
     }
 
     /**
-     * Переключает камеру в Overworld и запускает финальный маршрут к стартовому блоку.
+     * Переключает камеру в отдельное измерение oneblock_finale
+     * и запускает финальный маршрут вокруг одиночного блока.
      */
-    private static CameraSession startMainWorldFinale(
+    private static CameraSession startFinaleDimensionFinale(
             ServerPlayer player,
             CameraSession previousSession
     ) {
 
-        ServerLevel mainLevel =
-                CinematicDimensionManager.beginMainWorldFinale(player);
+        ServerLevel finaleLevel =
+                CinematicDimensionManager.beginFinaleDimension(player);
 
-        if (mainLevel == null) {
+        if (finaleLevel == null) {
             removeCameraEntity(previousSession.cameraEntity());
             return null;
         }
 
         removeCameraEntity(previousSession.cameraEntity());
 
-        List<Keyframe> path = createMainWorldFinalePath();
+        CinematicFinaleDimensionManager.start(finaleLevel);
+
+        List<Keyframe> path = createFinaleDimensionPath();
 
         Display.BlockDisplay cameraEntity =
-                new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, mainLevel);
+                new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, finaleLevel);
 
         CameraPose initialPose = toPose(path.get(0));
 
@@ -503,13 +526,15 @@ public final class CinematicCameraController {
         cameraEntity.setXRot(initialPose.pitch());
         cameraEntity.setNoGravity(true);
 
-        if (!mainLevel.addFreshEntity(cameraEntity)) {
+        if (!finaleLevel.addFreshEntity(cameraEntity)) {
 
             cameraEntity.discard();
 
             OneBlockPlus.LOGGER.error(
-                    "Could not create the main-world finale camera."
+                    "Could not create the finale dimension camera."
             );
+
+            CinematicFinaleDimensionManager.stop(finaleLevel);
 
             CinematicDimensionManager.finishCinematicSession(player);
             requestClientRestore();
@@ -528,7 +553,8 @@ public final class CinematicCameraController {
         cameraAnchorEntityId = cameraEntity.getId();
 
         OneBlockPlus.LOGGER.info(
-                "Main-world finale camera started. Duration: 820 ticks."
+                "Finale dimension camera started. Duration: {} ticks.",
+                CinematicFinaleDimensionManager.TOTAL_DURATION_TICKS
         );
 
         return new CameraSession(
@@ -540,19 +566,29 @@ public final class CinematicCameraController {
         );
     }
 
-    private static List<Keyframe> createMainWorldFinalePath() {
+    /**
+     * Маршрут финальной сцены: плавный облёт одиночного блока
+     * и удержание кадра во время белого экрана после молнии.
+     */
+    private static List<Keyframe> createFinaleDimensionPath() {
 
-        Vec3 blockCenter = new Vec3(0.5D, 61.5D, 0.5D);
-        Vec3 openingPosition = new Vec3(17.0D, 76.0D, 18.0D);
-        Vec3 middlePosition = new Vec3(12.0D, 70.0D, 12.0D);
-        Vec3 closePosition = new Vec3(7.5D, 66.5D, 8.5D);
+        Vec3 blockCenter = new Vec3(
+                CinematicFinaleDimensionManager.SCENE_X,
+                CinematicFinaleDimensionManager.SCENE_Y + 0.7D,
+                CinematicFinaleDimensionManager.SCENE_Z
+        );
+
+        Vec3 openingPosition = new Vec3(11.5D, 205.0D, 11.5D);
+        Vec3 orbitA = new Vec3(10.0D, 204.2D, -4.0D);
+        Vec3 orbitB = new Vec3(0.5D, 203.6D, -9.5D);
+        Vec3 orbitC = new Vec3(-8.5D, 203.0D, -4.5D);
 
         return List.of(
                 new Keyframe(openingPosition, blockCenter, 0),
-                new Keyframe(openingPosition, blockCenter, 20),
-                new Keyframe(middlePosition, blockCenter, 160),
-                new Keyframe(closePosition, blockCenter, 160),
-                new Keyframe(closePosition, blockCenter, 480)
+                new Keyframe(orbitA, blockCenter, 100),
+                new Keyframe(orbitB, blockCenter, 100),
+                new Keyframe(orbitC, blockCenter, 100),
+                new Keyframe(orbitC, blockCenter, 100)
         );
     }
 
@@ -597,9 +633,15 @@ public final class CinematicCameraController {
             player.setGameMode(session.previousGameType());
         }
 
-        CinematicOneBlockAnimationManager.stop(
-                (ServerLevel) camera.level()
-        );
+        ServerLevel cameraLevel = (ServerLevel) camera.level();
+
+        if (cameraLevel.dimension().equals(
+                CinematicDimensionManager.FINALE_DIMENSION_KEY
+        )) {
+            CinematicFinaleDimensionManager.stop(cameraLevel);
+        }
+
+        CinematicOneBlockAnimationManager.stop(cameraLevel);
 
         removeCameraEntity(camera);
 

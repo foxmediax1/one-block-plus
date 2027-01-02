@@ -42,8 +42,11 @@ public final class CinematicVillageRoutePlanner {
 
     /**
      * Создаёт маршрут первой части сцены в cinematic_world.
-     * Его длительность — 6560 тиков. Финальные 820 тиков
-     * обрабатываются отдельным маршрутом контроллера в Overworld.
+     * Его длительность — 6960 тиков: в конце камера смотрит
+     * в кратер бездны, засасывается в демонический глаз и
+     * удерживается там во время чёрного экрана. Финальная сцена
+     * с одиночным блоком обрабатывается отдельным маршрутом
+     * контроллера в измерении oneblock_finale.
      */
     public static List<CinematicCameraController.Keyframe> adapt(
             ServerLevel level
@@ -604,6 +607,73 @@ public final class CinematicVillageRoutePlanner {
                 220
         );
 
+        /*
+         * ==================================================
+         * 05:28–05:31 (6560–6620). Резкий переход к кратеру
+         * бездны: камера смотрит вниз, где открывается глаз.
+         * ==================================================
+         */
+        Vec3 abyssEyeCenter =
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY - 28.0D,
+                        ANCHOR_Z + 0.5D
+                );
+
+        route.cut(
+                new Vec3(
+                        ANCHOR_X + 44.0D,
+                        bedrockGroundY + 30.0D,
+                        ANCHOR_Z + 44.0D
+                ),
+                abyssEyeCenter
+        );
+
+        route.move(
+                new Vec3(
+                        ANCHOR_X + 30.0D,
+                        bedrockGroundY + 14.0D,
+                        ANCHOR_Z + 30.0D
+                ),
+                abyssEyeCenter,
+                60
+        );
+
+        /*
+         * ==================================================
+         * 05:31–05:39 (6620–6780). Глаз раскрывается
+         * и засасывает камеру к себе.
+         * ==================================================
+         */
+        route.move(
+                new Vec3(
+                        ANCHOR_X + 14.0D,
+                        bedrockGroundY - 6.0D,
+                        ANCHOR_Z + 14.0D
+                ),
+                abyssEyeCenter,
+                60
+        );
+
+        route.move(
+                abyssEyeCenter.add(0.0D, 2.0D, 0.0D),
+                abyssEyeCenter,
+                100
+        );
+
+        /*
+         * ==================================================
+         * 05:39–05:56 (6780–6960). Чёрный экран:
+         * камера удерживается в центре глаза,
+         * звучит реплика рассказчика.
+         * ==================================================
+         */
+        route.move(
+                abyssEyeCenter.add(0.0D, 2.0D, 0.0D),
+                abyssEyeCenter,
+                180
+        );
+
         List<CinematicCameraController.Keyframe> frames =
                 route.build();
 
@@ -615,9 +685,9 @@ public final class CinematicVillageRoutePlanner {
                 totalDuration / 20
         );
 
-        if (totalDuration != 6560) {
+        if (totalDuration != 6960) {
             OneBlockPlus.LOGGER.warn(
-                    "Cinematic route duration differs from the expected 6560 ticks: {}.",
+                    "Cinematic route duration differs from the expected 6960 ticks: {}.",
                     totalDuration
             );
         }

@@ -31,7 +31,7 @@ public abstract class CinematicCameraBlackoutRouteMixin {
             oneblockplus$DISASTER_START_TICK - oneblockplus$BLACKOUT_START_TICK;
 
     @Unique
-    private static final int oneblockplus$EXPECTED_DURATION = 6560;
+    private static final int oneblockplus$EXPECTED_DURATION = 6960;
 
     @Inject(
             method = "adapt(Lnet/minecraft/server/level/ServerLevel;)Ljava/util/List;",

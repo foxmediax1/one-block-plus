@@ -16,8 +16,8 @@ import net.foxmediax.oneblockplus.OneBlockPlus;
 import net.foxmediax.oneblockplus.core.CinematicMeteorManager;
 import net.foxmediax.oneblockplus.core.CinematicEndermanRampageManager;
 import net.foxmediax.oneblockplus.core.CinematicBedrockClusterManager;
-import net.foxmediax.oneblockplus.core.CinematicOneBlockAnimationManager;
 import net.foxmediax.oneblockplus.core.CinematicApocalypseWorldManager;
+import net.foxmediax.oneblockplus.core.CinematicFinaleDimensionManager;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -98,35 +98,38 @@ public final class CinematicNarrationHud {
 
     /*
      * ==================================================
-     * ПЕРЕХОД В ПУСТОТУ
+     * КРАТЕР БЕЗДНЫ И ДЕМОНИЧЕСКИЙ ГЛАЗ
      * ==================================================
      *
-     * Камера заканчивает падение на отметке 6500.
-     * Затем появляется затемнение перед показом блока.
+     * Камера подлетает к кратеру бездны, глаз открывается
+     * во всю его ширину и засасывает камеру к себе.
      */
 
-    private static final int VOID_FADE_START_TICK = 6500;
-    private static final int VOID_FADE_DURATION_TICKS = 40;
-    private static final int VOID_HOLD_END_TICK = 6580;
-    private static final int VOID_REVEAL_DURATION_TICKS = 40;
+    private static final int ABYSS_EYE_START_TICK = 6560;
+    private static final int ABYSS_SUCTION_START_TICK = 6620;
+
+    /*
+     * Переход в чёрный экран после засасывания.
+     * Чёрный экран держится 10 секунд, внутри него
+     * появляется реплика рассказчика.
+     */
+    private static final int ABYSS_BLACK_FADE_START_TICK = 6740;
+    private static final int ABYSS_BLACK_FULL_TICK = 6780;
+    private static final int ABYSS_BLACK_HOLD_END_TICK = 6960;
+    private static final int ABYSS_BLACK_REVEAL_TICKS = 20;
 
     /*
      * ==================================================
-     * ОДИНОЧНЫЙ БЛОК
+     * ФИНАЛЬНЫЙ БЕЛЫЙ ЭКРАН
      * ==================================================
+     *
+     * Запускается молнией в камере в измерении oneblock_finale.
+     * Удерживается 5 секунд, после чего игрок возвращается
+     * в основной мир.
      */
 
-    private static final int ONE_BLOCK_REVEAL_START_TICK = 6580;
-
-    /*
-     * ==================================================
-     * ФИНАЛЬНАЯ МОЛНИЯ
-     * ==================================================
-     */
-
-    private static final int FINAL_TRANSITION_START_TICK = 7260;
-    private static final int FINAL_FLASH_DURATION_TICKS = 120;
-    private static final int FINAL_REVEAL_DURATION_TICKS = 20;
+    private static final int FINAL_WHITE_HOLD_TICKS = 100;
+    private static final int FINAL_WHITE_REVEAL_TICKS = 20;
 
     /*
      * ==================================================
@@ -200,27 +203,9 @@ public final class CinematicNarrationHud {
                     ),
 
                     new NarrationCue(
-                            6780,
-                            6860,
-                            "Хм.... Так то лучше будет!"
-                    ),
-
-                    new NarrationCue(
-                            6860,
-                            6940,
-                            "Но.... что-то тут не хватает?"
-                    ),
-
-                    new NarrationCue(
-                            7020,
-                            7100,
-                            "...."
-                    ),
-
-                    new NarrationCue(
-                            7180,
-                            7260,
-                            "Ноч, выпускай!"
+                            6820,
+                            6920,
+                            "Нет, так дело не пойдёт!"
                     )
             );
 
@@ -258,9 +243,10 @@ public final class CinematicNarrationHud {
     private static boolean bedrockClusterStopped;
 
     /*
-     * Состояние одиночного блока.
+     * Состояние кратера бездны.
      */
-    private static boolean oneBlockRevealStarted;
+    private static boolean abyssEyeStarted;
+    private static boolean abyssSuctionStarted;
 
     /*
      * Состояние звуков.
@@ -271,14 +257,6 @@ public final class CinematicNarrationHud {
      * Измерение текущей кат-сцены.
      */
     private static ResourceKey<Level> sceneDimensionKey;
-
-    /*
-     * Финальная вспышка.
-     */
-    private static boolean finalTransitionTriggered;
-
-    private static long finalTransitionStartNanos;
-    private static long finalTransitionRevealStartNanos;
 
     private CinematicNarrationHud() {
     }
@@ -330,15 +308,11 @@ public final class CinematicNarrationHud {
             worldShatterStarted = false;
             bedrockClusterStopped = false;
 
-            oneBlockRevealStarted = false;
+            abyssEyeStarted = false;
+            abyssSuctionStarted = false;
             voidThunderStarted = false;
 
             nextMeteorWaveTick = 0;
-
-            finalTransitionTriggered = false;
-
-            finalTransitionStartNanos = 0L;
-            finalTransitionRevealStartNanos = 0L;
 
             Minecraft client =
                     Minecraft.getInstance();
@@ -641,51 +615,37 @@ public final class CinematicNarrationHud {
 
             /*
              * ==============================================
-             * ОДИНОЧНЫЙ БЛОК
+             * КРАТЕР БЕЗДНЫ И ДЕМОНИЧЕСКИЙ ГЛАЗ
              * ==============================================
              */
 
-            if (!oneBlockRevealStarted
-                    && elapsedTicks >= ONE_BLOCK_REVEAL_START_TICK) {
+            if (!abyssEyeStarted
+                    && elapsedTicks >= ABYSS_EYE_START_TICK) {
 
-                oneBlockRevealStarted = true;
+                abyssEyeStarted = true;
 
                 executeServerCommands(
-                        "function one-block-plus:cinematic/intro/reveal_one_block"
+                        "playsound minecraft:entity.ender_dragon.growl master @a -18 40 0 4 0.45",
+                        "playsound minecraft:entity.wither.spawn master @a -18 40 0 2 0.5"
                 );
 
-                startOneBlockAnimation();
-
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic One Block reveal started."
+                        "Cinematic abyss eye started opening."
                 );
             }
 
-            /*
-             * ==============================================
-             * ФИНАЛЬНАЯ МОЛНИЯ
-             * ==============================================
-             */
+            if (!abyssSuctionStarted
+                    && elapsedTicks >= ABYSS_SUCTION_START_TICK) {
 
-            if (!finalTransitionTriggered
-                    && elapsedTicks >= FINAL_TRANSITION_START_TICK) {
-
-                finalTransitionTriggered = true;
-
-                finalTransitionStartNanos =
-                        System.nanoTime();
-
-                /*
-                 * Останавливаем очистку областей и распространение.
-                 */
-                stopWorldShatter();
+                abyssSuctionStarted = true;
 
                 executeServerCommands(
-                        "function one-block-plus:cinematic/intro/reveal_one_block_finale"
+                        "playsound minecraft:entity.ender_dragon.death master @a -18 35 0 4 0.6",
+                        "playsound minecraft:entity.portal.travel master @a -18 35 0 3 0.5"
                 );
 
                 OneBlockPlus.LOGGER.info(
-                        "Cinematic final lightning flash started. World destruction and corruption stopped."
+                        "Cinematic abyss eye started sucking the camera."
                 );
             }
         }
@@ -716,24 +676,12 @@ public final class CinematicNarrationHud {
             stopSculkSpread();
 
             stopWorldShatter();
-            stopOneBlockAnimation();
 
             if (disasterStarted) {
 
                 executeServerCommands(
                         "function one-block-plus:cinematic/intro/disaster_cleanup"
                 );
-            }
-
-            if (finalTransitionTriggered) {
-
-                finalTransitionRevealStartNanos =
-                        System.nanoTime();
-
-            } else {
-
-                finalTransitionStartNanos = 0L;
-                finalTransitionRevealStartNanos = 0L;
             }
 
             sceneStartTimeNanos = 0L;
@@ -910,26 +858,6 @@ public final class CinematicNarrationHud {
 
     /*
      * ==================================================
-     * АНИМАЦИЯ ОДИНОЧНОГО БЛОКА
-     * ==================================================
-     */
-
-    private static void startOneBlockAnimation() {
-
-        runOnSceneLevel(
-                CinematicOneBlockAnimationManager::start
-        );
-    }
-
-    private static void stopOneBlockAnimation() {
-
-        runOnSceneLevel(
-                CinematicOneBlockAnimationManager::stop
-        );
-    }
-
-    /*
-     * ==================================================
      * КОМАНДЫ СЕРВЕРА
      * ==================================================
      */
@@ -1031,6 +959,18 @@ public final class CinematicNarrationHud {
                 (System.nanoTime() - startTime)
                         / NANOS_PER_TICK;
 
+        /*
+         * Демонический глаз в кратере бездны
+         * рисуется под затемнением, чтобы чёрный экран
+         * плавно перекрыл его.
+         */
+        CinematicAbyssEyeRenderer.render(
+                graphics,
+                screenWidth,
+                screenHeight,
+                elapsedTicks
+        );
+
         int blackAlpha =
                 calculateBlackAlpha(elapsedTicks);
 
@@ -1089,7 +1029,11 @@ public final class CinematicNarrationHud {
     }
 
     /**
-     * Финальная белая вспышка.
+     * Финальный белый экран после молнии в камеру.
+     *
+     * Запускается серверным менеджером финального измерения.
+     * Удерживается 5 секунд, после чего плавно исчезает,
+     * когда игрок уже возвращён в основной мир.
      */
     private static void renderFinalTransition(
             GuiGraphicsExtractor graphics,
@@ -1097,44 +1041,31 @@ public final class CinematicNarrationHud {
             int screenHeight
     ) {
 
-        long transitionStart =
-                finalTransitionStartNanos;
+        long whiteStart =
+                CinematicFinaleDimensionManager
+                        .getFinalWhiteStartNanos();
 
-        if (transitionStart <= 0L) {
+        if (whiteStart <= 0L) {
             return;
         }
 
-        long revealStart =
-                finalTransitionRevealStartNanos;
+        double elapsedTicks =
+                (System.nanoTime() - whiteStart)
+                        / NANOS_PER_TICK;
 
         int whiteAlpha;
 
-        /*
-         * До возврата игрока в основной мир
-         * белый экран остаётся полностью непрозрачным.
-         */
-        if (revealStart <= 0L) {
+        if (elapsedTicks < FINAL_WHITE_HOLD_TICKS) {
 
             whiteAlpha = 255;
 
-        } else {
-
-            double revealTicks =
-                    (System.nanoTime() - revealStart)
-                            / NANOS_PER_TICK;
-
-            if (revealTicks >= FINAL_REVEAL_DURATION_TICKS) {
-
-                finalTransitionStartNanos = 0L;
-                finalTransitionRevealStartNanos = 0L;
-                finalTransitionTriggered = false;
-
-                return;
-            }
+        } else if (elapsedTicks
+                < FINAL_WHITE_HOLD_TICKS + FINAL_WHITE_REVEAL_TICKS) {
 
             double progress =
                     Math.clamp(
-                            revealTicks / FINAL_REVEAL_DURATION_TICKS,
+                            (elapsedTicks - FINAL_WHITE_HOLD_TICKS)
+                                    / FINAL_WHITE_REVEAL_TICKS,
                             0.0D,
                             1.0D
                     );
@@ -1144,6 +1075,12 @@ public final class CinematicNarrationHud {
                             255.0D
                                     * (1.0D - smoothStep(progress))
                     );
+
+        } else {
+
+            CinematicFinaleDimensionManager.clearFinalWhiteScreen();
+
+            return;
         }
 
         if (whiteAlpha > 0) {
@@ -1220,55 +1157,55 @@ public final class CinematicNarrationHud {
         }
 
         /*
-         * Второе затемнение после исчезновения мира
-         * и завершения падения камеры.
+         * Второе затемнение: после того как демонический глаз
+         * засосал камеру, экран уходит в чёрный на 10 секунд.
          */
 
-        int voidAlpha;
+        int abyssAlpha;
 
-        int voidFadeEnd =
-                VOID_FADE_START_TICK
-                        + VOID_FADE_DURATION_TICKS;
+        int abyssFadeDuration =
+                ABYSS_BLACK_FULL_TICK
+                        - ABYSS_BLACK_FADE_START_TICK;
 
-        int voidRevealEnd =
-                VOID_HOLD_END_TICK
-                        + VOID_REVEAL_DURATION_TICKS;
+        int abyssRevealEnd =
+                ABYSS_BLACK_HOLD_END_TICK
+                        + ABYSS_BLACK_REVEAL_TICKS;
 
-        if (elapsedTicks < VOID_FADE_START_TICK) {
+        if (elapsedTicks < ABYSS_BLACK_FADE_START_TICK) {
 
-            voidAlpha = 0;
+            abyssAlpha = 0;
 
-        } else if (elapsedTicks <= voidFadeEnd) {
+        } else if (elapsedTicks <= ABYSS_BLACK_FULL_TICK) {
 
             double progress =
                     Math.clamp(
-                            (elapsedTicks - VOID_FADE_START_TICK)
-                                    / VOID_FADE_DURATION_TICKS,
+                            (elapsedTicks - ABYSS_BLACK_FADE_START_TICK)
+                                    / abyssFadeDuration,
                             0.0D,
                             1.0D
                     );
 
-            voidAlpha =
+            abyssAlpha =
                     (int) (
                             BLACK_SCREEN_ALPHA
                                     * smoothStep(progress)
                     );
 
-        } else if (elapsedTicks < VOID_HOLD_END_TICK) {
+        } else if (elapsedTicks < ABYSS_BLACK_HOLD_END_TICK) {
 
-            voidAlpha = BLACK_SCREEN_ALPHA;
+            abyssAlpha = BLACK_SCREEN_ALPHA;
 
-        } else if (elapsedTicks < voidRevealEnd) {
+        } else if (elapsedTicks < abyssRevealEnd) {
 
             double progress =
                     Math.clamp(
-                            (elapsedTicks - VOID_HOLD_END_TICK)
-                                    / VOID_REVEAL_DURATION_TICKS,
+                            (elapsedTicks - ABYSS_BLACK_HOLD_END_TICK)
+                                    / ABYSS_BLACK_REVEAL_TICKS,
                             0.0D,
                             1.0D
                     );
 
-            voidAlpha =
+            abyssAlpha =
                     (int) (
                             BLACK_SCREEN_ALPHA
                                     * (1.0D - smoothStep(progress))
@@ -1276,12 +1213,12 @@ public final class CinematicNarrationHud {
 
         } else {
 
-            voidAlpha = 0;
+            abyssAlpha = 0;
         }
 
         return Math.max(
                 initialAlpha,
-                voidAlpha
+                abyssAlpha
         );
     }
 

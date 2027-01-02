@@ -13,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.Level;
@@ -20,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
 
+import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -35,6 +37,15 @@ public final class CinematicDimensionManager {
                     Identifier.fromNamespaceAndPath(
                             OneBlockPlus.MOD_ID,
                             "cinematic_world"
+                    )
+            );
+
+    public static final ResourceKey<Level> FINALE_DIMENSION_KEY =
+            ResourceKey.create(
+                    Registries.DIMENSION,
+                    Identifier.fromNamespaceAndPath(
+                            OneBlockPlus.MOD_ID,
+                            "oneblock_finale"
                     )
             );
 
@@ -614,12 +625,12 @@ public final class CinematicDimensionManager {
 
     /**
      * Переводит игрока из отдельного измерения кат-сцены
-     * в основной мир для финального показа одиночного блока.
+     * в отдельное измерение финального показа одиночного блока.
      *
      * Сохранённая точка возврата и признак приветственного
-     * вступления остаются в картах до завершения финального маршрута.
+     * вступления остаются в картах до завершения финальной сцены.
      */
-    public static ServerLevel beginMainWorldFinale(
+    public static ServerLevel beginFinaleDimension(
             ServerPlayer player
     ) {
 
@@ -629,7 +640,7 @@ public final class CinematicDimensionManager {
         if (!cinematicLevel.dimension().equals(DIMENSION_KEY)) {
 
             OneBlockPlus.LOGGER.warn(
-                    "Cannot start the main-world finale outside cinematic_world."
+                    "Cannot start the finale scene outside cinematic_world."
             );
 
             return null;
@@ -638,16 +649,18 @@ public final class CinematicDimensionManager {
         MinecraftServer server =
                 cinematicLevel.getServer();
 
-        ServerLevel mainLevel =
-                server.overworld();
+        ServerLevel finaleLevel =
+                server.getLevel(FINALE_DIMENSION_KEY);
 
-        cleanupCinematicWorld(
-                cinematicLevel
-        );
+        if (finaleLevel == null) {
 
-        CinematicOneBlockAnimationManager.stop(
-                mainLevel
-        );
+            OneBlockPlus.LOGGER.error(
+                    "Finale dimension {} is not available.",
+                    FINALE_DIMENSION_KEY.identifier()
+            );
+
+            return null;
+        }
 
         player.setCamera(null);
 
@@ -656,13 +669,13 @@ public final class CinematicDimensionManager {
         );
 
         player.teleportTo(
-                mainLevel,
-                0.5D,
-                61.3D,
-                0.5D,
+                finaleLevel,
+                CinematicFinaleDimensionManager.SCENE_X,
+                CinematicFinaleDimensionManager.SCENE_Y + 1.0D,
+                CinematicFinaleDimensionManager.SCENE_Z,
                 Set.of(),
                 90.0F,
-                50.0F,
+                35.0F,
                 true
         );
 
@@ -671,11 +684,131 @@ public final class CinematicDimensionManager {
         );
 
         OneBlockPlus.LOGGER.info(
-                "Player {} entered the main-world cinematic finale.",
+                "Player {} entered the finale cinematic dimension.",
                 player.getName().getString()
         );
 
-        return mainLevel;
+        return finaleLevel;
+    }
+
+    /**
+     * Полностью отключает измерения, которые использовались
+     * только для кат-сцены: останавливает их системы, освобождает
+     * принудительно загруженные чанки, закрывает уровень и убирает
+     * его из списка измерений сервера.
+     *
+     * Это освобождает память клиента и сервера после завершения
+     * кат-сцены и повышает FPS в основном мире.
+     */
+    public static void disableCinematicDimensions(
+            MinecraftServer server
+    ) {
+
+        if (server == null) {
+            return;
+        }
+
+        disableFinaleDimension(server);
+        disableCinematicWorld(server);
+    }
+
+    private static void disableFinaleDimension(
+            MinecraftServer server
+    ) {
+
+        ServerLevel finaleLevel =
+                server.getLevel(FINALE_DIMENSION_KEY);
+
+        if (finaleLevel == null) {
+            return;
+        }
+
+        CinematicFinaleDimensionManager.stop(finaleLevel);
+
+        releaseForcedChunks(finaleLevel);
+        closeAndRemoveLevel(server, finaleLevel);
+    }
+
+    private static void disableCinematicWorld(
+            MinecraftServer server
+    ) {
+
+        ServerLevel cinematicLevel =
+                server.getLevel(DIMENSION_KEY);
+
+        if (cinematicLevel == null) {
+            return;
+        }
+
+        cleanupCinematicWorld(cinematicLevel);
+
+        releaseForcedChunks(cinematicLevel);
+        closeAndRemoveLevel(server, cinematicLevel);
+    }
+
+    private static void releaseForcedChunks(
+            ServerLevel level
+    ) {
+
+        long[] forcedChunks =
+                level.getForceLoadedChunks().toLongArray();
+
+        for (long packed : forcedChunks) {
+
+            level.setChunkForced(
+                    ChunkPos.getX(packed),
+                    ChunkPos.getZ(packed),
+                    false
+            );
+        }
+    }
+
+    private static void closeAndRemoveLevel(
+            MinecraftServer server,
+            ServerLevel level
+    ) {
+
+        ResourceKey<Level> dimensionKey =
+                level.dimension();
+
+        try {
+            level.close();
+        } catch (Exception exception) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Could not close cinematic dimension {}.",
+                    dimensionKey.identifier(),
+                    exception
+            );
+        }
+
+        try {
+
+            Field levelsField =
+                    MinecraftServer.class.getDeclaredField("levels");
+
+            levelsField.setAccessible(true);
+
+            Object value =
+                    levelsField.get(server);
+
+            if (value instanceof Map<?, ?> levels) {
+                levels.remove(dimensionKey);
+            }
+
+        } catch (ReflectiveOperationException exception) {
+
+            OneBlockPlus.LOGGER.error(
+                    "Could not remove cinematic dimension {} from the server.",
+                    dimensionKey.identifier(),
+                    exception
+            );
+        }
+
+        OneBlockPlus.LOGGER.info(
+                "Cinematic dimension {} disabled and unloaded.",
+                dimensionKey.identifier()
+        );
     }
 
     /**

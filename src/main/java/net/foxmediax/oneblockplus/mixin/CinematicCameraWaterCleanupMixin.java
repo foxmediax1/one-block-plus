@@ -8,7 +8,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.phys.Vec3;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -30,8 +29,6 @@ public abstract class CinematicCameraWaterCleanupMixin {
             MinecraftServer server,
             UUID playerId,
             GameType originalGameType,
-            Vec3 initialPosition,
-            Vec3 initialLookAt,
             CallbackInfo ci
     ) {
 
@@ -73,9 +70,7 @@ public abstract class CinematicCameraWaterCleanupMixin {
                 () -> oneblockplus$invokeStartCameraSession(
                         server,
                         playerId,
-                        originalGameType,
-                        initialPosition,
-                        initialLookAt
+                        originalGameType
                 )
         );
     }
@@ -88,9 +83,7 @@ public abstract class CinematicCameraWaterCleanupMixin {
     private static void oneblockplus$invokeStartCameraSession(
             MinecraftServer server,
             UUID playerId,
-            GameType originalGameType,
-            Vec3 initialPosition,
-            Vec3 initialLookAt
+            GameType originalGameType
     ) {
 
         throw new AssertionError(

@@ -257,6 +257,12 @@ public final class CinematicApocalypseWorldManager {
          */
         CinematicFastWorldShatterManager.start(level);
 
+        /*
+         * Внешняя область разрушается параллельно:
+         * она покрывает всю высоту мира по осям X, Y и Z.
+         */
+        CinematicWideWorldShatterManager.start(level);
+
         shattering = true;
 
         OneBlockPlus.LOGGER.info(
@@ -280,6 +286,10 @@ public final class CinematicApocalypseWorldManager {
          * пока общий менеджер не закончит работу.
          */
         if (CinematicFastWorldShatterManager.isRunning(level)) {
+            return false;
+        }
+
+        if (CinematicWideWorldShatterManager.isRunning(level)) {
             return false;
         }
 
