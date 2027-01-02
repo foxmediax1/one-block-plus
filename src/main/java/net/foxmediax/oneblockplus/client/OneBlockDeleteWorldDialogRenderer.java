@@ -60,6 +60,15 @@ public final class OneBlockDeleteWorldDialogRenderer {
             return;
         }
 
+        // Полностью заменяем стандартный 3D-фон фирменной сценой One Block+.
+        // Вызов выполняется после ванильной отрисовки extractBackground,
+        // поэтому непрозрачная пиксельная сцена перекрывает панораму мира.
+        OneBlockMenuBackground.render(
+                screen,
+                graphics,
+                OneBlockMenuBackground.Scene.CHERRY_GROVE
+        );
+
         long now = OneBlockUiAnimations.nowMillis();
         float appear = OneBlockUiAnimations.progress(screen);
 
@@ -312,10 +321,10 @@ public final class OneBlockDeleteWorldDialogRenderer {
 
         int frameColor = active
                 ? OneBlockUiAnimations.blend(
-                        base,
-                        bright,
-                        highlighted ? 0.28F + pulse * 0.62F : 0.12F
-                )
+                base,
+                bright,
+                highlighted ? 0.28F + pulse * 0.62F : 0.12F
+        )
                 : 0xFF414B3A;
 
         frameColor = OneBlockUiAnimations.multiplyAlpha(
