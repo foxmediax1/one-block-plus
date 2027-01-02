@@ -76,6 +76,16 @@ public final class CinematicCameraController {
     ) {
     }
 
+    /**
+     * Поза камеры для рендера текущего кадра.
+     */
+    public record RenderPose(
+            Vec3 position,
+            float yaw,
+            float pitch
+    ) {
+    }
+
     private record CameraSession(
             Display.BlockDisplay cameraEntity,
             List<Keyframe> keyframes,
@@ -729,6 +739,58 @@ public final class CinematicCameraController {
     private static void resetClientInterpolation() {
         clientKeyframes = List.of();
         clientStartTimeNanos = 0L;
+    }
+
+    /**
+     * Возвращает точную позу камеры для текущего кадра рендера.
+     *
+     * Вычисляется по реальному времени, поэтому позиция и поворот
+     * меняются плавно на каждом кадре, независимо от частоты
+     * клиентских тиков (20 TPS).
+     */
+    public static RenderPose sampleRenderPose(
+            Entity cameraEntity
+    ) {
+
+        if (!active
+                || cameraEntity == null
+                || cameraEntity.getId() != cameraAnchorEntityId) {
+
+            return null;
+        }
+
+        List<Keyframe> path =
+                clientKeyframes;
+
+        long startTime =
+                clientStartTimeNanos;
+
+        if (path == null
+                || path.size() < 2
+                || startTime <= 0L) {
+
+            return null;
+        }
+
+        double elapsedTicks =
+                (System.nanoTime() - startTime)
+                        / NANOS_PER_TICK;
+
+        CameraPose pose =
+                sample(path, elapsedTicks);
+
+        if (pose == null) {
+
+            pose = toPose(
+                    path.get(path.size() - 1)
+            );
+        }
+
+        return new RenderPose(
+                pose.position(),
+                pose.yaw(),
+                pose.pitch()
+        );
     }
 
     /**

@@ -41,6 +41,7 @@
 		"CinematicCameraDestructionWaitMixin",
 		"CinematicSceneOrchestrationMixin",
 		"CinematicCameraShakeMixin",
+		"CinematicCameraRenderSmoothingMixin",
 		"CinematicNarrationDimensionBindMixin",
 		"CinematicSkyColorMixin",
 		"CinematicBedrockImpactMixin",
