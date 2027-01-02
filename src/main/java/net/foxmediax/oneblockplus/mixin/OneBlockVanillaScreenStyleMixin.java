@@ -1,5 +1,6 @@
 package net.foxmediax.oneblockplus.mixin;
 
+import net.foxmediax.oneblockplus.client.OneBlockDeleteWorldDialogRenderer;
 import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
 import net.foxmediax.oneblockplus.client.OneBlockMenuTheme;
 
@@ -14,6 +15,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Screen.class)
 public abstract class OneBlockVanillaScreenStyleMixin {
+
+    @Inject(
+            method = "extractBackground",
+            at = @At("TAIL")
+    )
+    private void oneblockplus$drawDeleteWorldDialog(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            float partialTick,
+            CallbackInfo ci
+    ) {
+
+        OneBlockDeleteWorldDialogRenderer.renderBackground(
+                (Screen) (Object) this,
+                graphics
+        );
+    }
 
     @Inject(
             method = "extractRenderState",
