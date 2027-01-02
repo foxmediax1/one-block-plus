@@ -6,7 +6,6 @@
 		"ExampleMixin",
 		"CinematicParticleReplacementMixin",
 		"CinematicAAALightningSuppressMixin",
-		"CinematicBedrockSkyLightningSuppressMixin",
 		"CinematicSurfaceBeaconMixin",
 		"CinematicSurfaceCacheCaptureMixin",
 		"CinematicDrySettlementMixin",
@@ -15,6 +14,11 @@
 		"CinematicWorldWaterPreparationMixin",
 		"CinematicBeaconLightningMixin",
 		"CinematicBedrockImpactSeedMixin",
+		"CinematicBedrockAnimationMixin",
+		"CinematicLightningCraterMixin",
+		"CinematicBedrockSurfaceCoverageMixin",
+		"CinematicWideWorldCorruptionChunkAccessor",
+		"CinematicWideWorldCorruptionSessionAccessor",
 		"CinematicApocalypseRecoveryMixin",
 		"CinematicSafeHeightLookupMixin",
 		"OneBlockWelcomeModeGateMixin"
@@ -34,6 +38,7 @@
 		"CinematicNarrationHudMixin",
 		"CinematicCameraFovMixin",
 		"CinematicCameraAnchorMixin",
+		"CinematicCameraChunkFollowMixin",
 		"CinematicCameraClientInterpolationMixin",
 		"CinematicCameraBlackoutRouteMixin",
 		"CinematicCameraDestructionWaitMixin",
@@ -58,8 +63,7 @@
 		"OneBlockMenuBackgroundMixin",
 		"OneBlockWorldSelectionTitleMixin",
 		"OneBlockMultiplayerLayoutMixin",
-		"OneBlockMultiplayerChromeMixin",
-		"CinematicCameraSmoothRotationMixin"
+		"OneBlockMultiplayerChromeMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
