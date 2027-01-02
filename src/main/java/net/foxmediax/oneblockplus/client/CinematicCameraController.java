@@ -12,7 +12,6 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import net.foxmediax.oneblockplus.OneBlockPlus;
@@ -42,11 +41,6 @@ public final class CinematicCameraController {
     private static volatile List<Keyframe> clientKeyframes = List.of();
     private static volatile long clientStartTimeNanos;
 
-    private static float previousClientYaw;
-    private static float previousClientPitch;
-    private static boolean clientRotationInitialized;
-
-    private static UUID activePlayerId;
     private static CameraType previousCameraType;
     private static boolean previousViewBobbing;
     private static boolean viewBobbingCaptured;
@@ -142,7 +136,6 @@ public final class CinematicCameraController {
         launchPending = true;
         restoreClientRequested = false;
         cameraAnchorEntityId = -1;
-        activePlayerId = playerId;
 
         Vec3 initialPosition = player.getEyePosition();
         Vec3 lookDirection = player.getViewVector(1.0F);
@@ -255,18 +248,10 @@ public final class CinematicCameraController {
         ServerLevel level = (ServerLevel) serverPlayer.level();
 
         List<Keyframe> path =
-                CinematicVillageRoutePlanner.adapt(
-                        level,
-                        createGeneratedVillagePath(
-                                level,
-                                initialPosition,
-                                initialLookAt
-                        )
-                );
+                CinematicVillageRoutePlanner.adapt(level);
 
         clientKeyframes = List.copyOf(path);
         clientStartTimeNanos = 0L;
-        clientRotationInitialized = false;
 
         Display.BlockDisplay cameraEntity =
                 new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
@@ -315,112 +300,6 @@ public final class CinematicCameraController {
 
         OneBlockPlus.LOGGER.info(
                 "Cinematic camera started. World reconstruction is running."
-        );
-    }
-
-    private static List<Keyframe> createGeneratedVillagePath(
-            ServerLevel level,
-            Vec3 initialPosition,
-            Vec3 initialLookAt
-    ) {
-
-        Vec3 villageCenter = new Vec3(
-                -18.0D,
-                getSurfaceY(level, -18, 0) + 2.0D,
-                0.0D
-        );
-
-        Vec3 overviewPosition = new Vec3(
-                -18.5D,
-                getSurfaceY(level, -18, -58) + 42.0D,
-                -58.5D
-        );
-
-        Vec3 panoramicPosition = new Vec3(
-                -18.0D,
-                getSurfaceY(level, -18, -90) + 58.0D,
-                -90.0D
-        );
-
-        return List.of(
-                new Keyframe(overviewPosition, villageCenter, 0),
-
-                new Keyframe(
-                        new Vec3(-60.0D, getSurfaceY(level, -60, -32) + 18.0D, -32.0D),
-                        new Vec3(-39.0D, getSurfaceY(level, -39, -7) + 4.0D, -7.0D),
-                        180
-                ),
-
-                new Keyframe(
-                        new Vec3(-28.0D, getSurfaceY(level, -28, -20) + 20.0D, -20.0D),
-                        villageCenter,
-                        160
-                ),
-
-                new Keyframe(
-                        new Vec3(20.0D, getSurfaceY(level, 20, -32) + 18.0D, -32.0D),
-                        new Vec3(0.0D, getSurfaceY(level, 0, -12) + 4.0D, -12.0D),
-                        160
-                ),
-
-                new Keyframe(
-                        new Vec3(-3.0D, getSurfaceY(level, -3, 40) + 18.0D, 40.0D),
-                        new Vec3(-3.0D, getSurfaceY(level, -3, 22) + 4.0D, 22.0D),
-                        160
-                ),
-
-                new Keyframe(panoramicPosition, villageCenter, 200),
-                new Keyframe(panoramicPosition, villageCenter, 1),
-                new Keyframe(panoramicPosition, villageCenter, 290),
-
-                new Keyframe(
-                        new Vec3(-45.0D, getSurfaceY(level, -45, -20) + 16.0D, -28.0D),
-                        new Vec3(-39.0D, getSurfaceY(level, -39, -7) + 3.0D, -7.0D),
-                        100
-                ),
-
-                new Keyframe(
-                        new Vec3(-25.0D, getSurfaceY(level, -25, -30) + 16.0D, -28.0D),
-                        new Vec3(-23.0D, getSurfaceY(level, -23, -18) + 3.0D, -18.0D),
-                        90
-                ),
-
-                new Keyframe(
-                        new Vec3(-13.0D, getSurfaceY(level, -13, 15) + 16.0D, 16.0D),
-                        new Vec3(-16.0D, getSurfaceY(level, -16, 3) + 3.0D, 3.0D),
-                        90
-                ),
-
-                new Keyframe(panoramicPosition, villageCenter, 100),
-
-                new Keyframe(
-                        new Vec3(17.0D, 76.0D, 18.0D),
-                        new Vec3(0.5D, 61.5D, 0.5D),
-                        220
-                ),
-
-                new Keyframe(
-                        new Vec3(12.0D, 70.0D, 12.0D),
-                        new Vec3(0.5D, 61.5D, 0.5D),
-                        120
-                ),
-
-                new Keyframe(
-                        new Vec3(7.5D, 66.5D, 8.5D),
-                        new Vec3(0.5D, 61.5D, 0.5D),
-                        424
-                )
-        );
-    }
-
-    private static int getSurfaceY(ServerLevel level, int x, int z) {
-        return Math.max(
-                level.getMinY() + 1,
-                level.getHeight(
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        x,
-                        z
-                )
         );
     }
 
@@ -529,7 +408,6 @@ public final class CinematicCameraController {
             launchPending = false;
             active = false;
             cameraAnchorEntityId = -1;
-            activePlayerId = null;
 
             resetClientInterpolation();
 
@@ -571,28 +449,44 @@ public final class CinematicCameraController {
         double elapsedTicks =
                 (System.nanoTime() - startTime) / NANOS_PER_TICK;
 
-        CameraPose pose = sample(path, elapsedTicks);
+        CameraPose current = sample(path, elapsedTicks);
+        CameraPose previous = sample(
+                path,
+                Math.max(0.0D, elapsedTicks - 1.0D)
+        );
 
-        if (pose == null) {
-            pose = toPose(path.get(path.size() - 1));
+        if (current == null) {
+            current = toPose(path.get(path.size() - 1));
         }
 
-        if (!clientRotationInitialized) {
-            previousClientYaw = pose.yaw();
-            previousClientPitch = pose.pitch();
-            entity.yRotO = pose.yaw();
-            entity.xRotO = pose.pitch();
-            clientRotationInitialized = true;
-        } else {
-            entity.yRotO = previousClientYaw;
-            entity.xRotO = previousClientPitch;
+        if (previous == null) {
+            previous = current;
         }
 
-        entity.setYRot(pose.yaw());
-        entity.setXRot(pose.pitch());
+        /*
+         * На жёсткой склейке (телепортации в другую часть карты)
+         * расстояние между позами велико. Не интерполируем поворот
+         * через весь мир — фиксируем новый ракурс мгновенно.
+         */
+        if (previous.position().distanceToSqr(current.position()) > 16.0D) {
+            previous = current;
+        }
 
-        previousClientYaw = pose.yaw();
-        previousClientPitch = pose.pitch();
+        /*
+         * Предыдущее положение поворота берётся из той же временной
+         * шкалы (elapsedTicks - 1), что и позиция в
+         * CinematicCameraClientInterpolationMixin.
+         *
+         * Раньше yRotO/xRotO соответствовали времени прошлого тика,
+         * а длительность тика не всегда равна 50 мс, из-за чего
+         * интерполяция рендера не совпадала с реальным временем и
+         * поворот подёргивался на границах тиков.
+         */
+        entity.yRotO = previous.yaw();
+        entity.xRotO = previous.pitch();
+
+        entity.setYRot(current.yaw());
+        entity.setXRot(current.pitch());
     }
 
     /**
@@ -647,7 +541,6 @@ public final class CinematicCameraController {
 
         clientKeyframes = immutablePath;
         clientStartTimeNanos = startTimeNanos;
-        clientRotationInitialized = false;
         cameraAnchorEntityId = cameraEntity.getId();
 
         OneBlockPlus.LOGGER.info(
@@ -769,284 +662,41 @@ public final class CinematicCameraController {
     private static void resetClientInterpolation() {
         clientKeyframes = List.of();
         clientStartTimeNanos = 0L;
-        previousClientYaw = 0.0F;
-        previousClientPitch = 0.0F;
-        clientRotationInitialized = false;
     }
 
     /**
      * Интерполяция Hermite с монотонными PCHIP-касательными.
+     * Алгоритм вынесен в {@link CinematicRouteSampler}.
      */
     private static CameraPose sample(
             List<Keyframe> path,
             double elapsedTicks
     ) {
 
-        if (path.size() < 2) {
+        CinematicRouteSampler.Pose pose =
+                CinematicRouteSampler.sample(path, elapsedTicks);
+
+        if (pose == null) {
             return null;
         }
 
-        float[] yawAngles = new float[path.size()];
-        float[] pitchAngles = new float[path.size()];
-
-        for (int i = 0; i < path.size(); i++) {
-
-            CameraPose point = toPose(path.get(i));
-            pitchAngles[i] = point.pitch();
-
-            yawAngles[i] = (i == 0)
-                    ? point.yaw()
-                    : unwrapAngle(yawAngles[i - 1], point.yaw());
-        }
-
-        double segmentStart = 0.0D;
-
-        for (int i = 1; i < path.size(); i++) {
-
-            Keyframe from = path.get(i - 1);
-            Keyframe to = path.get(i);
-            double duration = to.durationTicks();
-
-            if (duration <= 0.0D) {
-                continue;
-            }
-
-            double segmentEnd = segmentStart + duration;
-
-            if (elapsedTicks <= segmentEnd) {
-
-                double progress = Math.clamp(
-                        (elapsedTicks - segmentStart) / duration,
-                        0.0D,
-                        1.0D
-                );
-
-                Vec3 startVelocity = calculatePositionTangent(path, i - 1);
-                Vec3 endVelocity = calculatePositionTangent(path, i);
-
-                Vec3 position = hermite(
-                        from.position(),
-                        to.position(),
-                        startVelocity.scale(duration),
-                        endVelocity.scale(duration),
-                        progress
-                );
-
-                float yaw = (float) hermite(
-                        yawAngles[i - 1],
-                        yawAngles[i],
-                        calculateScalarTangent(yawAngles, path, i - 1) * duration,
-                        calculateScalarTangent(yawAngles, path, i) * duration,
-                        progress
-                );
-
-                float pitch = (float) hermite(
-                        pitchAngles[i - 1],
-                        pitchAngles[i],
-                        calculateScalarTangent(pitchAngles, path, i - 1) * duration,
-                        calculateScalarTangent(pitchAngles, path, i) * duration,
-                        progress
-                );
-
-                pitch = Math.clamp(pitch, -89.9F, 89.9F);
-
-                return new CameraPose(position, yaw, pitch);
-            }
-
-            segmentStart = segmentEnd;
-        }
-
-        return null;
-    }
-
-    private static Vec3 calculatePositionTangent(
-            List<Keyframe> path,
-            int index
-    ) {
-
-        int lastIndex = path.size() - 1;
-
-        if (index <= 0) {
-            double duration = path.get(1).durationTicks();
-            if (duration <= 0.0D) return Vec3.ZERO;
-
-            return path.get(1).position()
-                    .subtract(path.get(0).position())
-                    .scale(1.0D / duration);
-        }
-
-        if (index >= lastIndex) {
-            double duration = path.get(index).durationTicks();
-            if (duration <= 0.0D) return Vec3.ZERO;
-
-            return path.get(index).position()
-                    .subtract(path.get(index - 1).position())
-                    .scale(1.0D / duration);
-        }
-
-        double previousDuration = path.get(index).durationTicks();
-        double nextDuration = path.get(index + 1).durationTicks();
-
-        if (previousDuration <= 0.0D || nextDuration <= 0.0D) {
-            return Vec3.ZERO;
-        }
-
-        Vec3 previousDelta = path.get(index).position()
-                .subtract(path.get(index - 1).position())
-                .scale(1.0D / previousDuration);
-
-        Vec3 nextDelta = path.get(index + 1).position()
-                .subtract(path.get(index).position())
-                .scale(1.0D / nextDuration);
-
-        return new Vec3(
-                monotoneTangent(previousDelta.x, nextDelta.x, previousDuration, nextDuration),
-                monotoneTangent(previousDelta.y, nextDelta.y, previousDuration, nextDuration),
-                monotoneTangent(previousDelta.z, nextDelta.z, previousDuration, nextDuration)
+        return new CameraPose(
+                pose.position(),
+                pose.yaw(),
+                pose.pitch()
         );
-    }
-
-    private static double calculateScalarTangent(
-            float[] values,
-            List<Keyframe> path,
-            int index
-    ) {
-
-        int lastIndex = values.length - 1;
-
-        if (index <= 0) {
-            double duration = path.get(1).durationTicks();
-            if (duration <= 0.0D) return 0.0D;
-            return (values[1] - values[0]) / duration;
-        }
-
-        if (index >= lastIndex) {
-            double duration = path.get(index).durationTicks();
-            if (duration <= 0.0D) return 0.0D;
-            return (values[index] - values[index - 1]) / duration;
-        }
-
-        double previousDuration = path.get(index).durationTicks();
-        double nextDuration = path.get(index + 1).durationTicks();
-
-        if (previousDuration <= 0.0D || nextDuration <= 0.0D) {
-            return 0.0D;
-        }
-
-        double previousDelta =
-                (values[index] - values[index - 1]) / previousDuration;
-
-        double nextDelta =
-                (values[index + 1] - values[index]) / nextDuration;
-
-        return monotoneTangent(
-                previousDelta,
-                nextDelta,
-                previousDuration,
-                nextDuration
-        );
-    }
-
-    private static double monotoneTangent(
-            double previousDelta,
-            double nextDelta,
-            double previousDuration,
-            double nextDuration
-    ) {
-
-        if (previousDuration <= 0.0D
-                || nextDuration <= 0.0D
-                || previousDelta == 0.0D
-                || nextDelta == 0.0D
-                || Math.signum(previousDelta) != Math.signum(nextDelta)) {
-            return 0.0D;
-        }
-
-        double weight1 = 2.0D * nextDuration + previousDuration;
-        double weight2 = nextDuration + 2.0D * previousDuration;
-
-        double denominator =
-                weight1 / previousDelta + weight2 / nextDelta;
-
-        if (Math.abs(denominator) < 0.0000001D) {
-            return 0.0D;
-        }
-
-        return (weight1 + weight2) / denominator;
-    }
-
-    private static Vec3 hermite(
-            Vec3 start,
-            Vec3 end,
-            Vec3 startTangent,
-            Vec3 endTangent,
-            double t
-    ) {
-
-        return new Vec3(
-                hermite(start.x, end.x, startTangent.x, endTangent.x, t),
-                hermite(start.y, end.y, startTangent.y, endTangent.y, t),
-                hermite(start.z, end.z, startTangent.z, endTangent.z, t)
-        );
-    }
-
-    private static double hermite(
-            double start,
-            double end,
-            double startTangent,
-            double endTangent,
-            double t
-    ) {
-
-        double t2 = t * t;
-        double t3 = t2 * t;
-
-        double h00 = 2.0D * t3 - 3.0D * t2 + 1.0D;
-        double h10 = t3 - 2.0D * t2 + t;
-        double h01 = -2.0D * t3 + 3.0D * t2;
-        double h11 = t3 - t2;
-
-        return h00 * start
-                + h10 * startTangent
-                + h01 * end
-                + h11 * endTangent;
-    }
-
-    private static float unwrapAngle(
-            float previousAngle,
-            float currentAngle
-    ) {
-
-        float difference = (currentAngle - previousAngle) % 360.0F;
-
-        if (difference >= 180.0F) difference -= 360.0F;
-        if (difference < -180.0F) difference += 360.0F;
-
-        return previousAngle + difference;
     }
 
     private static CameraPose toPose(Keyframe keyframe) {
 
-        Vec3 direction = keyframe.lookAt().subtract(keyframe.position());
+        CinematicRouteSampler.Pose pose =
+                CinematicRouteSampler.toPose(keyframe);
 
-        if (direction.lengthSqr() < 0.000001D) {
-            return new CameraPose(keyframe.position(), 0.0F, 0.0F);
-        }
-
-        direction = direction.normalize();
-
-        double horizontalLength =
-                Math.sqrt(direction.x * direction.x + direction.z * direction.z);
-
-        float pitch = (float) -Math.toDegrees(
-                Math.atan2(direction.y, horizontalLength)
+        return new CameraPose(
+                pose.position(),
+                pose.yaw(),
+                pose.pitch()
         );
-
-        float yaw = (float) Math.toDegrees(
-                Math.atan2(-direction.x, direction.z)
-        );
-
-        return new CameraPose(keyframe.position(), yaw, pitch);
     }
 
     public static boolean isActive() {

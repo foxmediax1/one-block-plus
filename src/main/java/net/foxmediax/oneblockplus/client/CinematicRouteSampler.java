@@ -119,9 +119,15 @@ public final class CinematicRouteSampler {
 
         Pose pose = sample(path, elapsedTicks);
 
-        return pose != null
-                ? pose.position()
-                : path.getLast().position();
+        if (pose != null) {
+            return pose.position();
+        }
+
+        if (path == null || path.isEmpty()) {
+            return Vec3.ZERO;
+        }
+
+        return path.getLast().position();
     }
 
     public static Pose toPose(

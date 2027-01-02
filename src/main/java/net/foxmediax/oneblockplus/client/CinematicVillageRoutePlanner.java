@@ -19,7 +19,6 @@ public final class CinematicVillageRoutePlanner {
     private static final int ANCHOR_Z = 0;
 
     private static final int SCAN_RADIUS = 60;
-    private static final int CAMERA_CLEARANCE = 12;
     private static final int WIDE_CAMERA_CLEARANCE = 48;
 
     private CinematicVillageRoutePlanner() {
@@ -47,8 +46,7 @@ public final class CinematicVillageRoutePlanner {
      * обрабатываются отдельным маршрутом контроллера в Overworld.
      */
     public static List<CinematicCameraController.Keyframe> adapt(
-            ServerLevel level,
-            List<CinematicCameraController.Keyframe> originalPath
+            ServerLevel level
     ) {
 
         if (!level.dimension().equals(CinematicDimensionManager.DIMENSION_KEY)) {
@@ -98,8 +96,14 @@ public final class CinematicVillageRoutePlanner {
         Vec3 beeTarget =
                 new Vec3(0.0D, groundY + 5.0D, 24.0D);
 
-        Vec3 houseTarget =
+        Vec3 houseA =
                 targetAt(bounds, 0.25D, 0.35D, groundY);
+
+        Vec3 houseB =
+                targetAt(bounds, 0.65D, 0.30D, groundY);
+
+        Vec3 houseC =
+                targetAt(bounds, 0.45D, 0.70D, groundY);
 
         Vec3 sunsetPosition =
                 new Vec3(
@@ -108,221 +112,472 @@ public final class CinematicVillageRoutePlanner {
                         centerZ + 42.0D
                 );
 
-        List<CinematicCameraController.Keyframe> frames =
-                new ArrayList<>();
+        RouteBuilder route = new RouteBuilder();
 
-        // 00:00–00:08. Общий план деревни.
-        addShot(
-                frames,
+        /*
+         * ==================================================
+         * 00:00–00:08 (0–160). Общий план деревни.
+         * Камера плавно снижается и приближается.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(
+                        centerX + 0.5D,
+                        Math.max(roofY + WIDE_CAMERA_CLEARANCE, groundY + 48.0D) + 6.0D,
+                        centerZ - 78.0D
+                ),
+                villageCenter
+        );
+
+        route.move(
                 new Vec3(
                         centerX + 0.5D,
                         Math.max(roofY + WIDE_CAMERA_CLEARANCE, groundY + 48.0D),
-                        centerZ - 70.0D
+                        centerZ - 64.0D
                 ),
                 villageCenter,
-                0,
                 160
         );
 
-        // 00:08–00:18. Дорожки и жители.
-        addShot(
-                frames,
-                new Vec3(centerX - 20.0D, groundY + 7.0D, centerZ - 7.0D),
-                roadTarget,
-                40,
-                160
+        /*
+         * ==================================================
+         * 00:08–00:18 (160–360). Дорожки и жители.
+         * Резкая склейка в западную часть деревни,
+         * затем скольжение вдоль дороги.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX - 26.0D, groundY + 8.0D, centerZ - 9.0D),
+                roadTarget
         );
 
-        // 00:18–00:30. Ферма и фермер.
-        addShot(
-                frames,
-                new Vec3(5.0D, groundY + 7.0D, -8.0D),
-                farmTarget,
-                40,
+        route.move(
+                new Vec3(centerX - 18.0D, groundY + 7.0D, centerZ - 4.0D),
+                roadTarget.add(0.0D, 0.0D, 2.0D),
                 200
         );
 
-        // 00:30–00:48. Пасека и пчёлы.
-        addShot(
-                frames,
-                new Vec3(-8.0D, groundY + 9.0D, 29.0D),
+        /*
+         * ==================================================
+         * 00:18–00:30 (360–600). Ферма и фермер.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(10.0D, groundY + 9.0D, -16.0D),
+                farmTarget
+        );
+
+        route.move(
+                new Vec3(3.0D, groundY + 7.0D, -8.0D),
+                farmTarget.add(0.0D, 0.0D, 2.0D),
+                240
+        );
+
+        /*
+         * ==================================================
+         * 00:30–00:48 (600–960). Пасека и пчёлы.
+         * Камера облетает пасеку по дуге.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(-18.0D, groundY + 12.0D, 42.0D),
+                beeTarget
+        );
+
+        route.move(
+                new Vec3(-2.0D, groundY + 9.0D, 32.0D),
                 beeTarget,
-                60,
-                300
-        );
-
-        // 00:48–00:56. Приближённый вид деревни.
-        addShot(
-                frames,
-                new Vec3(centerX - 42.0D, roofY + 30.0D, centerZ - 30.0D),
-                villageCenter,
-                60,
-                100
-        );
-
-        // 00:56–01:06. Отдаление от деревни.
-        addShot(
-                frames,
-                new Vec3(centerX + 58.0D, groundY + 55.0D, centerZ + 60.0D),
-                villageCenter,
-                200,
-                0
-        );
-
-        // 01:06–01:36. Закат.
-        addShot(
-                frames,
-                sunsetPosition,
-                villageCenter,
-                40,
-                560
-        );
-
-        // 01:36–01:55. Затемнение перед катастрофой.
-        addShot(
-                frames,
-                sunsetPosition,
-                villageCenter,
-                20,
                 360
         );
 
-        // 01:55–02:05. Жители начинают убегать.
-        addShot(
-                frames,
-                new Vec3(centerX - 36.0D, groundY + 14.0D, centerZ + 5.0D),
-                roadTarget,
-                40,
+        /*
+         * ==================================================
+         * 00:48–00:56 (960–1120). Приближённый вид деревни.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX - 46.0D, roofY + 34.0D, centerZ - 34.0D),
+                villageCenter
+        );
+
+        route.move(
+                new Vec3(centerX - 38.0D, roofY + 28.0D, centerZ - 26.0D),
+                villageCenter,
                 160
         );
 
-        // 02:05–02:15. Метеоритный дождь.
-        addShot(
-                frames,
-                new Vec3(centerX - 8.0D, groundY + 37.0D, centerZ - 34.0D),
-                new Vec3(centerX, groundY + 30.0D, centerZ),
-                40,
-                160
+        /*
+         * ==================================================
+         * 00:56–01:06 (1120–1320). Отдаление от деревни.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 42.0D, groundY + 48.0D, centerZ + 44.0D),
+                villageCenter
         );
 
-        // 02:15–02:35. Эндермены разрушают дома.
-        addShot(
-                frames,
-                new Vec3(houseTarget.x - 19.0D, groundY + 17.0D, houseTarget.z - 19.0D),
-                houseTarget,
-                40,
-                360
-        );
-
-        // 02:35–02:55. Панорама разрушающейся деревни.
-        addShot(
-                frames,
-                new Vec3(centerX + 55.0D, groundY + 42.0D, centerZ + 48.0D),
+        route.move(
+                new Vec3(centerX + 62.0D, groundY + 58.0D, centerZ + 64.0D),
                 villageCenter,
-                40,
-                360
+                200
         );
 
-        // 02:55–03:03. Вращение эндерменов вокруг ядра.
-        addShot(
-                frames,
+        /*
+         * ==================================================
+         * 01:06–01:36 (1320–1920). Закат.
+         * Медленное приближение к закатной точке.
+         * ==================================================
+         */
+        route.cut(
                 new Vec3(
-                        ANCHOR_X - 58.0D,
-                        bedrockGroundY + 78.0D,
-                        ANCHOR_Z - 58.0D
+                        sunsetPosition.x - 10.0D,
+                        sunsetPosition.y + 4.0D,
+                        sunsetPosition.z - 6.0D
                 ),
-                new Vec3(
-                        ANCHOR_X + 0.5D,
-                        bedrockGroundY + 46.0D,
-                        ANCHOR_Z + 0.5D
-                ),
-                40,
-                120
+                villageCenter
         );
 
-        // 03:03–03:10. Первое падение и удар бедрокового массива.
-        addShot(
-                frames,
+        route.move(
+                sunsetPosition,
+                villageCenter,
+                600
+        );
+
+        /*
+         * ==================================================
+         * 01:36–01:55 (1920–2300). Затемнение перед катастрофой.
+         * Камера удерживается на последнем видимом кадре
+         * (маршрут корректируется CinematicCameraBlackoutRouteMixin).
+         * ==================================================
+         */
+        route.cut(sunsetPosition, villageCenter);
+        route.move(sunsetPosition, villageCenter, 380);
+
+        /*
+         * ==================================================
+         * 01:55–02:05 (2300–2500). Жители начинают убегать.
+         * Резкая склейка к дороге, низкий следящий проезд.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX - 38.0D, groundY + 12.0D, centerZ + 8.0D),
+                roadTarget
+        );
+
+        route.move(
+                new Vec3(centerX - 30.0D, groundY + 11.0D, centerZ + 3.0D),
+                roadTarget.add(6.0D, 0.0D, -2.0D),
+                200
+        );
+
+        /*
+         * ==================================================
+         * 02:05–02:15 (2500–2700). Метеоритный дождь.
+         * Камера сначала смотрит в небо, затем опускает
+         * взгляд на удары по деревне.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX - 12.0D, groundY + 34.0D, centerZ - 38.0D),
+                new Vec3(centerX, groundY + 78.0D, centerZ - 6.0D)
+        );
+
+        route.move(
+                new Vec3(centerX - 4.0D, groundY + 40.0D, centerZ - 32.0D),
+                new Vec3(centerX, groundY + 34.0D, centerZ),
+                200
+        );
+
+        /*
+         * ==================================================
+         * 02:15–02:35 (2700–3100). Эндермены разрушают дома.
+         * Три резкие склейки к разным домам деревни.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(houseA.x - 20.0D, groundY + 17.0D, houseA.z - 20.0D),
+                houseA
+        );
+
+        route.move(
+                new Vec3(houseA.x - 14.0D, groundY + 14.0D, houseA.z - 14.0D),
+                houseA,
+                130
+        );
+
+        route.cut(
+                new Vec3(houseB.x + 22.0D, groundY + 18.0D, houseB.z - 16.0D),
+                houseB
+        );
+
+        route.move(
+                new Vec3(houseB.x + 15.0D, groundY + 15.0D, houseB.z - 10.0D),
+                houseB,
+                130
+        );
+
+        route.cut(
+                new Vec3(houseC.x - 18.0D, groundY + 19.0D, houseC.z + 20.0D),
+                houseC
+        );
+
+        route.move(
+                new Vec3(houseC.x - 12.0D, groundY + 15.0D, houseC.z + 14.0D),
+                houseC,
+                140
+        );
+
+        /*
+         * ==================================================
+         * 02:35–02:55 (3100–3500). Панорама разрушающейся деревни.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 60.0D, groundY + 46.0D, centerZ + 52.0D),
+                villageCenter
+        );
+
+        route.move(
+                new Vec3(centerX + 46.0D, groundY + 40.0D, centerZ + 40.0D),
+                villageCenter,
+                400
+        );
+
+        /*
+         * ==================================================
+         * 02:55–03:03 (3500–3660). Вращение эндерменов вокруг ядра.
+         * Камера с противоположной стороны приближается
+         * к точке схождения.
+         * ==================================================
+         */
+        route.cut(
                 new Vec3(
-                        ANCHOR_X + 58.0D,
+                        ANCHOR_X - 52.0D,
                         bedrockGroundY + 72.0D,
-                        ANCHOR_Z + 48.0D
+                        ANCHOR_Z - 52.0D
                 ),
                 new Vec3(
                         ANCHOR_X + 0.5D,
-                        bedrockGroundY + 36.0D,
+                        bedrockGroundY + 50.0D,
+                        ANCHOR_Z + 0.5D
+                )
+        );
+
+        route.move(
+                new Vec3(
+                        ANCHOR_X - 44.0D,
+                        bedrockGroundY + 64.0D,
+                        ANCHOR_Z - 44.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 54.0D,
                         ANCHOR_Z + 0.5D
                 ),
-                40,
+                160
+        );
+
+        /*
+         * ==================================================
+         * 03:03–03:10 (3660–3800). Первое падение и удар
+         * бедрокового массива.
+         * Взгляд следует за падающей сферой до земли.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(
+                        ANCHOR_X + 52.0D,
+                        bedrockGroundY + 66.0D,
+                        ANCHOR_Z + 46.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 56.0D,
+                        ANCHOR_Z + 0.5D
+                )
+        );
+
+        route.move(
+                new Vec3(
+                        ANCHOR_X + 48.0D,
+                        bedrockGroundY + 56.0D,
+                        ANCHOR_Z + 42.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 4.0D,
+                        ANCHOR_Z + 0.5D
+                ),
                 100
         );
 
-        // 03:10–03:30. Подготовка бедрокового массива к повторному удару.
-        addShot(
-                frames,
-                new Vec3(centerX + 68.0D, groundY + 48.0D, centerZ + 6.0D),
-                new Vec3(centerX, groundY + 28.0D, centerZ),
-                40,
-                360
+        route.move(
+                new Vec3(
+                        ANCHOR_X + 44.0D,
+                        bedrockGroundY + 50.0D,
+                        ANCHOR_Z + 38.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 4.0D,
+                        ANCHOR_Z + 0.5D
+                ),
+                40
         );
 
-        // 03:30–03:50. Второй обзор перед ударом.
-        addShot(
-                frames,
-                new Vec3(centerX + 55.0D, groundY + 55.0D, centerZ + 36.0D),
-                new Vec3(centerX, groundY + 30.0D, centerZ),
-                40,
-                360
+        /*
+         * ==================================================
+         * 03:10–03:30 (3800–4200). Лежащее скопление.
+         * Низкий облёт вокруг шара.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(
+                        ANCHOR_X - 30.0D,
+                        bedrockGroundY + 10.0D,
+                        ANCHOR_Z - 24.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 8.0D,
+                        ANCHOR_Z + 0.5D
+                )
         );
 
-        // 03:50–04:00. Подъём и повторный удар.
-        addShot(
-                frames,
-                new Vec3(centerX + 28.0D, groundY + 48.0D, centerZ - 30.0D),
-                new Vec3(centerX, groundY + 22.0D, centerZ),
-                40,
-                160
+        route.move(
+                new Vec3(
+                        ANCHOR_X - 24.0D,
+                        bedrockGroundY + 14.0D,
+                        ANCHOR_Z + 26.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 8.0D,
+                        ANCHOR_Z + 0.5D
+                ),
+                400
         );
 
-        // 04:00–04:10. Бедрок начинает поглощать мир.
-        addShot(
-                frames,
-                new Vec3(centerX + 64.0D, groundY + 68.0D, centerZ + 60.0D),
-                villageCenter,
-                40,
-                160
+        /*
+         * ==================================================
+         * 03:30–03:50 (4200–4600). Второй обзор перед ударом.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 70.0D, bedrockGroundY + 52.0D, centerZ + 8.0D),
+                new Vec3(centerX, bedrockGroundY + 26.0D, centerZ)
         );
 
-        // 04:10–04:30. Бедроковая поверхность и преобразование скопления.
-        addShot(
-                frames,
-                new Vec3(centerX + 68.0D, groundY + 55.0D, centerZ + 6.0D),
-                new Vec3(centerX, groundY + 32.0D, centerZ),
-                40,
-                360
+        route.move(
+                new Vec3(centerX + 56.0D, bedrockGroundY + 46.0D, centerZ + 30.0D),
+                new Vec3(centerX, bedrockGroundY + 22.0D, centerZ),
+                400
         );
 
-        // 04:30–04:50. Исчезновение мира вокруг маяка.
-        addShot(
-                frames,
-                new Vec3(centerX + 55.0D, groundY + 55.0D, centerZ + 36.0D),
-                new Vec3(centerX, groundY + 30.0D, centerZ),
-                40,
-                360
+        /*
+         * ==================================================
+         * 03:50–04:00 (4600–4800). Подъём и повторный удар.
+         * Взгляд поднимается за шаром, затем резко
+         * опускается на точку удара.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 34.0D, bedrockGroundY + 40.0D, centerZ - 34.0D),
+                new Vec3(centerX + 0.5D, bedrockGroundY + 10.0D, centerZ + 0.5D)
         );
 
-        // 04:50–05:17. Высокая панорама после появления маяка.
-        addShot(
-                frames,
-                new Vec3(centerX + 12.0D, groundY + 82.0D, centerZ + 12.0D),
+        route.move(
+                new Vec3(centerX + 32.0D, bedrockGroundY + 38.0D, centerZ - 32.0D),
+                new Vec3(centerX + 0.5D, bedrockGroundY + 20.0D, centerZ + 0.5D),
+                30
+        );
+
+        route.move(
+                new Vec3(centerX + 30.0D, bedrockGroundY + 34.0D, centerZ - 30.0D),
+                new Vec3(centerX + 0.5D, bedrockGroundY + 4.0D, centerZ + 0.5D),
+                30
+        );
+
+        route.move(
+                new Vec3(centerX + 26.0D, bedrockGroundY + 30.0D, centerZ - 26.0D),
+                new Vec3(centerX + 0.5D, bedrockGroundY + 4.0D, centerZ + 0.5D),
+                140
+        );
+
+        /*
+         * ==================================================
+         * 04:00–04:10 (4800–5000). Бедрок начинает поглощать мир.
+         * Склейка на противоположную часть карты.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX - 72.0D, groundY + 62.0D, centerZ + 58.0D),
+                new Vec3(centerX, groundY + 18.0D, centerZ)
+        );
+
+        route.move(
+                new Vec3(centerX - 60.0D, groundY + 58.0D, centerZ + 50.0D),
+                new Vec3(centerX, groundY + 14.0D, centerZ),
+                200
+        );
+
+        /*
+         * ==================================================
+         * 04:10–04:30 (5000–5400). Бедроковая поверхность
+         * и преобразование скопления.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 72.0D, groundY + 56.0D, centerZ - 10.0D),
+                new Vec3(centerX, groundY + 20.0D, centerZ)
+        );
+
+        route.move(
+                new Vec3(centerX + 64.0D, groundY + 50.0D, centerZ + 10.0D),
+                new Vec3(centerX, groundY + 18.0D, centerZ),
+                400
+        );
+
+        /*
+         * ==================================================
+         * 04:30–04:50 (5400–5800). Исчезновение мира вокруг маяка.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 58.0D, groundY + 56.0D, centerZ + 42.0D),
+                new Vec3(centerX, groundY + 26.0D, centerZ)
+        );
+
+        route.move(
+                new Vec3(centerX + 68.0D, groundY + 64.0D, centerZ + 56.0D),
+                new Vec3(centerX, groundY + 20.0D, centerZ),
+                400
+        );
+
+        /*
+         * ==================================================
+         * 04:50–05:17 (5800–6340). Высокая панорама
+         * после появления маяка.
+         * ==================================================
+         */
+        route.cut(
+                new Vec3(centerX + 12.0D, groundY + 90.0D, centerZ + 12.0D),
+                new Vec3(centerX, groundY + 6.0D, centerZ)
+        );
+
+        route.move(
+                new Vec3(centerX + 30.0D, groundY + 78.0D, centerZ + 30.0D),
                 new Vec3(centerX, groundY + 4.0D, centerZ),
-                40,
-                500
+                540
         );
 
-        // 05:17–05:28. Спокойный финальный ракурс бедрокового ядра.
-        addShot(
-                frames,
+        /*
+         * ==================================================
+         * 05:17–05:28 (6340–6560). Спокойный финальный ракурс
+         * бедрокового ядра.
+         * ==================================================
+         */
+        route.cut(
                 new Vec3(
                         ANCHOR_X + 34.0D,
                         bedrockGroundY + 34.0D,
@@ -332,14 +587,27 @@ public final class CinematicVillageRoutePlanner {
                         ANCHOR_X + 0.5D,
                         bedrockGroundY + 7.0D,
                         ANCHOR_Z + 0.5D
-                ),
-                40,
-                180
+                )
         );
 
-        int totalDuration = frames.stream()
-                .mapToInt(CinematicCameraController.Keyframe::durationTicks)
-                .sum();
+        route.move(
+                new Vec3(
+                        ANCHOR_X + 28.0D,
+                        bedrockGroundY + 28.0D,
+                        ANCHOR_Z + 32.0D
+                ),
+                new Vec3(
+                        ANCHOR_X + 0.5D,
+                        bedrockGroundY + 6.0D,
+                        ANCHOR_Z + 0.5D
+                ),
+                220
+        );
+
+        List<CinematicCameraController.Keyframe> frames =
+                route.build();
+
+        int totalDuration = route.elapsedTicks();
 
         OneBlockPlus.LOGGER.info(
                 "Cinematic story route created. Total duration: {} ticks ({} seconds).",
@@ -354,18 +622,29 @@ public final class CinematicVillageRoutePlanner {
             );
         }
 
-        return List.copyOf(frames);
+        return frames;
     }
 
-    private static void addShot(
-            List<CinematicCameraController.Keyframe> frames,
-            Vec3 position,
-            Vec3 lookAt,
-            int moveTicks,
-            int holdTicks
-    ) {
+    /**
+     * Собирает маршрут из отдельных планов.
+     *
+     * cut() добавляет ключевой кадр с нулевой длительностью:
+     * камера мгновенно телепортируется в новую точку карты.
+     *
+     * move() добавляет плавное движение к новой позе
+     * за указанное количество тиков.
+     */
+    private static final class RouteBuilder {
 
-        if (frames.isEmpty()) {
+        private final List<CinematicCameraController.Keyframe> frames =
+                new ArrayList<>();
+
+        private int elapsedTicks;
+
+        private void cut(
+                Vec3 position,
+                Vec3 lookAt
+        ) {
             frames.add(
                     new CinematicCameraController.Keyframe(
                             position,
@@ -373,24 +652,30 @@ public final class CinematicVillageRoutePlanner {
                             0
                     )
             );
-        } else {
-            frames.add(
-                    new CinematicCameraController.Keyframe(
-                            position,
-                            lookAt,
-                            moveTicks
-                    )
-            );
         }
 
-        if (holdTicks > 0) {
+        private void move(
+                Vec3 position,
+                Vec3 lookAt,
+                int durationTicks
+        ) {
             frames.add(
                     new CinematicCameraController.Keyframe(
                             position,
                             lookAt,
-                            holdTicks
+                            durationTicks
                     )
             );
+
+            elapsedTicks += durationTicks;
+        }
+
+        private int elapsedTicks() {
+            return elapsedTicks;
+        }
+
+        private List<CinematicCameraController.Keyframe> build() {
+            return List.copyOf(frames);
         }
     }
 

@@ -34,13 +34,12 @@ public abstract class CinematicCameraBlackoutRouteMixin {
     private static final int oneblockplus$EXPECTED_DURATION = 6560;
 
     @Inject(
-            method = "adapt(Lnet/minecraft/server/level/ServerLevel;Ljava/util/List;)Ljava/util/List;",
+            method = "adapt(Lnet/minecraft/server/level/ServerLevel;)Ljava/util/List;",
             at = @At("RETURN"),
             cancellable = true
     )
     private static void oneblockplus$holdCameraDuringBlackout(
             ServerLevel level,
-            List<CinematicCameraController.Keyframe> originalPath,
             CallbackInfoReturnable<List<CinematicCameraController.Keyframe>> cir
     ) {
 
