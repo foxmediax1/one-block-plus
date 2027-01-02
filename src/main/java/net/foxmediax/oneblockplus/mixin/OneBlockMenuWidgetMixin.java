@@ -1,14 +1,18 @@
 package net.foxmediax.oneblockplus.mixin;
 
+import net.foxmediax.oneblockplus.client.OneBlockDeleteWorldDialogRenderer;
 import net.foxmediax.oneblockplus.client.OneBlockMenuPainter;
 import net.foxmediax.oneblockplus.client.OneBlockOptionButtonRenderer;
 import net.foxmediax.oneblockplus.client.OneBlockSliderRenderer;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.TabButton;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -33,12 +37,26 @@ public abstract class OneBlockMenuWidgetMixin {
         AbstractWidget widget =
                 (AbstractWidget) (Object) this;
 
+        Screen screen =
+                Minecraft.getInstance().screen;
+
+        /*
+         * Для удаления мира используется отдельная рамка:
+         * красная для подтверждения и зелёная для отмены.
+         */
+        if (OneBlockDeleteWorldDialogRenderer.renderButtonFrame(
+                widget,
+                screen,
+                graphics
+        )) {
+            return;
+        }
+
         /*
          * Вкладки создания мира имеют отдельный рендерер.
          */
         if (widget instanceof TabButton
-                && net.minecraft.client.Minecraft.getInstance().screen
-                instanceof net.minecraft.client.gui.screens.worldselection.CreateWorldScreen) {
+                && screen instanceof CreateWorldScreen) {
             return;
         }
 
