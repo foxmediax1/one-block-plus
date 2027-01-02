@@ -613,6 +613,72 @@ public final class CinematicDimensionManager {
     }
 
     /**
+     * Переводит игрока из отдельного измерения кат-сцены
+     * в основной мир для финального показа одиночного блока.
+     *
+     * Сохранённая точка возврата и признак приветственного
+     * вступления остаются в картах до завершения финального маршрута.
+     */
+    public static ServerLevel beginMainWorldFinale(
+            ServerPlayer player
+    ) {
+
+        ServerLevel cinematicLevel =
+                player.level();
+
+        if (!cinematicLevel.dimension().equals(DIMENSION_KEY)) {
+
+            OneBlockPlus.LOGGER.warn(
+                    "Cannot start the main-world finale outside cinematic_world."
+            );
+
+            return null;
+        }
+
+        MinecraftServer server =
+                cinematicLevel.getServer();
+
+        ServerLevel mainLevel =
+                server.overworld();
+
+        cleanupCinematicWorld(
+                cinematicLevel
+        );
+
+        CinematicOneBlockAnimationManager.stop(
+                mainLevel
+        );
+
+        player.setCamera(null);
+
+        player.setGameMode(
+                GameType.SPECTATOR
+        );
+
+        player.teleportTo(
+                mainLevel,
+                0.5D,
+                61.3D,
+                0.5D,
+                Set.of(),
+                90.0F,
+                50.0F,
+                true
+        );
+
+        player.setDeltaMovement(
+                Vec3.ZERO
+        );
+
+        OneBlockPlus.LOGGER.info(
+                "Player {} entered the main-world cinematic finale.",
+                player.getName().getString()
+        );
+
+        return mainLevel;
+    }
+
+    /**
      * Завершает любую сессию камеры и возвращает игрока
      * в сохранённый мир.
      *
