@@ -1,11 +1,13 @@
 {
   "type": "minecraft:overworld",
   "generator": {
-    "type": "minecraft:noise",
-    "settings": "minecraft:overworld",
-    "biome_source": {
-      "type": "minecraft:fixed",
-      "biome": "one-block-plus:cinematic_dry_plains"
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "one-block-plus:cinematic_dry_plains",
+      "lakes": false,
+      "features": false,
+      "layers": [],
+      "structure_overrides": []
     }
   }
 }

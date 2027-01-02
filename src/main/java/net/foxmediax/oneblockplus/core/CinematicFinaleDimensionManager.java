@@ -5,10 +5,13 @@ import com.mojang.math.Transformation;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -82,6 +85,23 @@ public final class CinematicFinaleDimensionManager {
             EntityType.ENDERMAN
     };
 
+    /*
+     * У каждого типа моба свои частицы и свой цвет линии-следа.
+     */
+    private static final SimpleParticleType[] MOB_PARTICLES = {
+            ParticleTypes.HAPPY_VILLAGER,
+            ParticleTypes.END_ROD,
+            ParticleTypes.ELECTRIC_SPARK,
+            ParticleTypes.PORTAL
+    };
+
+    private static final int[] MOB_COLORS = {
+            0x7CFF6B,
+            0xF2F2E0,
+            0x8CFF3A,
+            0xB45CFF
+    };
+
     private static final String DISPLAY_TAG =
             "oneblockplus_finale_block";
 
@@ -111,6 +131,12 @@ public final class CinematicFinaleDimensionManager {
         private final Display.BlockDisplay blockDisplay;
 
         private final List<Mob> mobs = new ArrayList<>();
+
+        /*
+         * Предыдущая позиция каждого моба — для рисования
+         * линии-следа во время вращения.
+         */
+        private final List<Vec3> previousPositions = new ArrayList<>();
 
         private int age;
 
@@ -261,6 +287,7 @@ public final class CinematicFinaleDimensionManager {
         }
 
         session.mobs.clear();
+        session.previousPositions.clear();
 
         forceSceneChunks(level, false);
     }
@@ -312,6 +339,7 @@ public final class CinematicFinaleDimensionManager {
                 }
 
                 session.mobs.clear();
+                session.previousPositions.clear();
 
                 iterator.remove();
 
@@ -433,6 +461,17 @@ public final class CinematicFinaleDimensionManager {
         }
 
         /*
+         * Звуки схождения мобов воедино.
+         */
+        if (session.mobsSpawned
+                && !session.merged
+                && session.age >= ORBIT_END_TICK
+                && session.age < LIGHTNING_TICK) {
+
+            playMergeSounds(level, session);
+        }
+
+        /*
          * Схождение мобов воедино и молния в камеру.
          */
         if (!session.lightningTriggered
@@ -501,6 +540,21 @@ public final class CinematicFinaleDimensionManager {
             mob.setDeltaMovement(Vec3.ZERO);
             mob.addTag(MOB_TAG);
 
+            /*
+             * Светящийся облик: контур и эффект свечения
+             * без частиц вокруг головы.
+             */
+            mob.setGlowingTag(true);
+            mob.addEffect(
+                    new MobEffectInstance(
+                            MobEffects.GLOWING,
+                            MobEffectInstance.INFINITE_DURATION,
+                            0,
+                            false,
+                            false
+                    )
+            );
+
             if (!level.addFreshEntity(mob)) {
 
                 mob.discard();
@@ -509,6 +563,10 @@ public final class CinematicFinaleDimensionManager {
             }
 
             session.mobs.add(mob);
+
+            session.previousPositions.add(
+                    mob.position()
+            );
         }
     }
 
@@ -547,6 +605,17 @@ public final class CinematicFinaleDimensionManager {
                         session.age - ORBIT_START_TICK
                 ) * ORBIT_SPEED;
 
+        boolean merging = session.age >= ORBIT_END_TICK;
+
+        Vec3 mergePoint =
+                new Vec3(
+                        SCENE_X,
+                        SCENE_Y + 2.2D,
+                        SCENE_Z
+                );
+
+        ServerLevel level = session.level;
+
         int index = 0;
 
         for (Mob mob : session.mobs) {
@@ -563,6 +632,14 @@ public final class CinematicFinaleDimensionManager {
 
             double y =
                     SCENE_Y + heightOffset;
+
+            Vec3 current =
+                    new Vec3(x, y, z);
+
+            Vec3 previous =
+                    index < session.previousPositions.size()
+                            ? session.previousPositions.get(index)
+                            : current;
 
             mob.setPos(x, y, z);
             mob.setDeltaMovement(Vec3.ZERO);
@@ -592,7 +669,103 @@ public final class CinematicFinaleDimensionManager {
             mob.yRotO = yaw;
             mob.xRotO = pitch;
 
+            /*
+             * Частицы и линия-след для каждого моба.
+             */
+            emitMobEffects(
+                    level,
+                    session,
+                    index,
+                    previous,
+                    current,
+                    mergePoint,
+                    merging
+            );
+
+            if (index < session.previousPositions.size()) {
+                session.previousPositions.set(index, current);
+            } else {
+                session.previousPositions.add(current);
+            }
+
             index++;
+        }
+    }
+
+    /**
+     * У каждого моба свой тип частиц и своя линия-след
+     * во время вращения; при схождении линия тянется
+     * от моба к точке слияния.
+     */
+    private static void emitMobEffects(
+            ServerLevel level,
+            FinaleSession session,
+            int index,
+            Vec3 previous,
+            Vec3 current,
+            Vec3 mergePoint,
+            boolean merging
+    ) {
+
+        int style = index % MOB_PARTICLES.length;
+
+        SimpleParticleType particle =
+                MOB_PARTICLES[style];
+
+        int color =
+                MOB_COLORS[style];
+
+        Vec3 center =
+                current.add(0.0D, 0.9D, 0.0D);
+
+        /*
+         * Частицы вокруг моба.
+         */
+        if ((session.age & 1) == 0) {
+
+            level.sendParticles(
+                    particle,
+                    center.x,
+                    center.y,
+                    center.z,
+                    8,
+                    0.28D,
+                    0.42D,
+                    0.28D,
+                    0.03D
+            );
+        }
+
+        /*
+         * Линия-след между прошлой и текущей позицией.
+         */
+        if (!merging) {
+
+            Vfx.beam()
+                    .color(color)
+                    .width(0.05F)
+                    .arc(0.06F)
+                    .segments(4)
+                    .play(
+                            level,
+                            previous.add(0.0D, 0.9D, 0.0D),
+                            center
+                    );
+
+            return;
+        }
+
+        /*
+         * Во время схождения — линия от моба к точке слияния.
+         */
+        if ((session.age & 1) == 0) {
+
+            Vfx.beam()
+                    .color(color)
+                    .width(0.06F)
+                    .arc(0.12F)
+                    .segments(6)
+                    .play(level, center, mergePoint);
         }
     }
 
@@ -606,6 +779,79 @@ public final class CinematicFinaleDimensionManager {
         }
 
         session.mobs.clear();
+        session.previousPositions.clear();
+    }
+
+    /**
+     * Звуковое сопровождение схождения мобов:
+     * нарастающий гул и разряды, сходящиеся к центру.
+     */
+    private static void playMergeSounds(
+            ServerLevel level,
+            FinaleSession session
+    ) {
+
+        int mergeTick =
+                session.age - ORBIT_END_TICK;
+
+        double progress =
+                Math.clamp(
+                        mergeTick
+                                / (double) MERGE_DURATION_TICKS,
+                        0.0D,
+                        1.0D
+                );
+
+        if (mergeTick == 0) {
+
+            playSound(
+                    level,
+                    "minecraft:entity.ender_dragon.growl",
+                    SCENE_X,
+                    SCENE_Y + ORBIT_HEIGHT,
+                    SCENE_Z,
+                    4.0F,
+                    0.6F
+            );
+
+            playSound(
+                    level,
+                    "minecraft:entity.enderman.teleport",
+                    SCENE_X,
+                    SCENE_Y + ORBIT_HEIGHT,
+                    SCENE_Z,
+                    4.0F,
+                    0.5F
+            );
+
+            return;
+        }
+
+        if (mergeTick % 10 == 0) {
+
+            float pitch =
+                    (float) (0.6D + progress * 0.9D);
+
+            playSound(
+                    level,
+                    "minecraft:block.respawn_anchor.charge",
+                    SCENE_X,
+                    SCENE_Y + 2.0D,
+                    SCENE_Z,
+                    4.0F,
+                    pitch
+            );
+
+            playSound(
+                    level,
+                    "minecraft:block.beacon.ambient",
+                    SCENE_X,
+                    SCENE_Y + 2.0D,
+                    SCENE_Z,
+                    3.0F,
+                    pitch
+            );
+        }
     }
 
     /*
