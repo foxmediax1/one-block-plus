@@ -24,15 +24,13 @@ import java.util.UUID;
 public abstract class CinematicCameraAnchorMixin {
 
     @Inject(
-            method = "startCameraSession(Lnet/minecraft/server/MinecraftServer;Ljava/util/UUID;Lnet/minecraft/world/level/GameType;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;)V",
+            method = "startCameraSession(Lnet/minecraft/server/MinecraftServer;Ljava/util/UUID;Lnet/minecraft/world/level/GameType;)V",
             at = @At("HEAD")
     )
     private static void oneblockplus$anchorPlayerNearVillage(
             MinecraftServer server,
             UUID playerId,
             GameType originalGameType,
-            Vec3 initialPosition,
-            Vec3 initialLookAt,
             CallbackInfo ci
     ) {
 

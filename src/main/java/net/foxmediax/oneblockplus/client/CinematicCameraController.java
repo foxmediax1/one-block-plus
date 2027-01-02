@@ -137,18 +137,6 @@ public final class CinematicCameraController {
         restoreClientRequested = false;
         cameraAnchorEntityId = -1;
 
-        Vec3 initialPosition = player.getEyePosition();
-        Vec3 lookDirection = player.getViewVector(1.0F);
-
-        if (lookDirection.lengthSqr() < 0.000001D) {
-            lookDirection = new Vec3(0.0D, 0.0D, 1.0D);
-        } else {
-            lookDirection = lookDirection.normalize();
-        }
-
-        Vec3 initialLookAt =
-                initialPosition.add(lookDirection.scale(12.0D));
-
         server.execute(() -> {
 
             ServerPlayer serverPlayer =
@@ -203,9 +191,7 @@ public final class CinematicCameraController {
                         startCameraSession(
                                 server,
                                 playerId,
-                                originalGameType,
-                                initialPosition,
-                                initialLookAt
+                                originalGameType
                         );
                     }
             );
@@ -231,9 +217,7 @@ public final class CinematicCameraController {
     private static void startCameraSession(
             MinecraftServer server,
             UUID playerId,
-            GameType originalGameType,
-            Vec3 initialPosition,
-            Vec3 initialLookAt
+            GameType originalGameType
     ) {
 
         ServerPlayer serverPlayer =
@@ -426,7 +410,7 @@ public final class CinematicCameraController {
 
         Entity entity = client.level.getEntity(entityId);
 
-        if (!(entity instanceof Display display)) {
+        if (!(entity instanceof Display)) {
             return;
         }
 

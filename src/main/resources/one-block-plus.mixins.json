@@ -16,9 +16,6 @@
 		"CinematicBedrockImpactSeedMixin",
 		"CinematicBedrockAnimationMixin",
 		"CinematicLightningCraterMixin",
-		"CinematicBedrockSurfaceCoverageMixin",
-		"CinematicWideWorldCorruptionChunkAccessor",
-		"CinematicWideWorldCorruptionSessionAccessor",
 		"CinematicApocalypseRecoveryMixin",
 		"CinematicSafeHeightLookupMixin",
 		"OneBlockWelcomeModeGateMixin"
