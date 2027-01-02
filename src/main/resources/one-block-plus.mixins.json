@@ -58,7 +58,8 @@
 		"OneBlockMenuBackgroundMixin",
 		"OneBlockWorldSelectionTitleMixin",
 		"OneBlockMultiplayerLayoutMixin",
-		"OneBlockMultiplayerChromeMixin"
+		"OneBlockMultiplayerChromeMixin",
+		"CinematicCameraSmoothRotationMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
